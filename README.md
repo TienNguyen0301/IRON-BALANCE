@@ -1,0 +1,5 @@
+# IRON BALANCE — Thành Trì Xích Sắt
+
+Game mobile phòng thủ bằng cơ chế đối trọng, phong cách 3D stylized cơ khí trung cổ kỳ ảo.
+
+Bộ concept art v0.1 nằm tại [concepts/v01/models](concepts/v01/models). Mẫu búa đối trọng đã được duyệt làm chuẩn mỹ thuật: đá xám, sắt rèn, gỗ nâu, đồng vàng, điểm nhấn xanh ngọc. Các sheet PNG là ảnh tham chiếu dựng model 3D, không phải mesh/GLB hoặc bản vẽ kỹ thuật cơ khí.
