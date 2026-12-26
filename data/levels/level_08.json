@@ -1,0 +1,29 @@
+{
+  "id": 8,
+  "title": "Đập nối đập",
+  "gate_hp": 200,
+  "gate_at": 19.5,
+  "pace": 1.15,
+  "cards": true,
+  "goal": {"text":"Hạ 5 địch trong một lần đánh","type":"combo","value":5},
+  "machines": [
+    {"platform":5.5,"side":"L","strike":9.2,"trap":"hammer"},
+    {"platform":12.7,"side":"R","strike":16.4,"trap":"hammer"}
+  ],
+  "tutorial": [],
+  "waves": [
+    [{"gap":0.75,"lane":"L","n":4,"t":0.0,"type":"foot"},
+     {"gap":0.45,"lane":"L","n":2,"t":4.6,"type":"runner"}],
+    [{"gap":0.75,"lane":"L","n":4,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":3,"t":5.4,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":4,"t":0.0,"type":"foot"},
+     {"gap":0.45,"lane":"L","n":4,"t":5.1,"type":"runner"},
+     {"gap":0.75,"lane":"L","n":2,"t":8.4,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":3,"t":3.6,"type":"foot"},
+     {"gap":0.45,"lane":"L","n":4,"t":8.5,"type":"runner"}],
+    [{"gap":0.75,"lane":"L","n":4,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":4,"t":6.0,"type":"foot"},
+     {"gap":0.45,"lane":"L","n":4,"t":11.7,"type":"runner"}]
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "id": 7,
+  "title": "Hai cỗ máy",
+  "gate_hp": 200,
+  "gate_at": 19.5,
+  "pace": 1.15,
+  "cards": true,
+  "goal": {"text":"Cổng còn từ 75% máu","type":"gate","value":0.75},
+  "machines": [
+    {"platform":5.5,"side":"L","strike":9.2,"trap":"spikes"},
+    {"platform":12.7,"side":"R","strike":16.4,"trap":"hammer"}
+  ],
+  "tutorial": [
+    {"text":"Có hai cụm máy A và B. Chạm thẻ A hoặc B để chọn cụm đang điều khiển.\nVuốt xuống trên thẻ để đánh ngay cụm đó.","value":0,"wait":"tap","when":"wave_start"},
+    {"text":"Khi có nhiều cụm: chạm nhanh PHANH để KHÓA sàn rồi sang cụm khác, chạm lần nữa để mở.","value":1,"wait":"tap","when":"load"}
+  ],
+  "waves": [
+    [{"gap":0.75,"lane":"L","n":4,"t":0.0,"type":"foot"},
+     {"gap":0.45,"lane":"R","n":2,"t":4.3,"type":"runner"}],
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":4,"t":5.4,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":3,"t":5.6,"type":"foot"},
+     {"gap":0.45,"lane":"L","n":3,"t":11.1,"type":"runner"}],
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.45,"lane":"R","n":3,"t":3.5,"type":"runner"},
+     {"gap":0.75,"lane":"L","n":3,"t":7.1,"type":"foot"},
+     {"gap":0.75,"lane":"R","n":2,"t":10.7,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":4,"t":0.0,"type":"foot"},
+     {"gap":0.45,"lane":"L","n":3,"t":5.2,"type":"runner"},
+     {"gap":0.45,"lane":"R","n":4,"t":8.5,"type":"runner"},
+     {"gap":1.3,"lane":"R","n":1,"t":13.3,"type":"armored"}]
+  ]
+}

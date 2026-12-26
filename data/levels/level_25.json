@@ -1,0 +1,38 @@
+{
+  "id": 25,
+  "title": "Quản Lò",
+  "gate_hp": 200,
+  "gate_at": 24.0,
+  "pace": 1.3,
+  "cards": true,
+  "goal": {"text":"Cổng còn từ 85% máu","type":"gate","value":0.85},
+  "link": true,
+  "boss_hp": 0.55,
+  "machines": [
+    {"platform":4.5,"side":"L","strike":7.9,"trap":"hammer"},
+    {"platform":11.0,"side":"R","strike":14.4,"trap":"spikes"},
+    {"platform":17.5,"side":"L","strike":20.9,"trap":"ballista"}
+  ],
+  "tutorial": [
+    {"text":"QUẢN LÒ hun nóng cả đám lính quanh hắn, chúng đi nhanh hơn hẳn.\nTách hắn khỏi đàn rồi dồn bẫy.","value":"overseer","wait":"tap","when":"enemy"}
+  ],
+  "waves": [
+    [{"gap":0.75,"lane":"L","n":4,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":4,"t":4.0,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":3,"t":3.8,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":4,"t":9.1,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":4,"t":0.0,"type":"foot"},
+     {"gap":1.3,"lane":"L","n":2,"t":5.5,"type":"armored"},
+     {"gap":0.75,"lane":"L","n":3,"t":10.8,"type":"foot"},
+     {"gap":0.75,"lane":"R","n":2,"t":15.1,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":4,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":3,"t":4.7,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":3,"t":9.6,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":4,"t":13.3,"type":"foot"}],
+    [{"gap":1.0,"lane":"L","n":1,"t":1.0,"type":"overseer"},
+     {"gap":0.75,"lane":"R","n":4,"t":4.0,"type":"foot"},
+     {"gap":0.75,"lane":"R","n":3,"t":9.8,"type":"foot"},
+     {"gap":1.3,"lane":"R","n":1,"t":15.4,"type":"armored"}]
+  ]
+}

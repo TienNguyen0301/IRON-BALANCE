@@ -1,0 +1,14 @@
+{
+  "id": 5, "title": "Đội trưởng giáp", "gate_hp": 100, "load_side": "L",
+  "goal": {"type": "combo", "value": 4, "text": "Hạ 4 địch trong một lần đập"},
+  "tutorial": [
+    {"when": "enemy", "value": "captain", "wait": "tap", "text": "Đội trưởng giáp chịu được một cú búa và phá cổng chỉ trong một đòn.\nPhải đập trúng HAI lần trước khi hắn tới cổng."}
+  ],
+  "waves": [
+    [{"t": 0, "type": "foot", "lane": "L", "n": 4, "gap": 0.7}],
+    [{"t": 0, "type": "armored", "lane": "L", "n": 1, "gap": 0.8}, {"t": 9.6, "type": "runner", "lane": "R", "n": 3, "gap": 0.4}],
+    [{"t": 0, "type": "foot", "lane": "R", "n": 2, "gap": 0.8}, {"t": 1, "type": "foot", "lane": "L", "n": 4, "gap": 0.7}, {"t": 12, "type": "armored", "lane": "L", "n": 1, "gap": 0.8}],
+    [{"t": 0, "type": "armored", "lane": "L", "n": 2, "gap": 1.6}, {"t": 4.5, "type": "foot", "lane": "R", "n": 3, "gap": 0.8}, {"t": 16, "type": "foot", "lane": "L", "n": 3, "gap": 0.8}, {"t": 21.6, "type": "runner", "lane": "L", "n": 3, "gap": 0.4}],
+    [{"t": 0, "type": "captain", "lane": "L", "n": 1, "gap": 0.8}, {"t": 17.4, "type": "foot", "lane": "L", "n": 4, "gap": 0.5}]
+  ]
+}

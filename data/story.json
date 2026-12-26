@@ -1,0 +1,63 @@
+{
+  "before_1": [
+    ["", "Thành Trì Xích Sắt chắn ngang khe núi, che chở ngôi làng dưới thung lũng. Đêm nay, sau nhiều năm im lặng, tiếng tù và lại vang lên."],
+    ["linh", "Anh An! Quân giáp sắt đã tới chân dốc. Đông lắm!"],
+    ["an", "Pháo đài này do cha thiết kế. Sàn treo, ròng rọc, búa đối trọng… máy vẫn còn chạy được."],
+    ["linh", "Nhưng mình đâu đủ sức kéo búa lên?"],
+    ["an", "Không cần. Cứ để chúng bước lên sàn, chính sức nặng của chúng sẽ kéo búa thay mình."]
+  ],
+  "before_5": [
+    ["linh", "Có tên to nhất đang dẫn đầu. Đội trưởng cổng của bọn chúng!"],
+    ["an", "Hắn nặng bằng bốn người. Vậy thì búa của mình sẽ lên cao nhất từ trước tới giờ."]
+  ],
+  "after_5": [
+    ["elder", "Hai đứa giữ được cổng rồi! Lão tìm thấy tập bản vẽ cũ của cha các cháu trong kho đây."],
+    ["an", "Bẫy chông… và cả cụm sàn thứ hai. Linh, giúp anh mở xưởng nhé."]
+  ],
+  "before_10": [
+    ["commander", "Một đống xích gỉ mà cầm chân được quân ta sao? Giáp Đồng, dẫm nát nó."],
+    ["linh", "Hắn đổi làn mỗi khi giáp vỡ. Anh nhớ nhìn xem hắn sẽ bước lên sàn nào!"]
+  ],
+  "after_10": [
+    ["woman", "Cả làng đã xuống hầm an toàn. Cảm ơn hai cháu!"],
+    ["an", "Tên chỉ huy biết rõ pháo đài này. Có người đã nói cho hắn cách nó hoạt động."]
+  ],
+  "before_11": [
+    ["linh", "Chúng bỏ cổng đá, vòng lên hành lang xích rồi. Lần này có cả thợ phá xích."],
+    ["an", "Vậy hạ cầu rút xuống. Hất chúng ngược lại sàn cân, bắt chúng làm việc cho mình hai lần."]
+  ],
+  "before_15": [
+    ["linh", "Cai Xích! Hắn đi tới đâu, phanh ở đó kẹt cứng tới đó."],
+    ["an", "Vậy phải nạp xong trước khi hắn đặt chân lên sàn."]
+  ],
+  "before_20": [
+    ["commander", "Kẻ Phá Xích. Mắt xích nào yếu nhất, bẻ mắt xích đó."],
+    ["an", "Hắn luôn gầm lên trước khi giật. Giữ chặt phanh đúng lúc ấy là đỡ được."]
+  ],
+  "after_20": [
+    ["linh", "Anh ơi, nhìn này. Trong túi hắn có bản vẽ mới, nét chữ của cha!"],
+    ["an", "Cha còn sống… Ông đang ở dưới lòng thành, ngay cạnh lò máy."]
+  ],
+  "before_21": [
+    ["", "Dưới lòng thành, những lò máy cổ vẫn đỏ lửa. Cả pháo đài, cả đập nước đầu nguồn, đều nối vào đây."],
+    ["linh", "Có bộ chia lực kìa! Gạt cần là đổi được sàn nào nạp bẫy."]
+  ],
+  "before_25": [
+    ["keeper", "An? Linh? Đừng lại gần! Quản Lò canh ở đây, hắn hun cho cả đám lính chạy như điên."],
+    ["an", "Cha! Cố chờ chúng con một chút."]
+  ],
+  "after_25": [
+    ["keeper", "Các con lớn quá rồi… Chúng bắt cha sửa máy để mở đập, nhấn chìm cả thung lũng."],
+    ["linh", "Vậy mình nối tất cả bẫy lại, đánh liên hoàn, không cho chúng tới gần đập!"]
+  ],
+  "before_30": [
+    ["commander", "Các ngươi mượn sức nặng của kẻ thù? Vậy thử mượn sức nặng của cả một tòa thành xem."],
+    ["keeper", "Cự Thú Thành! Lúc nó ghì xuống thì nặng khủng khiếp. Lúc nó nhổm lên thì hở bụng. Chờ đúng nhịp, con trai!"]
+  ],
+  "after_30": [
+    ["commander", "Không thể nào… chỉ là một đống xích gỉ…"],
+    ["keeper", "Xích gỉ cũng giữ được cả một ngôi làng, nếu có người chịu giữ thăng bằng cho nó."],
+    ["linh", "Cổng còn đứng, đập còn nguyên, và cha đã về nhà!"],
+    ["", "Thành Trì Xích Sắt lại sáng đèn. Cảm ơn bạn đã giữ cổng cùng An và Linh."]
+  ]
+}

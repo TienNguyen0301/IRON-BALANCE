@@ -1,0 +1,35 @@
+{
+  "id": 15,
+  "title": "Cai Xích",
+  "gate_hp": 200,
+  "gate_at": 19.5,
+  "pace": 1.15,
+  "cards": true,
+  "goal": {"text":"Đánh trượt nhiều nhất 1 lần","type":"misses","value":1},
+  "boss_hp": 1.0,
+  "machines": [
+    {"platform":5.5,"side":"L","strike":9.2,"trap":"hammer"},
+    {"platform":12.7,"side":"R","strike":16.4,"trap":"hammer"}
+  ],
+  "tutorial": [
+    {"text":"CAI XÍCH khóa cứng phanh của sàn mà hắn đang đứng.\nHãy nạp xong trước khi hắn tới.","value":"warden","wait":"tap","when":"enemy"}
+  ],
+  "waves": [
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"R","n":2,"t":5.4,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"R","n":3,"t":5.2,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":2,"t":9.5,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":4,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"R","n":4,"t":5.6,"type":"foot"},
+     {"gap":0.75,"lane":"R","n":2,"t":10.3,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"},
+     {"gap":1.3,"lane":"L","n":1,"t":3.8,"type":"armored"},
+     {"gap":0.75,"lane":"L","n":2,"t":9.1,"type":"foot"},
+     {"gap":0.75,"lane":"R","n":2,"t":13.2,"type":"foot"}],
+    [{"gap":1.0,"lane":"L","n":1,"t":1.0,"type":"warden"},
+     {"gap":0.75,"lane":"L","n":2,"t":4.0,"type":"foot"},
+     {"gap":1.3,"lane":"R","n":2,"t":7.9,"type":"breaker"},
+     {"gap":0.75,"lane":"L","n":2,"t":12.7,"type":"foot"}]
+  ]
+}

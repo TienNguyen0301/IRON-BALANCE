@@ -4,8 +4,16 @@ config_version=5
 [application]
 
 config/name="Iron Balance"
-run/main_scene="res://game/gallery/model_gallery.tscn"
+run/main_scene="res://game/menu/menu.tscn"
+config/icon="res://assets/ui/app_icon.jpg"
+config/quit_on_go_back=false
+boot_splash/bg_color=Color(0.105, 0.09, 0.1, 1)
 config/features=PackedStringArray("4.8", "Mobile")
+
+[autoload]
+
+Progress="*res://game/core/progress.gd"
+Sfx="*res://game/core/sfx.gd"
 
 [display]
 
@@ -16,6 +24,10 @@ window/size/window_height_override=960
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=1
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
 
 [importer_defaults]
 

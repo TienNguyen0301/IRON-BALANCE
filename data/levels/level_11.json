@@ -1,0 +1,27 @@
+{
+  "id": 11,
+  "title": "Cầu hất ngược",
+  "gate_hp": 200,
+  "gate_at": 19.5,
+  "pace": 1.15,
+  "cards": true,
+  "goal": {"text":"Đánh trúng 7 lần","type":"fires","value":7},
+  "machines": [
+    {"platform":5.5,"side":"L","strike":9.2,"trap":"bridge"},
+    {"platform":12.7,"side":"L","strike":16.4,"trap":"hammer"}
+  ],
+  "tutorial": [
+    {"text":"CẦU RÚT hất địch lùi lại và làm chúng choáng váng.\nHất về đúng sàn cân để mượn sức nặng thêm lần nữa.","value":0,"wait":"tap","when":"wave_start"}
+  ],
+  "waves": [
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":4,"t":0.0,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":4,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":2,"t":5.8,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.45,"lane":"R","n":3,"t":5.7,"type":"runner"}],
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":3,"t":3.8,"type":"foot"},
+     {"gap":0.45,"lane":"L","n":2,"t":8.8,"type":"runner"}]
+  ]
+}

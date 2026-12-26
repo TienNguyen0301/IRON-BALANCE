@@ -1,0 +1,35 @@
+{
+  "id": 20,
+  "title": "Kẻ Phá Xích",
+  "gate_hp": 200,
+  "gate_at": 19.5,
+  "pace": 1.15,
+  "cards": true,
+  "goal": {"text":"Không để đứt xích","type":"breaks","value":0},
+  "boss_hp": 0.85,
+  "machines": [
+    {"platform":5.5,"side":"L","strike":9.2,"trap":"hammer"},
+    {"platform":12.7,"side":"R","strike":16.4,"trap":"hammer"}
+  ],
+  "tutorial": [
+    {"text":"KẺ PHÁ XÍCH sắp đánh vào cụm có dấu đỏ!\nGiữ PHANH cụm đó đúng lúc đếm về 0 để đỡ đòn.","value":0,"wait":"tap","when":"warn"}
+  ],
+  "waves": [
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"R","n":4,"t":5.2,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":4,"t":0.0,"type":"foot"},
+     {"gap":0.45,"lane":"L","n":4,"t":5.6,"type":"runner"},
+     {"gap":0.75,"lane":"L","n":2,"t":10.7,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":4,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"R","n":3,"t":4.8,"type":"foot"},
+     {"gap":1.3,"lane":"L","n":2,"t":10.2,"type":"armored"}],
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":3,"t":5.4,"type":"foot"},
+     {"gap":0.75,"lane":"R","n":4,"t":11.0,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":3,"t":16.7,"type":"foot"}],
+    [{"gap":1.0,"lane":"L","n":1,"t":1.0,"type":"shatter"},
+     {"gap":0.75,"lane":"L","n":2,"t":4.0,"type":"foot"},
+     {"gap":0.75,"lane":"R","n":3,"t":8.7,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":3,"t":13.7,"type":"foot"}]
+  ]
+}

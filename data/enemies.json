@@ -1,0 +1,15 @@
+{
+  "foot":    {"name": "Lính thường", "model": "enemies/foot_soldier", "scale": 1.15, "weight": 1.0, "hp": 45,  "speed": 0.9,  "gate_damage": 10},
+  "runner":  {"name": "Lính nhanh",  "model": "enemies/runner",       "scale": 1.15, "weight": 0.5, "hp": 30,  "speed": 1.7,  "gate_damage": 8},
+  "armored": {"name": "Lính giáp",   "model": "enemies/armored_guard","scale": 1.15, "weight": 3.0, "hp": 110, "speed": 0.65, "gate_damage": 25, "armor": 0.5},
+  "support": {"name": "Lính trống",  "model": "enemies/support_soldier","scale": 1.15, "weight": 1.0, "hp": 50, "speed": 0.85, "gate_damage": 10, "ability": "haste"},
+  "breaker": {"name": "Lính phá xích","model": "enemies/chain_breaker","scale": 1.15, "weight": 1.5, "hp": 60, "speed": 0.8, "gate_damage": 15, "ability": "strain"},
+  "siege":   {"name": "Thú công thành","model": "enemies/siege_beast", "scale": 1.1, "weight": 4.0, "hp": 160, "speed": 0.55, "gate_damage": 35, "armor": 0.7},
+
+  "captain":  {"name": "Đội trưởng cổng", "model": "bosses/gate_captain", "weapon": "props/captain_mace", "scale": 1.1, "weight": 4.0, "hp": 170, "speed": 0.45, "gate_damage": 100, "boss": true, "armor": 0.6},
+  "bronze":   {"name": "Giáp Đồng", "model": "bosses/bronze_armor", "scale": 1.1, "weight": 5.0, "hp": 520, "speed": 0.5, "gate_damage": 200, "boss": true, "armor": 0.6, "phases": [0.67, 0.34], "retreat": 99, "summon": ["foot", "foot"]},
+  "warden":   {"name": "Cai Xích", "model": "bosses/chain_warden", "weapon": "props/warden_shears", "scale": 1.1, "weight": 3.0, "hp": 380, "speed": 0.55, "gate_damage": 200, "boss": true, "armor": 0.7, "ability": "lock", "phases": [0.5], "retreat": 99, "summon": ["runner", "runner"]},
+  "shatter":  {"name": "Kẻ Phá Xích", "model": "bosses/chainbreaker", "scale": 1.1, "weight": 4.0, "hp": 640, "speed": 0.5, "gate_damage": 200, "boss": true, "armor": 0.7, "ability": "shatter", "phases": [0.67, 0.34], "retreat": 99, "summon": ["breaker", "foot"]},
+  "overseer": {"name": "Quản Lò", "model": "bosses/furnace_overseer", "weapon": "props/overseer_shovel", "scale": 1.1, "weight": 5.0, "hp": 560, "speed": 0.5, "gate_damage": 200, "boss": true, "armor": 0.6, "ability": "heat", "phases": [0.5], "retreat": 99, "summon": ["foot", "foot", "foot"]},
+  "fortress": {"name": "Cự Thú Thành", "model": "bosses/fortress_beast", "scale": 0.95, "weight": 7.0, "hp": 1000, "speed": 0.42, "gate_damage": 200, "boss": true, "armor": 0.6, "ability": "stance", "phases": [0.75, 0.5, 0.25], "retreat": 99, "summon": ["armored", "foot"]}
+}

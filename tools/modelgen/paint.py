@@ -36,6 +36,8 @@ ERASE = {"chain_corridor": (("side", 60, 295, 128, 388),), "furnace_lane": (("ba
 MUTE = {n: {"front": ("Pulley",)} for n in ("counterweight_hammer", "holding_cage")}
 for _n in ("drawbridge", "counterweight_hammer", "holding_cage", "paired_balance_platform", "stone_launcher", "brake_winch"):
     MUTE.setdefault(_n, {}).update(top=("Base",), quarter=("Base",))
+SOLO = ("gate_captain", "chain_warden", "furnace_overseer")    # vu khi ve roi ben canh: chi lay nhan vat, bo khoi tranh
+RIGHT = SOLO                           # o RIGHT SIDE nhin tu -X (nhan vat quay mat sang phai tranh); cac sheet v01 nhin tu +X
 SEARCH = {"front": ([0], [0, 6, 12]), "side": ([90], [0, 6]), "back": ([180], [0, 6, 12]), "top": ([0], [55, 62, 69, 76, 83, 90]),
           "quarter": ([22, 28, 34, 40, 46, 52], [18, 25, 32, 39, 46])}
 
@@ -86,7 +88,7 @@ def raster(p, z, w, h):
 
 
 # ------------------------------------------------------------ doc sheet concept
-def panels(path):
+def panels(path, solo=False):
     im = np.asarray(Image.open(path).convert("RGB"), float) / 255
     out = {}
     for v, (cx, cy, *_ ) in VIEWS.items():
@@ -113,6 +115,8 @@ def panels(path):
         keep = [i + 1 for i in range(n) if ar[i] > 500 or (ar[i] > 40 and box[i][0].stop <= box[big - 1][0].stop)]
         # chu nhan duoi panel: thanh phan nho nam thap hon vat
         keep = [i for i in keep if not (box[i - 1][0].start > box[big - 1][0].stop - 4 and ar[i - 1] < 1500)]
+        if solo:                                 # vu khi nam han ben phai than nguoi
+            keep = [i for i in keep if (box[i - 1][1].start + box[i - 1][1].stop) / 2 < box[big - 1][1].stop]
         m = np.isin(lb, keep)
         fill = nd.binary_fill_holes(m); hole, hn = nd.label(fill & ~m)
         for i in range(1, hn + 1):
@@ -228,7 +232,8 @@ class Paint:
         d = np.load(os.path.join(stage, name + ".npz")); s.d = d; s.name, s.stage = name, stage
         s.meta = json.loads(str(d["meta"]))
         s.V, s.tri = d["v"].copy(), d["tri"]
-        s.sheet = panels(glob.glob(os.path.join(ROOT, "concepts", "v01", "models", "*", name + "_turnaround.png"))[0])
+        s.sheet = panels(glob.glob(os.path.join(ROOT, "concepts", "v0*", "models", "*", name + "_turnaround.png"))[0], name in SOLO)
+        s.side = -90 if name in RIGHT else 90
         for v in FLIP.get(name, ()):
             s.sheet[v] = tuple(x[:, ::-1] for x in s.sheet[v])
         for v in SUB.get(name, ()):
@@ -237,6 +242,9 @@ class Paint:
         s.face = RGB[d["mat"]] * np.clip(d["col"] / np.maximum(d["col"].max(1, keepdims=True), 1e-6), 0, 1) ** .5
         s.px = FILL / (s.V.max(0) - s.V.min(0)).max()
         s.log = {}
+
+    def yaw(s, name):
+        return s.side if name == "side" else VIEWS[name][2]
 
     def mine(s, v):
         m = v.draw(); img = np.ones((N, N, 3)); img[m] = s.face[v.id[m]]
@@ -254,6 +262,8 @@ class Paint:
     def camera(s, name):
         best = None
         ys, ps = SEARCH[name]
+        if name == "side":
+            ys = [s.side]
         if s.name in LANES:
             ys, ps = (range(34, 71, 6) if name == "quarter" else ys), (ps if name in ("top", "quarter") else [0])
         elif name == "top" and not s.meta["bones"]:      # bay: anh tren nhin thang xuong
@@ -276,7 +286,7 @@ class Paint:
 
     # --- nan khoi
     def field(s, name, sig, sym):
-        v = View(s.V, s.tri, VIEWS[name][2], 0, s.px); m, img = s.mine(v)
+        v = View(s.V, s.tri, s.yaw(name), 0, s.px); m, img = s.mine(v)
         t, ti, _ = s.target(name, m, "h")
         u = demons(feats(m, img), feats(t, ti), WT, sig, None, ((8, 50), (4, 50)))
         if sym:                                  # doi xung qua truc giua than
@@ -294,7 +304,7 @@ class Paint:
             for mir in ((0, 1) if name == "side" else (0,)):
                 w = v
                 if mir:
-                    w = View(s.V * [-1, 1, 1], s.tri, 90, 0, s.px); w.draw()
+                    w = View(s.V * [-1, 1, 1], s.tri, s.side, 0, s.px); w.draw()
                 m = w.id >= 0
                 ids = tp[w.id[m]]; P = np.einsum("nk,nkj->nj", w.ba[m].astype(float), s.V[s.tri[w.id[m]]])
                 d = u[m] / v.px; D = d[:, :1] * v.r - d[:, 1:] * v.u
@@ -342,7 +352,7 @@ class Paint:
         s.V = new
 
     def fit(s, sig=16, rounds=3):
-        s.log["iou0"] = {n: round(s.iou(n, VIEWS[n][2], 0), 3) for n in ("front", "side", "back")}
+        s.log["iou0"] = {n: round(s.iou(n, s.yaw(n), 0), 3) for n in ("front", "side", "back")}
         cnt = np.cumsum([0, *s.d["counts"]]); parts = s.meta["parts"]
         s.piv = np.array([s.meta["pivots"][n] for n in parts], float)
         bk = list(s.meta["bones"]); s.bn = np.array([s.meta["bones"][k] for k in bk], float).reshape(-1, 3)
@@ -362,13 +372,13 @@ class Paint:
         s.V[:, 1] -= s.V[:, 1].min() if s.d["v"][:, 1].min() < .05 else 0
         s.pivots = {n: tuple(s.piv[i]) for i, n in enumerate(parts)}
         s.bones = {k: (tuple(s.bn[2 * i]), tuple(s.bn[2 * i + 1])) for i, k in enumerate(bk)}
-        s.log["iou1"] = {n: round(s.iou(n, VIEWS[n][2], 0), 3) for n in ("front", "side", "back")}
+        s.log["iou1"] = {n: round(s.iou(n, s.yaw(n), 0), 3) for n in ("front", "side", "back")}
 
     def overlay(s, V=None, tag="_fit"):
         """Khoi (mau phang) canh concept, vien khoi mau xanh ve de len concept: de sua khoi bang tay."""
         V = s.V if V is None else V; cols = []
         for name in ("front", "side", "back", "quarter"):
-            a, b = (VIEWS[name][2:]) if name != "quarter" else (28, 22)
+            a, b = (s.yaw(name), 0) if name != "quarter" else (28, 22)
             v = View(V, s.tri, a, b, s.px); m, img = s.mine(v); t, ti, _ = s.target(name, m, "h" if name != "quarter" else "both")
             gn = np.cross(V[s.tri][:, 1] - V[s.tri][:, 0], V[s.tri][:, 2] - V[s.tri][:, 0]); gn /= np.linalg.norm(gn, axis=1, keepdims=True) + 1e-9
             img[m] *= (.55 + .45 * np.clip(gn[v.id[m]] @ np.array([.4, .75, .5]), 0, 1))[:, None]
@@ -391,7 +401,7 @@ class Paint:
         pn = np.repeat(np.arange(len(s.meta["parts"])), d["counts"])[s.tri[f, 0]]
         for name, pri in (("front", 1.25), ("side", 1.0), ("back", 1.15), ("top", .65), ("quarter", .75)):
             if name in DROP.get(s.name, ()):
-                s.camera(name); s.log[name] = (0, VIEWS[name][2], 0); continue
+                s.camera(name); s.log[name] = (0, s.yaw(name), 0); continue
             if name in ("top", "quarter") and not s.meta["bones"] and s.name not in LANES:
                 pri = .33                         # hai anh nay chi lap mat ma truoc / ben / sau khong thay
             if name in ("top", "quarter") and s.meta["bones"] and np.ptp(s.V[:, 2]) > 1.1 * np.ptp(s.V[:, 0]):

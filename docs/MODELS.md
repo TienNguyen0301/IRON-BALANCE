@@ -22,7 +22,7 @@ Vài sheet vẽ các góc nhìn không khớp nhau, nên không model nào khớ
 
 ## Lệnh
 
-Xem model: mở project rồi bấm F5 (phím trái/phải hoặc vuốt để đổi model, phím cách để dừng xoay).
+Xem model: chạy `godot --path . res://game/gallery/model_gallery.tscn`, hoặc mở cảnh đó trong Godot rồi bấm F6 (phím trái/phải hoặc vuốt để đổi model, phím cách để dừng xoay).
 
     godot --headless --path . --import
     godot --headless --path . -s tests/check_models.gd

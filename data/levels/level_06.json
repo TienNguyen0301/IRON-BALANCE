@@ -1,0 +1,27 @@
+{
+  "id": 6,
+  "title": "Luống chông",
+  "gate_hp": 200,
+  "gate_at": 16.0,
+  "pace": 1.0,
+  "cards": true,
+  "goal": {"text":"Đánh trúng 5 lần","type":"fires","value":5},
+  "machines": [
+    {"platform":7.0,"side":"L","strike":12.0,"trap":"spikes"}
+  ],
+  "tutorial": [
+    {"text":"Màn này dùng BẪY CHÔNG: chốt rất nhanh, đánh dài cả hai làn.\nĐòn nhẹ nên Lính giáp chỉ chịu một nửa.","value":0,"wait":"tap","when":"wave_start"}
+  ],
+  "waves": [
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":2,"t":3.3,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":4,"t":0.0,"type":"foot"},
+     {"gap":0.45,"lane":"L","n":2,"t":3.8,"type":"runner"}],
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":3,"t":5.7,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.45,"lane":"R","n":4,"t":4.0,"type":"runner"},
+     {"gap":0.75,"lane":"L","n":2,"t":7.2,"type":"foot"}]
+  ]
+}

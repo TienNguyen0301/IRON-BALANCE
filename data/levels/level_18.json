@@ -1,0 +1,26 @@
+{
+  "id": 18,
+  "title": "Hành lang gió",
+  "gate_hp": 200,
+  "gate_at": 19.5,
+  "pace": 1.15,
+  "cards": true,
+  "goal": {"text":"Hạ 5 địch trong một lần đánh","type":"combo","value":5},
+  "machines": [
+    {"platform":5.5,"side":"R","strike":9.2,"trap":"bridge"},
+    {"platform":12.7,"side":"R","strike":16.4,"trap":"hammer"}
+  ],
+  "tutorial": [],
+  "waves": [
+    [{"gap":0.75,"lane":"R","n":4,"t":0.0,"type":"foot"}],
+    [{"gap":0.75,"lane":"R","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":2,"t":3.4,"type":"foot"}],
+    [{"gap":0.75,"lane":"R","n":4,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":2,"t":3.8,"type":"foot"}],
+    [{"gap":0.75,"lane":"R","n":4,"t":0.0,"type":"foot"},
+     {"gap":0.45,"lane":"L","n":3,"t":4.1,"type":"runner"}],
+    [{"gap":0.75,"lane":"R","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"R","n":4,"t":3.6,"type":"foot"},
+     {"gap":0.75,"lane":"R","n":2,"t":9.7,"type":"foot"}]
+  ]
+}

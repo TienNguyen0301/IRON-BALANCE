@@ -1,0 +1,33 @@
+{
+  "id": 13,
+  "title": "Nước rút",
+  "gate_hp": 200,
+  "gate_at": 19.5,
+  "pace": 1.15,
+  "cards": true,
+  "goal": {"text":"Hạ 5 địch trong một lần đánh","type":"combo","value":5},
+  "machines": [
+    {"platform":5.5,"side":"L","strike":9.2,"trap":"hammer"},
+    {"platform":12.7,"side":"R","strike":16.4,"trap":"bridge"}
+  ],
+  "tutorial": [],
+  "waves": [
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":3,"t":5.4,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"},
+     {"gap":1.3,"lane":"L","n":2,"t":4.5,"type":"breaker"},
+     {"gap":0.75,"lane":"R","n":2,"t":8.1,"type":"foot"}],
+    [{"gap":0.75,"lane":"L","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.45,"lane":"R","n":3,"t":4.4,"type":"runner"},
+     {"gap":1.3,"lane":"L","n":2,"t":8.4,"type":"armored"}],
+    [{"gap":0.75,"lane":"L","n":2,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"L","n":3,"t":4.6,"type":"foot"},
+     {"gap":1.3,"lane":"R","n":1,"t":8.4,"type":"armored"},
+     {"gap":0.45,"lane":"L","n":4,"t":13.1,"type":"runner"}],
+    [{"gap":0.75,"lane":"L","n":4,"t":0.0,"type":"foot"},
+     {"gap":0.45,"lane":"R","n":4,"t":4.9,"type":"runner"},
+     {"gap":1.3,"lane":"L","n":1,"t":9.0,"type":"breaker"},
+     {"gap":0.45,"lane":"L","n":3,"t":11.8,"type":"runner"},
+     {"gap":0.75,"lane":"L","n":2,"t":15.9,"type":"foot"}]
+  ]
+}

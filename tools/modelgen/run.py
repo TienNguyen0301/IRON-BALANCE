@@ -11,7 +11,7 @@ from mathutils import Vector
 import core
 import importlib
 
-MODS = [importlib.import_module(n) for n in ("traps", "environment", "humanoids", "beasts") if os.path.exists(os.path.join(core.HERE, n + ".py"))]
+MODS = [importlib.import_module(n) for n in ("traps", "environment", "humanoids", "beasts", "minibosses", "props") if os.path.exists(os.path.join(core.HERE, n + ".py"))]
 ASSETS = {}
 for x in MODS:
     ASSETS.update(x.ASSETS)

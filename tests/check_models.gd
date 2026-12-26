@@ -6,7 +6,7 @@ const ROOT := "res://assets/models"
 const HUMAN := ["Hips", "Spine", "Chest", "Head", "LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand",
 	"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot"]
 const BEASTS := ["siege_beast", "fortress_beast"]
-const NO_GROUND := ["chain_link"]
+const NO_GROUND := ["chain_link", "captain_mace", "warden_shears", "overseer_shovel"]
 const NO_CONCEPT := ["chain_link"]                   # khong co sheet rieng: dung atlas chung + mau dinh
 const PAINTED := preload("res://assets/materials/ib_painted.gdshader")
 
@@ -23,6 +23,7 @@ func _init() -> void:
 				continue
 			count += 1
 			var id := file.get_basename()
+			var plain := id in NO_CONCEPT or dir == "props"  # dao cu, vu khi roi: chi co mot goc ve
 			var errs: Array[String] = []
 			var s := (load(ROOT.path_join(dir).path_join(file)) as PackedScene).instantiate() as Node3D
 			var lo := INF
@@ -40,7 +41,7 @@ func _init() -> void:
 					tris += (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 					if a[Mesh.ARRAY_TEX_UV] == null: errs.append("thieu UV")
 					var mat := mi.mesh.surface_get_material(i)
-					if id in NO_CONCEPT:
+					if plain:
 						if a[Mesh.ARRAY_COLOR] == null: errs.append("thieu mau dinh")
 						if mat != master: errs.append("sai vat lieu")
 					elif not (mat is ShaderMaterial and mat.shader == PAINTED):
@@ -54,7 +55,7 @@ func _init() -> void:
 						if not v.is_finite(): errs.append("dinh loi")
 					if dir in ["characters", "enemies", "bosses"] and a[Mesh.ARRAY_WEIGHTS] == null: errs.append("thieu trong so xuong")
 			if parts.is_empty(): errs.append("khong co luoi")
-			if absf(lo) > 0.03 and id not in NO_GROUND: errs.append("day o y=%.3f" % lo)
+			if absf(lo) > (0.08 if dir == "props" else 0.03) and id not in NO_GROUND: errs.append("day o y=%.3f" % lo)
 			if dir in ["characters", "enemies", "bosses"]:
 				rigged += 1
 				var sk := s.find_children("*", "Skeleton3D", true, false)

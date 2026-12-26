@@ -1,0 +1,31 @@
+{
+  "id": 12,
+  "title": "Kẻ gỡ mắt xích",
+  "gate_hp": 200,
+  "gate_at": 19.5,
+  "pace": 1.15,
+  "cards": true,
+  "goal": {"text":"Không để đứt xích","type":"breaks","value":0},
+  "machines": [
+    {"platform":5.5,"side":"R","strike":9.2,"trap":"hammer"},
+    {"platform":12.7,"side":"L","strike":16.4,"trap":"spikes"}
+  ],
+  "tutorial": [
+    {"text":"Lính phá xích gồng 1 giây trên sàn rồi GIẬT XÍCH.\nTránh để xích đang căng khi hắn bước lên.","value":"breaker","wait":"tap","when":"enemy"}
+  ],
+  "waves": [
+    [{"gap":0.75,"lane":"R","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"R","n":2,"t":4.6,"type":"foot"}],
+    [{"gap":0.75,"lane":"R","n":3,"t":0.0,"type":"foot"},
+     {"gap":0.75,"lane":"R","n":3,"t":4.8,"type":"foot"},
+     {"gap":0.75,"lane":"R","n":2,"t":10.2,"type":"foot"}],
+    [{"gap":0.75,"lane":"R","n":4,"t":0.0,"type":"foot"},
+     {"gap":1.3,"lane":"R","n":2,"t":5.3,"type":"breaker"},
+     {"gap":0.75,"lane":"R","n":2,"t":10.8,"type":"foot"}],
+    [{"gap":0.75,"lane":"R","n":4,"t":0.0,"type":"foot"},
+     {"gap":1.3,"lane":"R","n":2,"t":5.4,"type":"armored"}],
+    [{"gap":0.75,"lane":"R","n":4,"t":0.0,"type":"foot"},
+     {"gap":0.45,"lane":"R","n":4,"t":4.6,"type":"runner"},
+     {"gap":0.75,"lane":"R","n":3,"t":7.8,"type":"foot"}]
+  ]
+}
