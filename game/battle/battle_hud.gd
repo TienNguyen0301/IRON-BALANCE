@@ -230,7 +230,7 @@ func show_cards(ids: Array[String]) -> void:
 		b.button_down.connect(func() -> void: b.modulate = Color(0.8, 0.8, 0.8))
 		b.button_up.connect(func() -> void: b.modulate = Color.WHITE)
 		row.add_child(b)
-		var head := UiKit.center(UiKit.label(d.name, 35, UiKit.BONE, true))
+		var head := UiKit.center(UiKit.label(d.name, 31, UiKit.BONE, true))
 		head.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		head.position = Vector2(48, 82)
 		head.size = Vector2(240, 92)
@@ -330,7 +330,7 @@ func _draw_tabs() -> void:
 		if k.broken:
 			state = "ĐỨT XÍCH"
 		elif k.warned > 0.0:
-			state = "ĐỠ! %d" % ceili(k.warned)
+			state = "ĐỠ: %d" % ceili(k.warned)
 		elif ready_now:
 			state += " SẴN SÀNG" if tab_rects.size() < 3 else " ✔"
 		_text(r.position + Vector2(74, 46), state, 32, UiKit.RED if alarm else UiKit.TEAL if ready_now else UiKit.BONE, r.size.x - 84)

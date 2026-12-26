@@ -34,3 +34,8 @@ Sinh lại từ mã (Git Bash; cần Blender và Python có numpy, scipy, Pillow
     blender -b --factory-startup -P tools/modelgen/run.py -- chain_link      # riêng mắt xích, không có sheet
 
 Lưu ý: `finish.py` sẽ **ghi đè** file `.blend`, `.glb` và ảnh sơn cùng tên. Nếu đã sửa tay file nào thì lưu sang tên khác.
+
+## Bổ sung từ concept v0.2 và v0.3
+
+- Ba trùm nhỏ `gate_captain`, `chain_warden`, `furnace_overseer` (`tools/modelgen/minibosses.py`) dựng và sơn theo sheet như các model trên. Vũ khí tách riêng, gắn vào xương `RightHand` lúc chơi.
+- 15 đồ vật trong `assets/models/props/` (`tools/modelgen/props.py`) chỉ có tranh một góc nên dùng vật liệu chung, không sơn theo tranh: `blender -b --factory-startup -P tools/modelgen/run.py -- <id> ...`

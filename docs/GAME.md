@@ -1,0 +1,62 @@
+# IRON BALANCE: bản chơi được 30 màn
+
+Godot 4.8, màn hình dọc, chơi không cần mạng. Mở project rồi bấm F5, hoặc:
+
+```
+bash tools/godot.sh --path .
+```
+
+## Có gì trong game
+
+- 3 chương, 30 màn, mỗi màn 5 đợt, 3 sao mỗi màn. Trùm ở màn 5, 10, 15, 20, 25, 30.
+- 4 bẫy: búa đối trọng, bẫy chông, cầu rút, nỏ công thành. Từ 1 đến 3 cụm sàn cân cùng lúc.
+- 6 loại lính và 6 trùm, mỗi trùm một kỹ năng riêng.
+- Thẻ nâng cấp sau đợt 1–4 (từ màn 6), xưởng nâng cấp bằng Sắt, bản đồ, cốt truyện, 3 bản nhạc, 21 tiếng động.
+
+## Điều khiển
+
+| Thao tác | Điện thoại | Bàn phím |
+|---|---|---|
+| Phanh | Giữ ô PHANH. Khi có nhiều cụm: chạm nhanh để khóa, chạm lần nữa để mở | Space |
+| Đánh | Vuốt xuống, hoặc chạm ô bẫy | S, Enter, mũi tên xuống |
+| Chọn cụm | Chạm thẻ A/B/C hoặc chạm vào sàn | 1, 2, 3 |
+| Đánh cụm khác ngay | Vuốt xuống trên thẻ của cụm đó | |
+| Đổi bên nạp (màn có bộ chia lực) | Nút ĐỔI BÊN | F |
+
+## Mã nguồn
+
+| Chỗ | Việc |
+|---|---|
+| `game/sim/battle_sim.gd` | Toàn bộ luật chơi, 30 bước/giây, không dính hình ảnh |
+| `game/sim/cards.gd`, `game/core/workshop.gd` | Thẻ và nâng cấp xưởng |
+| `game/battle/` | Hình 3D, bảng điều khiển, thao tác, cảnh truyện |
+| `game/menu/menu.gd` | Sảnh, bản đồ, chương, xưởng, tùy chọn |
+| `data/` | Địch, 30 màn, lời thoại: sửa số ở đây không cần sửa mã |
+| `tools/make_levels.gd` | Sinh màn 6–30 và cho người chơi giả lập thử độ khó. **Ghi đè** file màn nên đừng chạy lại sau khi sửa tay |
+| `tools/cut_ui.py`, `tools/make_sfx.py` | Cắt hình giao diện từ `concepts/`, tổng hợp tiếng và nhạc |
+
+Tiến trình lưu ở `user://progress.json` (kèm một bản `.bak`).
+
+## Kiểm tra
+
+```
+bash tools/godot.sh --headless --path . -s tests/test_sim.gd -- --skip=levels
+bash tools/godot.sh --headless --path . -s tests/test_sim.gd -- --only=levels --levels=1-10 --verbose
+bash tools/godot.sh --headless --path . -s tests/test_input.gd
+bash tools/godot.sh --headless --path . -s tests/check_models.gd
+```
+
+Bài kiểm tra màn dùng bốn kiểu người chơi giả lập (`tests/sim_bot.gd`). Mỗi màn phải: đứng yên thì thua, người chơi thường thắng được khi chưa nâng cấp, chơi giỏi được 3 sao.
+
+Xem máy tự chơi và chụp hình:
+
+```
+bash tools/godot.sh --path . res://game/battle/battle.tscn -- --level=20 --bot=good --shots=THU_MUC --at=30,60 --speed=4
+```
+
+## Chưa làm
+
+- Chưa chạy trên điện thoại thật, chưa xuất APK (cần Android export templates của Godot, JDK và Android SDK).
+- Độ khó mới đo bằng người chơi giả lập, chưa có người thật chơi thử.
+- Lồng nhốt và máy bắn đá đã có model nhưng chưa thành bẫy (tài liệu thiết kế xếp vào phần mở rộng).
+- Người Giữ Thành, Chỉ Huy và dân làng chỉ xuất hiện dạng tranh trong cảnh truyện, chưa có model 3D.

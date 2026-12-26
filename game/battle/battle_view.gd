@@ -97,6 +97,10 @@ func _model(path: String, pos: Vector3, scale_by := Vector3.ONE, yaw := 0.0, par
 	n.scale = scale_by
 	n.rotation_degrees.y = yaw
 	parent.add_child(n)
+	# do trang tri, tuong va duong khong do bong: do gan nua so tam giac moi khung tren dien thoai
+	if path.begins_with("props/") or path.begins_with("environment/"):
+		for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
 
 
