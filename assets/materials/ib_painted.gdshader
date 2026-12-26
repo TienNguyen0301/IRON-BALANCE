@@ -1,0 +1,14 @@
+shader_type spatial;
+// Vat lieu cho model son theo concept. RGB = son (da co san bong khoi nhu tranh), A = phat sang.
+// paint_keep: phan mau giu nguyen nhu tranh, phan con lai nhan den va bong do cua canh.
+uniform sampler2D paint : source_color, filter_linear_mipmap_anisotropic;
+uniform float paint_keep : hint_range(0.0, 1.0) = 0.55;
+uniform float glow : hint_range(0.0, 4.0) = 0.9;
+
+void fragment() {
+	vec4 t = texture(paint, UV);
+	ALBEDO = t.rgb * (1.0 - paint_keep);
+	EMISSION = t.rgb * (paint_keep + glow * t.a);
+	ROUGHNESS = 0.85;
+	SPECULAR = 0.25;
+}
