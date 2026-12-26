@@ -1,0 +1,184 @@
+{
+  "version": "0.2",
+  "generator": "ChatGPT image generation",
+  "planned": 16,
+  "completed": 16,
+  "assets": [
+    {
+      "id": "models/bosses/chain_warden",
+      "name_vi": "Cai ngục xích (mini-boss màn 15)",
+      "path": "models/bosses/chain_warden_turnaround.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "727d8c6034ad0161634af98197a27cf23887f35fde0b83e77fe34cf9e14b6679",
+      "bytes": 2176961
+    },
+    {
+      "id": "models/bosses/furnace_overseer",
+      "name_vi": "Đốc công lò (mini-boss màn 25)",
+      "path": "models/bosses/furnace_overseer_turnaround.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "77004e92c3d0beeecf99c21f6feea6bb9f8b95e9af23cf8ac616d26a94f3da53",
+      "bytes": 2209344
+    },
+    {
+      "id": "models/bosses/gate_captain",
+      "name_vi": "Đội trưởng giáp (mini-boss màn 5)",
+      "path": "models/bosses/gate_captain_turnaround.png",
+      "status": "concept_ready",
+      "stage": "P0",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "0161c1dd288d3418610486f99fe6c70e388a1a5ec90c208e9d846d7e5b1cf047",
+      "bytes": 2082245
+    },
+    {
+      "id": "environment/chapter_1_stone_gate",
+      "name_vi": "Chương 1: Cổng đá",
+      "path": "environment/chapter_1_stone_gate.png",
+      "status": "concept_ready",
+      "stage": "P1",
+      "width": 1024,
+      "height": 1536,
+      "sha256": "1a5f80b927db774697e133de4220f2072c9d53ca7cef906cd9eb0562f33e6af7",
+      "bytes": 2326693
+    },
+    {
+      "id": "environment/chapter_2_chain_corridor",
+      "name_vi": "Chương 2: Hành lang xích",
+      "path": "environment/chapter_2_chain_corridor.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1024,
+      "height": 1536,
+      "sha256": "a96fc620b3ce4cfb4936134314fda9fefb516ef125739d6d44869b24ca64a32a",
+      "bytes": 2322431
+    },
+    {
+      "id": "environment/chapter_3_furnace",
+      "name_vi": "Chương 3: Lò máy dưới thành",
+      "path": "environment/chapter_3_furnace.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1024,
+      "height": 1536,
+      "sha256": "2f5437a09f214f16ae728ee33d8624773eb4b73f34cc18fc3c8bcd94c9769472",
+      "bytes": 2411560
+    },
+    {
+      "id": "ui/app_icon",
+      "name_vi": "Biểu tượng ứng dụng",
+      "path": "ui/app_icon.png",
+      "status": "concept_ready",
+      "stage": "P1",
+      "width": 1254,
+      "height": 1254,
+      "sha256": "730d2dc116d3a94daf14e1feb478dbff3955c199616e14941a310dd310e8dd00",
+      "bytes": 1874580
+    },
+    {
+      "id": "ui/campaign_map",
+      "name_vi": "Bản đồ 3 chương",
+      "path": "ui/campaign_map.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1024,
+      "height": 1536,
+      "sha256": "29db652bd2484801d876f6a60f8ce51e1e93dbf6325561c385d424588a21a312",
+      "bytes": 2599892
+    },
+    {
+      "id": "ui/interface_kit",
+      "name_vi": "Bộ khung, nút và thanh giao diện",
+      "path": "ui/interface_kit.png",
+      "status": "concept_ready",
+      "stage": "P1",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "c400b569bf4e7f0251c8e39c9fefac2c80dc70131d3dbe7df5e0420a6fa20b4b",
+      "bytes": 1573493
+    },
+    {
+      "id": "ui/logo",
+      "name_vi": "Logo game",
+      "path": "ui/logo.png",
+      "status": "concept_ready",
+      "stage": "P1",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "63842c09a6bdec60826fd4e215e96ca859c9f016ccfcf232be645d51c24ff2a2",
+      "bytes": 1819861
+    },
+    {
+      "id": "ui/menu_background",
+      "name_vi": "Nền menu chính",
+      "path": "ui/menu_background.png",
+      "status": "concept_ready",
+      "stage": "P1",
+      "width": 1024,
+      "height": 1536,
+      "sha256": "87681b08625cd5db53b70b346fbbc17de939b44e4899a655a87fa3269221e484",
+      "bytes": 1786549
+    },
+    {
+      "id": "ui/resource_icons",
+      "name_vi": "8 biểu tượng: Sắt, bản thiết kế, sao, nâng cấp",
+      "path": "ui/resource_icons.png",
+      "status": "concept_ready",
+      "stage": "P1",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "e27a3638134d97dfb46346bdec85643ffdf82f1f0d8c12f034a0a32a8d266348",
+      "bytes": 1735137
+    },
+    {
+      "id": "ui/result_defeat",
+      "name_vi": "Hình thua trận",
+      "path": "ui/result_defeat.png",
+      "status": "concept_ready",
+      "stage": "P1",
+      "width": 1024,
+      "height": 1536,
+      "sha256": "5594a229cea64f9cad4fad7305524be998b858ce3f2014ac2e6a5968c19ac014",
+      "bytes": 2070168
+    },
+    {
+      "id": "ui/result_victory",
+      "name_vi": "Hình thắng trận",
+      "path": "ui/result_victory.png",
+      "status": "concept_ready",
+      "stage": "P1",
+      "width": 1024,
+      "height": 1536,
+      "sha256": "5cfb16128d199ff4b0fda9899e2aea9d3da38a80e3af49d7a12c76f9fadd3fe5",
+      "bytes": 2220101
+    },
+    {
+      "id": "ui/upgrade_cards",
+      "name_vi": "5 thẻ nâng cấp trong trận",
+      "path": "ui/upgrade_cards.png",
+      "status": "concept_ready",
+      "stage": "P1",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "9aea7fb60ccddac08b31c5273cef9c15d97c3434e8d9bbc94405e5de5261a940",
+      "bytes": 1902725
+    },
+    {
+      "id": "ui/workshop_background",
+      "name_vi": "Nền xưởng nâng cấp",
+      "path": "ui/workshop_background.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1024,
+      "height": 1536,
+      "sha256": "491f5b7b9949cdf04884133735e06164d9358709e0a5176b9030d7420d521273",
+      "bytes": 2111471
+    }
+  ]
+}
