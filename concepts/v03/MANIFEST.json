@@ -1,0 +1,173 @@
+{
+  "version": "0.3",
+  "generator": "ChatGPT image generation",
+  "planned": 15,
+  "completed": 15,
+  "assets": [
+    {
+      "id": "models/characters/keeper",
+      "name_vi": "Người giữ thành (cha của An và Linh)",
+      "path": "models/characters/keeper_turnaround.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "3616a70741e0260da5a62547b4fdaaf46f5edce640e7b2b3d27a0fe3cbb1cde9",
+      "bytes": 1930745
+    },
+    {
+      "id": "models/characters/villager_woman",
+      "name_vi": "Dân làng nữ",
+      "path": "models/characters/villager_woman_turnaround.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "12ae9f1639fe1bf7db8b1c782b402c98b45ccbd31f5973862d0c6635a3e71d09",
+      "bytes": 1875655
+    },
+    {
+      "id": "models/characters/villager_elder",
+      "name_vi": "Cụ già trong làng",
+      "path": "models/characters/villager_elder_turnaround.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "ee4f3b669b17946264b701361c009ef5d508e07f00f2625006eabfb47b79c459",
+      "bytes": 1939489
+    },
+    {
+      "id": "models/bosses/armor_commander",
+      "name_vi": "Kẻ chỉ huy áo giáp (phản diện chính)",
+      "path": "models/bosses/armor_commander_turnaround.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "09d49d3daaa1b48cfdaa2aca90a31d7ee77be50220c240db2d79674089334b3e",
+      "bytes": 2045949
+    },
+    {
+      "id": "models/mechanisms/pulley_wheel",
+      "name_vi": "Bánh ròng rọc gắn tường",
+      "path": "models/mechanisms/pulley_wheel_turnaround.png",
+      "status": "concept_ready",
+      "stage": "P1",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "8526704dd601b405eb36330fdb2ff1d53c58a57b05ce55db717ab20521dfb09b",
+      "bytes": 1705806
+    },
+    {
+      "id": "models/mechanisms/power_diverter",
+      "name_vi": "Hộp chuyển hướng lực (chương 3)",
+      "path": "models/mechanisms/power_diverter_turnaround.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "c3b400cafa1b6da0384378467a3b00a46d505e27270bdad68990ffb3d03bd899",
+      "bytes": 1926859
+    },
+    {
+      "id": "models/mechanisms/chain_states",
+      "name_vi": "6 trạng thái xích",
+      "path": "models/mechanisms/chain_states.png",
+      "status": "concept_ready",
+      "stage": "P1",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "9b78be28a09c4ec7af897cfc3cbf58f700792c2d4ec991aae6c5c5d99d397f4f",
+      "bytes": 1142001
+    },
+    {
+      "id": "models/mechanisms/bridge_barrier_kit",
+      "name_vi": "Bộ cầu và rào ghép (8 mảnh)",
+      "path": "models/mechanisms/bridge_barrier_kit.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "efd2d5dbbbd64312d38a71d17adf30a6f3c515a985ee738e26686a394ee84891",
+      "bytes": 1278222
+    },
+    {
+      "id": "models/environment/gate_damage_states",
+      "name_vi": "4 mức hư hại của cổng",
+      "path": "models/environment/gate_damage_states.png",
+      "status": "concept_ready",
+      "stage": "P1",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "11f0d559e5d5fa9aef6de9bfe3bb636743adf6678b5bdb6956c127909cfae830",
+      "bytes": 1900962
+    },
+    {
+      "id": "models/environment/enemy_war_gate",
+      "name_vi": "Cổng công thành của địch",
+      "path": "models/environment/enemy_war_gate_turnaround.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "e539abda3d30b5d83af6e0e1b3caab98ee91f17082ee5cf624e3fc9962d59b36",
+      "bytes": 1903380
+    },
+    {
+      "id": "models/environment/water_dam",
+      "name_vi": "Đập nước dưới thành",
+      "path": "models/environment/water_dam_turnaround.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "9c60539f1e64acce41202a50bbe6db107862a5fd02777bb73bbe36202e58d07c",
+      "bytes": 2109789
+    },
+    {
+      "id": "models/environment/props_chapter_1",
+      "name_vi": "Đạo cụ chương 1 (8 món)",
+      "path": "models/environment/props_chapter_1.png",
+      "status": "concept_ready",
+      "stage": "P1",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "d643b7ba7e51182f75c780f56a9bfcc40eb65d76cf8db5650882f560c4bb978c",
+      "bytes": 1960416
+    },
+    {
+      "id": "models/environment/props_chapter_2",
+      "name_vi": "Đạo cụ chương 2 (8 món)",
+      "path": "models/environment/props_chapter_2.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "d522d378ae284cfad19940face265dece860414a1c59a31084a3bb2029f7b6f2",
+      "bytes": 1355249
+    },
+    {
+      "id": "models/environment/props_chapter_3",
+      "name_vi": "Đạo cụ chương 3 (8 món)",
+      "path": "models/environment/props_chapter_3.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "fcb8600b8f8327ba560b4db6a1dbaa50beaab6a207a27efe85857b4510a9c55c",
+      "bytes": 2131817
+    },
+    {
+      "id": "vfx/effects_sheet",
+      "name_vi": "8 hiệu ứng nền đen",
+      "path": "vfx/effects_sheet.png",
+      "status": "concept_ready",
+      "stage": "P1",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "3d1928785887dc1f03d917b396a1078b3f0cdbae9aa12789b4f2250965439c69",
+      "bytes": 862058
+    }
+  ]
+}
