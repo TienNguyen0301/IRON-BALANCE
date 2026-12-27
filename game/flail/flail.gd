@@ -18,6 +18,8 @@ const FIRST := {
 	"siege": "Thú công thành: thấy vệt đỏ thì né sang bên.",
 	"support": "Lính trống làm cả đám chạy nhanh: hạ nó trước.",
 	"breaker": "Lính phá xích: búa chậm là nó cưa xích ngay.",
+	"slinger": "Lính ném đá: chạy khỏi vòng tròn đỏ, rồi áp sát nó.",
+	"lancer": "Lính húc: thấy vệt đỏ thì né sang bên.",
 	"bomber": "Lính ôm thùng: đập nó văng vào đồng bọn.",
 	"stoker": "Lính ném than: chạy khỏi vòng tròn đỏ.",
 	"captain": "Né cú húc. Nó đâm tường sẽ choáng, lúc đó đập.",
@@ -108,7 +110,7 @@ func _begin() -> void:
 	if mode != "":
 		var twist: Array = Modes.TWISTS[Modes.daily()[0]]
 		hud.banner("SĂN TRÙM" if mode == "hunt" else "THỬ THÁCH NGÀY\n" + String(twist[0]).to_upper())
-		_note("Sáu trùm liên tiếp. Giữ tim cho trùm cuối!" if mode == "hunt" else twist[1] + ".", 5.0)
+		_note("Sáu trùm liên tiếp. Giữ máu cho trùm cuối!" if mode == "hunt" else twist[1] + ".", 5.0)
 		return
 	hud.banner("VÔ TẬN" if current == 0 else String(Campaign.MISSIONS[Campaign.mission(current)][0]).to_upper() + ("\nCHẾ ĐỘ KHÓ" if hard else ""))
 	if current > 0:
@@ -177,6 +179,8 @@ func _process(delta: float) -> void:
 				sim.step()
 			_flush()
 	view.tick(delta, clampf(_acc / Sim.DT, 0.0, 1.0), running)
+	if running and _finger >= 0:             # camera troi theo thi ngon tay dang dat cung keo An di them, do phai nhac tay nhieu lan
+		sim.want += view.slid * 0.35
 	var at := view.camera.unproject_position(view.an.position)
 	duty_marks()
 	hud.shy = move_toward(hud.shy, 1.0 if at.distance_to(hud.slam_at) < 210.0 else 0.0, delta * 5.0)
@@ -252,20 +256,27 @@ func _flush() -> void:
 				_buzz(90)
 			"wave":
 				if hud.guide <= 0.0 and sim.wave > 0:
-					hud.banner("ĐỢT %d" % (sim.wave + 1) + ("" if _land == "" else "\n" + _land))
+					hud.banner(("CHẶNG %d" if sim.stage else "ĐỢT %d") % (sim.wave + 1) + ("" if _land == "" else "\n" + _land))
 					_land = ""
 					Sfx.play("wave")
 					Sfx.music("battle")
 			"harmed":
 				_buzz(20)
-			"leak":
-				_buzz(60)
+			"kill":
+				if sim.fury < 2.0 and sim.kills % 2 == 0:
+					hud.fly("spark", view.camera.unproject_position(view.spot(ev.foe.at, 0.7)))
+			"picked":
+				hud.fly(ev.kind, view.camera.unproject_position(view.spot(ev.at, 0.5)))
 			"moved":
 				_land = String(Campaign.REGIONS[ev.region].name).to_upper()
+			"woke":
+				if ev.squad % 10 == 9 and sim.boss():
+					_hail(sim.boss())
+			"goal":
+				_buzz(60)
 			"spawn":
-				if ev.foe.boss:
-					hud.banner("TRÙM: " + String(view.sim.enemy_types[ev.foe.type].name).to_upper(), UiKit.RED)
-					Sfx.music("boss")
+				if ev.foe.boss and ev.foe.doing != Sim.Do.POST:
+					_hail(ev.foe)
 				if _bot == null and FIRST.has(ev.foe.type) and not Progress.war_seen("foe_" + ev.foe.type):
 					_note(FIRST[ev.foe.type], 5.0)
 			"slam":
@@ -284,6 +295,11 @@ func _flush() -> void:
 			"won", "lost":
 				_finish()
 	sim.events.clear()
+
+
+func _hail(big: Sim.Foe) -> void:
+	hud.banner("TRÙM: " + String(view.sim.enemy_types[big.type].name).to_upper(), UiKit.RED)
+	Sfx.music("boss")
 
 
 ## Nhan luc bang cach cham lai mot thoang, va cach nhau du xa: dap lien tuc khong thanh giat cuc.
@@ -416,7 +432,7 @@ func _offer_rise() -> void:
 	var have := Meta.gems()
 	var body: Array[Control] = [
 		UiKit.center(UiKit.label("Đang ở đợt %d trên %d" % [sim.wave + 1, sim.wave_count()] if current > 0 else "Đang ở đợt %d" % (sim.wave + 1), 46, UiKit.BONE, true)),
-		UiKit.center(UiKit.label("Đứng dậy với 3 tim, đẩy lùi cả đám rồi đánh tiếp ngay tại đây." if sim.ward() == null else "Đứng dậy với 3 tim, thứ phải giữ được vá lại một nửa.", 38)),
+		UiKit.center(UiKit.label("Đứng dậy với 300 máu và đánh tiếp tại đây." if sim.ward() == null else "Đứng dậy với 300 máu, thứ phải giữ được vá lại một nửa.", 38)),
 		UiKit.center(UiKit.label("Bạn có %d Pha Lê" % have, 36, UiKit.TEAL if have >= Meta.RISE_COST else UiKit.RED, true))]
 	var buttons := []
 	if have >= Meta.RISE_COST:
@@ -453,7 +469,7 @@ func _result(won: bool) -> void:
 		pay += Campaign.reward(current, Progress.war_stars(current, hard), got, hard)
 		body = [
 			BattleHud.goal_row("Thắng màn %d%s" % [current, " Khó" if hard else ""] if won else "Tới đợt %d trên %d" % [sim.wave + 1, sim.wave_count()], won),
-			BattleHud.goal_row("Còn từ 3 tim (còn %d)" % sim.hearts, won and sim.hearts >= 3),
+			BattleHud.goal_row("Còn từ %d máu (còn %d)" % [Campaign.strong(sim.life_max), sim.life], won and sim.life >= Campaign.strong(sim.life_max)),
 			BattleHud.goal_row(goal[1], won and goal[0])]
 		if won and _has_next():
 			buttons.append(["Màn tiếp theo", _next, true, "forward"])
@@ -486,6 +502,7 @@ func _result(won: bool) -> void:
 		plus.core += int(extra.what.get("core", 0))
 	else:
 		Progress.war_record(current, got if current > 0 else sim.wave + 1, pay, hard and current > 0)
+	Meta.carry = {"iron": pay, "gems": plus.gems, "xp": plus.xp, "core": plus.core}
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
@@ -498,7 +515,7 @@ func _result(won: bool) -> void:
 	for id: String in Meta.fresh(had):
 		news.append(["relic/" + id, Meta.RELICS[id][0]])
 	for id: String in Campaign.WEAPONS:
-		if first and Campaign.WEAPONS[id].from == current:
+		if first and Campaign.WEAPONS[id].from == current and current > 0:
 			news.append(["arm_" + id, Campaign.WEAPONS[id].name])
 	for id: String in Meta.Crew.HEROES:
 		if id not in folk and Meta.Crew.has_hero(id):
@@ -520,18 +537,15 @@ func _result(won: bool) -> void:
 	hud.modal("THẮNG RỒI!" if won else _why() if current > 0 else "KẾT THÚC", UiKit.AMBER if won or current == 0 else UiKit.RED, body, buttons, "bg_win" if won else "bg_lose")
 	var bar := HBoxContainer.new()       # nut phu nam chung mot hang cho gon
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	bar.add_theme_constant_override("separation", 30)
+	bar.add_theme_constant_override("separation", 16)
 	for o: Array in [["restart", "Chơi lại", restart], ["tools", "Xưởng", _forge], ["map" if current > 0 else "home", "Bản đồ" if current > 0 else "Chế độ", _to_menu]]:
 		if o[0] == "restart" and not (won and _has_next()):
 			continue
-		var c := VBoxContainer.new()
-		var b := UiKit.round_button(o[0], o[2])
-		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		c.add_child(b)
-		var name_of := UiKit.center(UiKit.label(o[1], 34))
-		name_of.custom_minimum_size.x = 180
-		c.add_child(name_of)
-		bar.add_child(c)
+		var b := UiKit.button(o[1], o[2])
+		b.add_theme_font_size_override("font_size", 40)
+		b.custom_minimum_size = Vector2(0, 112)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.add_child(b)
 	row.get_parent().add_child(bar)
 	if _bot:
 		await get_tree().create_timer(1.0).timeout
@@ -559,8 +573,8 @@ func _news(list: Array) -> Control:
 
 
 func _why() -> String:
-	if sim.hearts > 0:
-		return "ĐỂ LỌT NHIỀU QUÁ" if sim.mission.type == "line" else "XE HỎNG RỒI" if sim.mission.type == "cart" else "KHÔNG GIỮ ĐƯỢC"
+	if sim.life > 0:
+		return "XE HỎNG RỒI" if sim.mission.type == "cart" else "KHÔNG GIỮ ĐƯỢC"
 	return "HẾT TIM RỒI"
 
 

@@ -12,7 +12,7 @@ var _points: Array = []                  ## [cho, tuoi, do nong]
 func _init() -> void:
 	mesh = _mesh
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	custom_aabb = AABB(Vector3(-20, -5, -30), Vector3(40, 20, 60))
+	custom_aabb = AABB(Vector3(-20, -5, -130), Vector3(40, 20, 160))
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

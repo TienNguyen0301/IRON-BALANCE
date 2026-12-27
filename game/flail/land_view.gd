@@ -3,16 +3,15 @@ extends Node3D
 ## tuyet va tan lua. Luat nam o land.gd; doi vung thi bo ca node nay roi dung cai moi.
 
 const Land := preload("res://game/flail/land.gd")
-const Sim := preload("res://game/flail/flail_sim.gd")
+const Maps := preload("res://game/flail/maps.gd")
 const FLOOR := preload("res://game/flail/floor.gdshader")
 const DEEP := preload("res://game/flail/deep.gdshader")
 const BELT := preload("res://game/flail/belt.gdshader")
 const Y := BattleView.LANE_Y
-const FAR := -20.5                       ## san keo dai toi day (khuat sau cong)
-const NEAR := 6.6
+const WALL_H := 1.1                      ## tuong cao chung nay: du thay la tuong, khong che linh dung sau
 ## Dien mao tung vung. deep: cai nam duoi vuc (void, lava, ground); wall: tuong nhuom mau nao; fall: hat bay trong khong khi
 const LOOKS := [
-	{"sky": Color(0.24, 0.29, 0.33), "sun": Color(1.0, 0.93, 0.80), "fill": Color(0.80, 0.84, 0.94), "ground": Color(0.22, 0.27, 0.23), "floor": "", "wall": Color.WHITE,
+	{"sky": Color(0.24, 0.29, 0.33), "sun": Color(1.0, 0.93, 0.80), "fill": Color(0.80, 0.84, 0.94), "ground": Color(0.22, 0.27, 0.23), "floor": "floor_stone", "shade": Color(0.86, 0.84, 0.90), "wall": Color.WHITE,
 		"props": ["pine", "rock_spire", "pine", "crate", "pine", "barrel", "lantern_post", "pine"], "prop": Color.WHITE, "air": ""},
 	{"sky": Color(0.33, 0.45, 0.58), "sun": Color(1.0, 0.95, 0.86), "fill": Color(0.76, 0.86, 1.0), "ground": Color(0.30, 0.42, 0.56), "floor": "floor_bridge", "shade": Color(0.80, 0.78, 0.78), "wall": Color.WHITE,
 		"props": ["pulley_pylon", "rock_spire", "crane", "rock_spire", "pulley_pylon", "rock_spire"], "prop": Color(0.82, 0.92, 1.05), "air": "mist"},
@@ -30,6 +29,10 @@ var land: Land
 var region := 0
 var posts := {}                          ## id cot -> node
 var _belts: Array[ShaderMaterial] = []
+var _floor_mat: ShaderMaterial
+var _wall_mat: ShaderMaterial
+var _dust: CPUParticles3D
+var _dust_z := 0.0
 var _tinted := {}
 var _wobble := {}                        ## nam dang rung: id -> con bao lau
 
@@ -38,26 +41,104 @@ func build(l: Land, which: int) -> void:
 	land = l
 	region = which
 	var look: Dictionary = LOOKS[region]
-	var open := land.open != ""
-	if open or land.lava:
-		_deep(open and not land.lava)
+	var plan := land.plan
+	_floor_mat = _ink(look, false)
+	_wall_mat = _ink(look, true)
+	if land.lava or plan.void:
+		_deep(not land.lava)
 	else:
-		_slab(Vector3(80, 0.2, 90), Vector3(0, -0.1, -14), look.ground)
-		if not land.pits.is_empty():
-			_deep(true)
-	if look.floor == "":
-		_stone_floor()
-	else:
-		_cut_floor(look)
-	_edges()
+		_deep(true)
+		_blocks(Maps.blocks(plan, 1), Y + WALL_H, Y - 0.2, _wall_mat)
+		var far := 26.0                  ## dat cao hai ben va hai dau, de ban do nam lot trong hem nui
+		var up: float = plan.top - 14.0
+		var long: float = plan.bottom - plan.top + 26.0
+		_blocks([Rect2(-far - plan.half, up, far, long), Rect2(plan.half, up, far, long), Rect2(-plan.half, up, plan.half * 2.0, 14.0), Rect2(-plan.half, plan.bottom, plan.half * 2.0, 12.0)] as Array[Rect2], Y + WALL_H, Y - 0.2, _wall_mat)
+	_blocks(Maps.blocks(plan, 0), Y, Y - 3.4, _floor_mat)
+	_rims()
 	for b: Array in land.belts:
 		_belt(b[0], b[1])
 	for o in land.posts:
 		posts[o.id] = _post(o.kind)
 		posts[o.id].position = Vector3(o.at.x, Y, o.at.y)
-	_model("props/war_gate", Vector3(0, Y - 0.4, Sim.TOP - 0.2), Vector3(1.05, 0.95, 1.0), 0.0, look.wall)
+	for d: Array in plan.doors:
+		_door(d[0] + Vector2(d[2] * 0.95, 0), -90.0 * d[2], 0.36, look.wall)
+	if not plan.tops.is_empty():
+		var mid := Vector2.ZERO
+		for q: Vector2 in plan.tops:
+			mid += q / plan.tops.size()
+		_door(mid - Vector2(0, 0.9), 0.0, 0.52, look.wall)
+	if plan.gate != Vector2.INF:
+		_model("props/war_gate", Vector3(plan.gate.x, Y - 0.3, plan.gate.y - 1.6), Vector3(0.92, 0.85, 1.0), 0.0, look.wall)
 	_scenery(look)
 	_air(look.air)
+
+
+## Cua linh ra: cong nho ap vao mep ban do.
+func _door(at: Vector2, yaw: float, k: float, tone: Color) -> void:
+	_model("props/war_gate", Vector3(at.x, Y - 0.05, at.y), Vector3(k, k * 1.15, k), yaw, tone)
+
+
+func _ink(look: Dictionary, is_wall: bool) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = FLOOR
+	mat.set_shader_parameter("tex", load("res://assets/textures/land/%s.jpg" % look.floor))
+	mat.set_shader_parameter("tint", look.shade)
+	mat.set_shader_parameter("deep_color", Color(0.9, 0.28, 0.06) if land.lava else (look.sky as Color).darkened(0.35) if land.plan.void else Color(0.03, 0.03, 0.05))
+	mat.set_shader_parameter("rock", (look.ground as Color).lerp(Color(0.32, 0.30, 0.33), 0.5) if not is_wall else (look.ground as Color).lerp(Color(0.46, 0.42, 0.42), 0.55))
+	mat.set_shader_parameter("top", Y)
+	mat.set_shader_parameter("shine", land.slick if not is_wall else 0.0)
+	mat.set_shader_parameter("ground", Vector4(look.ground.r, look.ground.g, look.ground.b, 1.0 if is_wall else 0.0))
+	return mat
+
+
+## Nhieu khoi hop gop thanh mot luoi, ve mot lan. UV: cho trong khoi, UV2: co khoi (de vien mep).
+func _blocks(rects: Array[Rect2], high: float, low: float, mat: Material) -> void:
+	if rects.is_empty():
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in rects:
+		var a := r.position
+		var b := r.end
+		var quad := func(p: Array, n: Vector3, w: float, h: float) -> void:
+			var uv := [Vector2(0, 0), Vector2(w, 0), Vector2(w, h), Vector2(0, h)]
+			for i: int in [0, 1, 2, 0, 2, 3]:
+				st.set_normal(n)
+				st.set_uv(uv[i])
+				st.set_uv2(Vector2(w, h))
+				st.add_vertex(p[i])
+		quad.call([Vector3(a.x, high, a.y), Vector3(b.x, high, a.y), Vector3(b.x, high, b.y), Vector3(a.x, high, b.y)], Vector3.UP, r.size.x, r.size.y)
+		quad.call([Vector3(a.x, high, b.y), Vector3(b.x, high, b.y), Vector3(b.x, low, b.y), Vector3(a.x, low, b.y)], Vector3.BACK, r.size.x, high - low)
+		quad.call([Vector3(a.x, high, a.y), Vector3(a.x, high, b.y), Vector3(a.x, low, b.y), Vector3(a.x, low, a.y)], Vector3.LEFT, r.size.y, high - low)
+		quad.call([Vector3(b.x, high, b.y), Vector3(b.x, high, a.y), Vector3(b.x, low, a.y), Vector3(b.x, low, b.y)], Vector3.RIGHT, r.size.y, high - low)
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+
+
+## Go sang o moi mep vuc, de nhin ra ngay cho co the roi.
+func _rims() -> void:
+	var plan := land.plan
+	var rim := Color(0.86, 0.62, 0.26) if not land.lava else Color(1.0, 0.50, 0.14)
+	var bars: Array[Rect2] = []
+	for j: int in plan.high:
+		for i: int in plan.wide:
+			if plan.grid[j * plan.wide + i] != 0:
+				continue
+			var c := land.centre(Vector2i(i, j))
+			var h := Maps.CELL * 0.5
+			for s: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				var q := Vector2i(i, j) + s
+				var kind := 2 if plan.void else 1
+				if q.x >= 0 and q.y >= 0 and q.x < plan.wide and q.y < plan.high:
+					kind = plan.grid[q.y * plan.wide + q.x]
+				if kind == 2:
+					var mid := c + Vector2(s) * (h - 0.05)
+					var size := Vector2(0.12, Maps.CELL) if s.x != 0 else Vector2(Maps.CELL, 0.12)
+					bars.append(Rect2(mid - size * 0.5, size))
+	_blocks(bars, Y + 0.07, Y - 0.02, _paint(rim, 0.5 if land.lava else 0.12, 0.8))
 
 
 func _model(path: String, pos: Vector3, scale_by := Vector3.ONE, yaw := 0.0, tone := Color.WHITE) -> Node3D:
@@ -105,73 +186,12 @@ func _slab(size: Vector3, pos: Vector3, color: Color, glow := 0.0) -> MeshInstan
 	return m
 
 
-# --- mat san
-## Vung dau dung gach da co san, khong co ho.
-func _stone_floor() -> void:
-	var z := NEAR - 1.0
-	while z > Sim.TOP - 11.0:
-		for x: float in [-3.6, -1.2, 1.2, 3.6]:
-			_model("environment/stone_lane", Vector3(x, Y - 0.52, z - 1.5), Vector3(1.0, 1, 0.815))
-		z -= 3.0
-	_slab(Vector3(9.6, Y - 0.5, 26.0), Vector3(0, (Y - 0.5) * 0.5, -7.6), Color(0.20, 0.19, 0.20))
-	var veil := MeshInstance3D.new()     # lop toi mong cho gach diu lai, linh va bua noi len
-	var sheet := PlaneMesh.new()
-	sheet.size = Vector2(9.6, 27.0)
-	var ink := StandardMaterial3D.new()
-	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ink.albedo_color = Color(0.13, 0.12, 0.15, 0.42)
-	ink.render_priority = -5
-	sheet.material = ink
-	veil.mesh = sheet
-	veil.position = Vector3(0, Y + 0.025, -8.0)
-	add_child(veil)
-
-
-## San ve tay: chia mat san thanh o chu nhat quanh cac ho, moi o la mot khoi hop nen thay ca vach ho.
-func _cut_floor(look: Dictionary) -> void:
-	var mat := ShaderMaterial.new()
-	mat.shader = FLOOR
-	mat.set_shader_parameter("tex", load("res://assets/textures/land/%s.jpg" % look.floor))
-	mat.set_shader_parameter("tint", look.shade)
-	mat.set_shader_parameter("deep_color", Color(0.9, 0.28, 0.06) if land.lava else (look.sky as Color).darkened(0.35) if land.open != "" else Color(0.03, 0.03, 0.05))
-	mat.set_shader_parameter("rock", (look.ground as Color).lerp(Color(0.32, 0.30, 0.33), 0.5))
-	mat.set_shader_parameter("top", Y)
-	mat.set_shader_parameter("shine", land.slick)
-	var xs: Array[float] = [-Land.EDGE, Land.EDGE]
-	var zs: Array[float] = [FAR, NEAR]
-	for r in land.pits:
-		for v: float in [r.position.x, r.end.x]:
-			if absf(v) < Land.EDGE and v not in xs:
-				xs.append(v)
-		for v: float in [r.position.y, r.end.y]:
-			if v not in zs:
-				zs.append(v)
-	xs.sort()
-	zs.sort()
-	for j in zs.size() - 1:
-		var from := INF
-		for i in xs.size():
-			var solid := i < xs.size() - 1 and not land.pits.any(func(r: Rect2) -> bool: return r.has_point(Vector2((xs[i] + xs[i + 1]) * 0.5, (zs[j] + zs[j + 1]) * 0.5)))
-			if solid and from == INF:
-				from = xs[i]
-			elif not solid and from != INF:
-				var m := MeshInstance3D.new()
-				var b := BoxMesh.new()
-				b.size = Vector3(xs[i] - from, 3.4, zs[j + 1] - zs[j])
-				b.material = mat
-				m.mesh = b
-				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				m.position = Vector3((from + xs[i]) * 0.5, Y - 1.7, (zs[j] + zs[j + 1]) * 0.5)
-				add_child(m)
-				from = INF
-
-
 ## Cai o duoi vuc: may mu hoac dung nham chay cham.
 func _deep(misty: bool) -> void:
 	var m := MeshInstance3D.new()
 	var p := PlaneMesh.new()
-	p.size = Vector2(90, 90)
+	var long: float = land.plan.bottom - land.plan.top
+	p.size = Vector2(90, long + 80.0)
 	var mat := ShaderMaterial.new()
 	mat.shader = DEEP
 	var look: Dictionary = LOOKS[region]
@@ -181,31 +201,13 @@ func _deep(misty: bool) -> void:
 	mat.set_shader_parameter("high", (look.sky as Color).lightened(0.18) if misty else Color(1.0, 0.46, 0.08))
 	p.material = mat
 	m.mesh = p
-	m.position = Vector3(0, Y - (0.75 if land.lava else 6.0), -14)
-	if land.open == "" and not land.lava:      # chi co ho giua san: nen toi nam ngay duoi ho
-		p.size = Vector2(9.4, 27.0)
-		m.position = Vector3(0, Y - 3.2, -7.0)
+	m.position = Vector3(0, Y - (0.75 if land.lava else 6.0), land.plan.top + long * 0.5 - 6.0)
+	if not land.plan.void:                   # chi co ho giua san: nen toi nam ngay duoi ho
+		m.position.y = Y - 3.2
 		mat.set_shader_parameter("low", Color(0.02, 0.02, 0.04))
 		mat.set_shader_parameter("high", Color(0.10, 0.10, 0.16))
 	add_child(m)
 
-
-## Mep san: ben co tuong thi xep tuong, ben trong thi vien gio thap; quanh ho co gio vang de nhin ra ngay.
-func _edges() -> void:
-	var look: Dictionary = LOOKS[region]
-	for side: float in [-1.0, 1.0]:
-		if land.side_open(side):
-			for i in 9:
-				_slab(Vector3(0.16, 0.12, 2.6), Vector3(side * (Land.EDGE - 0.06), Y + 0.02, NEAR - 1.8 - i * 2.75), Color(0.80, 0.56, 0.22))
-			continue
-		for i in 11:
-			_model("environment/wall_segment", Vector3(side * 5.35, 0, Sim.BOTTOM + 0.4 - i * 2.42), Vector3(1, 0.86, 1), -90.0 * side, look.wall)
-	var rim := Color(0.86, 0.62, 0.26) if not land.lava else Color(1.0, 0.50, 0.14)
-	for r in land.pits:
-		var c := r.get_center()
-		for s: float in [-1.0, 1.0]:
-			_slab(Vector3(r.size.x + 0.16, 0.10, 0.12), Vector3(c.x, Y + 0.02, c.y + s * r.size.y * 0.5), rim, 0.5 if land.lava else 0.0)
-			_slab(Vector3(0.12, 0.10, r.size.y + 0.16), Vector3(c.x + s * r.size.x * 0.5, Y + 0.02, c.y), rim, 0.5 if land.lava else 0.0)
 
 
 func _belt(r: Rect2, v: Vector2) -> void:
@@ -330,28 +332,46 @@ func _shroom(n: Node3D) -> void:
 func _scenery(look: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5 + region
-	var props: Array = look.props
-	var floating := land.open != "" or land.lava
-	for i in 18:
+	var plan := land.plan
+	if not plan.void:                    # cay, da, tinh the moc tren nhung khoi tuong day
+		var k := 0
+		for j: int in range(-2, int(plan.high) + 1):
+			for i: int in range(-2, int(plan.wide) + 2):
+				if rng.randf() > (0.62 if i < 0 or i >= plan.wide else 0.8) or not _thick(i, j):
+					continue
+				_prop(look, k, land.centre(Vector2i(i, j)) + Vector2(rng.randf_range(-0.3, 0.3), rng.randf_range(-0.3, 0.3)), Y + WALL_H - 0.05, rng.randf_range(0.62, 0.95), rng)
+				k += 1
+		return
+	var n := int((plan.bottom - plan.top) / 1.7) + 6
+	for i in n:                          # khong co dat: mom da va may truc nho len tu duoi vuc
 		var side := -1.0 if i % 2 == 0 else 1.0
-		var id: String = props[i % props.size()]
-		var at := Vector3(side * rng.randf_range(7.0, 8.2), 0, 4.0 - i * 1.25)
-		var big := rng.randf_range(1.0, 1.4)
-		if floating:                     # khong co dat: chi con mom da va may truc nho len tu duoi vuc
-			if id in ["pine", "barrel", "crate", "lantern_post"]:
-				continue
-			at.y = Y - (0.8 if land.lava else rng.randf_range(2.6, 4.2))
-			at.x *= 1.0 if land.lava else rng.randf_range(0.98, 1.12)
-			big *= 1.0 if land.lava else 1.5
-		if id == "CRYSTAL" or id == "SHROOM":
-			var n := _post("crystal" if id == "CRYSTAL" else "shroom")
-			n.position = at + Vector3(-side * 0.6, 0, 0)
-			n.scale = Vector3.ONE * big * 1.7
-			n.rotation.y = rng.randf_range(0, TAU)
-			for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			continue
-		_model("props/" + id, at, Vector3.ONE * big, rng.randf_range(0, 360), look.prop)
+		var id: String = look.props[i % look.props.size()]
+		if id in ["pine", "barrel", "crate", "lantern_post"]:
+			id = "rock_spire"
+		var at := Vector3(side * rng.randf_range(7.6, 9.4), Y - (0.8 if land.lava else rng.randf_range(2.6, 4.2)), plan.bottom - 1.0 - i * 1.7)
+		_model("props/" + id, at, Vector3.ONE * rng.randf_range(1.0, 1.4) * (1.0 if land.lava else 1.5), rng.randf_range(0, 360), look.prop)
+
+
+## O tuong ma ca tam o quanh deu la tuong: dat do len khong vuong loi di.
+func _thick(i: int, j: int) -> bool:
+	for y in range(j - 1, j + 2):
+		for x in range(i - 1, i + 2):
+			if x >= 0 and y >= 0 and x < land.plan.wide and y < land.plan.high and land.plan.grid[y * land.plan.wide + x] != 1:
+				return false
+	return true
+
+
+func _prop(look: Dictionary, i: int, at: Vector2, up: float, big: float, rng: RandomNumberGenerator) -> void:
+	var id: String = look.props[i % look.props.size()]
+	if id == "CRYSTAL" or id == "SHROOM":
+		var n := _post("crystal" if id == "CRYSTAL" else "shroom")
+		n.position = Vector3(at.x, up, at.y)
+		n.scale = Vector3.ONE * big * 1.2
+		n.rotation.y = rng.randf_range(0, TAU)
+		for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return
+	_model("props/" + id, Vector3(at.x, up, at.y), Vector3.ONE * big * (0.72 if id in ["crane", "chimney", "furnace", "pulley_pylon"] else 1.0), rng.randf_range(0, 360), look.prop)
 
 
 ## Tuyet roi, tan lua bay len, bui pha le, may troi.
@@ -407,6 +427,14 @@ func _air(kind: String) -> void:
 	p.scale_amount_max = 1.3
 	p.preprocess = p.lifetime
 	add_child(p)
+	_dust = p
+	_dust_z = p.position.z
+
+
+## Tuyet, tan lua di theo camera.
+func follow(z: float) -> void:
+	if _dust:
+		_dust.position.z = _dust_z + z
 
 
 # --- su kien

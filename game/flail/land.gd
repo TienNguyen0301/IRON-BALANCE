@@ -4,6 +4,7 @@ extends RefCounted
 ##   open: "LR" (ben nao khong co tuong)   pits: [[x, y, rong, dai]] tinh tu tam   lava: vuc la dung nham
 ##   slick: 0..1 do tron   belts: [[x, y, rong, dai, vx, vy]]   posts: [[x, y, loai]]   wind: [chu ky, luc]
 
+const Maps := preload("res://game/flail/maps.gd")
 const HALF := 4.5
 const EDGE := 4.8                        ## qua day la het san (khi khong co tuong)
 const TOP := -9.0
@@ -24,6 +25,14 @@ class Post:
 	var id := 0
 
 
+var half := HALF
+var top := TOP
+var bottom := BOTTOM
+var plan := {}                           ## ban do o vuong cua maps.gd; rong la san vuong kieu cu
+var _grid: PackedByteArray = []          ## 0 di duoc, 1 tuong, 2 vuc
+var _wide := 0
+var _high := 0
+var _fields := {}                        ## o dich -> so buoc toi do tu moi o
 var open := ""
 var pits: Array[Rect2] = []
 var lava := false
@@ -39,7 +48,10 @@ var _far: Array = []                     ## duong ngan nhat giua cac goc
 var _costs := []                         ## [dich, chi phi tu tung goc]
 
 
-func _init(d: Dictionary) -> void:
+func _init(d: Dictionary, map := {}) -> void:
+	if not map.is_empty():
+		_read_map(d, map)
+		return
 	open = d.get("open", "")
 	lava = d.get("lava", false)
 	slick = float(d.get("slick", 0.0))
@@ -58,6 +70,173 @@ func _init(d: Dictionary) -> void:
 	_build_ways()
 
 
+func _read_map(d: Dictionary, map: Dictionary) -> void:
+	plan = map
+	_grid = map.grid.duplicate()
+	_wide = map.wide
+	_high = map.high
+	half = map.half
+	top = map.top
+	bottom = map.bottom
+	open = "LR" if map.void and not d.get("lava", false) else ""
+	lava = d.get("lava", false)
+	slick = float(d.get("slick", 0.0))
+	_wind = d.get("wind", [])
+	for b: Array in map.belts:
+		belts.append([Rect2(b[0] - Vector2.ONE * Maps.CELL * 0.5, Vector2.ONE * Maps.CELL), b[1]])
+	for p: Array in map.posts:
+		_plant(Vector2(p[0], p[1]), p[2])
+
+
+func _plant(at: Vector2, kind: String) -> void:
+	var o := Post.new()
+	o.at = at
+	o.kind = kind
+	o.r = SIZES[kind]
+	o.id = posts.size()
+	posts.append(o)
+
+
+# --- luoi o cua ban do dai
+func code(c: Vector2i) -> int:
+	if c.x < 0 or c.y < 0 or c.x >= _wide or c.y >= _high:
+		return 2 if plan.void else 1
+	return _grid[c.y * _wide + c.x]
+
+
+func cell(p: Vector2) -> Vector2i:
+	return Vector2i(floori(p.x / Maps.CELL + _wide * 0.5), floori((p.y - top) / Maps.CELL))
+
+
+func centre(c: Vector2i) -> Vector2:
+	return Vector2((c.x + 0.5 - _wide * 0.5) * Maps.CELL, top + (c.y + 0.5) * Maps.CELL)
+
+
+## O nay la tuong?
+func wall(p: Vector2) -> bool:
+	return _wide > 0 and code(cell(p)) == 1
+
+
+## Dong hay mo mot o (cong chan giua hai chang).
+func seal(at: Vector2, shut: bool) -> void:
+	var c := cell(at)
+	_grid[c.y * _wide + c.x] = 1 if shut else 0
+	_fields.clear()
+
+
+## Vat bay dap tuong: tra ve phap tuyen cua mat tuong vua cham, (0,0) neu khong cham.
+func struck(was: Vector2, now: Vector2) -> Vector2:
+	if not wall(now) or wall(was):
+		return Vector2.ZERO
+	var a := cell(was)
+	var b := cell(now)
+	if a.x != b.x and code(Vector2i(b.x, a.y)) == 1:
+		return Vector2(signi(a.x - b.x), 0)
+	if a.y != b.y and code(Vector2i(a.x, b.y)) == 1:
+		return Vector2(0, signi(a.y - b.y))
+	return Vector2(a - b).normalized()
+
+
+func _keep_cells(p: Vector2, r: float) -> Vector2:
+	if code(cell(p)) != 0:
+		p = _nearest(p)
+	for i in 2:
+		var a := cell(p - Vector2(r, r))
+		var b := cell(p + Vector2(r, r))
+		for y in range(a.y, b.y + 1):
+			for x in range(a.x, b.x + 1):
+				if code(Vector2i(x, y)) == 0:
+					continue
+				var mid := centre(Vector2i(x, y))
+				var q := p.clamp(mid - Vector2.ONE * Maps.CELL * 0.5, mid + Vector2.ONE * Maps.CELL * 0.5)
+				var d := p - q
+				if d.length_squared() < r * r and d != Vector2.ZERO:
+					p = q + d.normalized() * r
+	return p
+
+
+func _nearest(p: Vector2) -> Vector2:
+	var c := cell(p)
+	var best := INF
+	var out := p
+	for ring in [1, 2, 4, 9]:
+		for y in range(c.y - ring, c.y + ring + 1):
+			for x in range(c.x - ring, c.x + ring + 1):
+				if code(Vector2i(x, y)) != 0:
+					continue
+				var mid := centre(Vector2i(x, y))
+				var q := p.clamp(mid - Vector2.ONE * (Maps.CELL * 0.5 - 0.01), mid + Vector2.ONE * (Maps.CELL * 0.5 - 0.01))
+				if q.distance_squared_to(p) < best:
+					best = q.distance_squared_to(p)
+					out = q
+		if best < INF:
+			break
+	return out
+
+
+## So buoc tu moi o toi o `to` (loang tren luoi, nho lai vai dich gan day).
+func _field(to: Vector2i) -> PackedInt32Array:
+	if _fields.has(to):
+		return _fields[to]
+	var out: PackedInt32Array = []
+	out.resize(_wide * _high)
+	out.fill(9999)
+	var line: Array[Vector2i] = [to]
+	out[to.y * _wide + to.x] = 0
+	var k := 0
+	while k < line.size():
+		var c := line[k]
+		k += 1
+		var n := out[c.y * _wide + c.x] + 1
+		for s: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var q := c + s
+			if code(q) == 0 and out[q.y * _wide + q.x] > n:
+				out[q.y * _wide + q.x] = n
+				line.append(q)
+	if _fields.size() > 5:
+		_fields.erase(_fields.keys()[0])
+	_fields[to] = out
+	return out
+
+
+## Con bao nhieu buoc (o) tu `a` toi `b`; 9999 la khong toi duoc.
+func steps(a: Vector2, b: Vector2) -> int:
+	var c := cell(_keep_cells(a, 0.05))
+	return _field(cell(_keep_cells(b, 0.05)))[c.y * _wide + c.x]
+
+
+func _see(a: Vector2, b: Vector2) -> bool:
+	var n := ceili(a.distance_to(b) / 0.4)
+	var side := (b - a).orthogonal().normalized() * 0.34
+	for i in n + 1:
+		var p := a.lerp(b, i / float(maxi(1, n)))
+		if code(cell(p + side)) != 0 or code(cell(p - side)) != 0:
+			return false
+	return true
+
+
+func _toward_cells(from: Vector2, to: Vector2) -> Vector2:
+	from = _keep_cells(from, 0.36)
+	to = _keep_cells(to, 0.36)
+	if _see(from, to):
+		return to
+	var field := _field(cell(to))
+	var c := cell(from)
+	if field[c.y * _wide + c.x] >= 9999:
+		return from
+	var way := centre(c)
+	for i in 7:                          # di theo o co so buoc nho dan, nham toi o xa nhat con nhin thay
+		for s: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var q := c + s
+			if code(q) == 0 and field[q.y * _wide + q.x] < field[c.y * _wide + c.x]:
+				c = q
+				break
+		if i > 0 and not _see(from, centre(c)):
+			break
+		way = centre(c)
+	return way
+
+
 ## Con gio: tra ve true dung luc bat dau bao truoc.
 func blow(dt: float) -> bool:
 	if _wind.is_empty():
@@ -73,11 +252,15 @@ func blow(dt: float) -> bool:
 
 
 func side_open(x: float) -> bool:
+	if _wide > 0:
+		return false
 	return ("L" if x < 0.0 else "R") in open
 
 
 ## Duoi chan la khoang khong?
 func hole(p: Vector2) -> bool:
+	if _wide > 0:
+		return code(cell(p)) == 2
 	if absf(p.x) > EDGE and side_open(p.x) and p.y > TOP - 0.5:
 		return true
 	for r in pits:
@@ -96,6 +279,8 @@ func flow(p: Vector2) -> Vector2:
 
 ## Day mot diem ra khoi ho va cot, `r` la be rong nguoi.
 func keep(p: Vector2, r := 0.3) -> Vector2:
+	if _wide > 0:
+		p = _keep_cells(p, r)
 	for pit in pits:
 		var g := pit.grow(r)
 		if not g.has_point(p):
@@ -115,6 +300,8 @@ func keep(p: Vector2, r := 0.3) -> Vector2:
 
 ## Cho trong de dat do.
 func roomy(p: Vector2, r: float) -> bool:
+	if _wide > 0 and _keep_cells(p, r).distance_squared_to(p) > 0.0001:
+		return false
 	return pits.all(func(q: Rect2) -> bool: return not q.grow(r).has_point(p)) and posts.all(func(o: Post) -> bool: return o.at.distance_to(p) > o.r + r) and belts.all(func(b: Array) -> bool: return not (b[0] as Rect2).has_point(p))
 
 
@@ -136,6 +323,8 @@ func _cuts(a: Vector2, b: Vector2, r: Rect2) -> bool:
 
 
 func clear(a: Vector2, b: Vector2) -> bool:
+	if _wide > 0:
+		return _see(a, b)
 	for r in pits:
 		if _cuts(a, b, r.grow(0.3)):
 			return false
@@ -181,6 +370,8 @@ func _cost(to: Vector2) -> PackedFloat32Array:
 
 ## Diem can huong toi de di tu `from` den `to` ma khong roi xuong ho.
 func toward(from: Vector2, to: Vector2) -> Vector2:
+	if _wide > 0:
+		return _toward_cells(from, to)
 	if _nodes.is_empty() or from.y < TOP:
 		return to
 	from = keep(from, 0.31)              # dang dung sat mep thi tinh tu cho vua buoc ra khoi mep

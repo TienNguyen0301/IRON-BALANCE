@@ -3,6 +3,7 @@ extends RefCounted
 ## Khong dat class_name de goi cap nhat chay duoc tren APK dang cai.
 
 const Crew := preload("res://game/flail/crew.gd")
+const Maps := preload("res://game/flail/maps.gd")
 const COUNT := 30
 const HARD := {"tough": 1.6, "pace": 1.18, "crowd": 1.4}      ## che do Kho: linh trau, nhanh va dong hon chung nay lan (trum thi khong them)
 const ENDLESS_FROM := 5                  ## qua man nay thi mo vo tan
@@ -19,6 +20,8 @@ const REGIONS := [
 ## Kieu nhiem vu: [ten, viec phai lam]
 const MISSIONS := {
 	"wipe": ["Quét sạch", "Hạ hết từng đợt lính"],
+	"march": ["Mở đường", "Thắp đài lửa để mở cổng, đi tới cổng lớn"],
+	"keys": ["Tìm chìa", "Lấy đủ mảnh chìa rồi thoát qua cổng lớn"],
 	"core": ["Bảo vệ", "Đừng để lính đập hỏng"],
 	"camps": ["Phá trại", "Đập nát mọi lều trại"],
 	"fall": ["Hất xuống vực", "Hất đủ số lính rơi khỏi sàn"],
@@ -28,18 +31,23 @@ const MISSIONS := {
 	"boss": ["Đấu trùm", "Hạ trùm của vùng"],
 }
 const UPGRADES := {
-	"power": {"name": "Búa nặng", "text": "Đập đau hơn 8% mỗi cấp", "icon": "gear", "prices": [120, 200, 320, 480, 700]},
-	"len":   {"name": "Xích dài", "text": "Xích dài hơn 5% mỗi cấp", "icon": "chain", "prices": [120, 220, 360, 540]},
-	"heart": {"name": "Áo giáp da", "text": "Thêm 1 tim mỗi cấp", "icon": "gate", "prices": [200, 450, 800]},
-	"fury":  {"name": "Tay nóng", "text": "Nộ đầy nhanh hơn 12% mỗi cấp", "icon": "brake", "prices": [120, 220, 360, 540]},
+	"power": {"name": "Búa nặng", "text": "+8 sức đập mỗi cấp", "icon": "gear", "prices": [120, 200, 320, 480, 700]},
+	"len":   {"name": "Xích dài", "text": "+5 tầm xích mỗi cấp", "icon": "chain", "prices": [120, 220, 360, 540]},
+	"heart": {"name": "Áo giáp da", "text": "+100 máu mỗi cấp", "icon": "gate", "prices": [200, 450, 800]},
+	"fury":  {"name": "Tay nóng", "text": "+12 tốc độ nộ mỗi cấp", "icon": "brake", "prices": [120, 220, 360, 540]},
 	"start": {"name": "Túi đồ nghề", "text": "Vào trận có sẵn thẻ nâng cấp", "icon": "blueprint", "prices": [400, 900]},
 }
 ## head: co dau bua; power: suc; loss: hao da; fast: toc do toi da; keep: mat da moi cu dap; crack: de vo giap; burn: no lan
+const LIFE := 400                        ## mau goc cua moi nguoi, chua tinh nhan vat va xuong
 const WEAPONS := {
 	"hammer":  {"name": "Búa đối trọng", "text": "Cân bằng, dễ dùng", "from": 0},
 	"mace":    {"name": "Chùy đội trưởng", "text": "Nhỏ mà nhanh, phá giáp dễ", "from": 5, "head": 0.86, "fast": 1.16, "power": 0.98, "crack": 5.0},
 	"gear":    {"name": "Bánh răng tời", "text": "To bản, đập không mất đà", "from": 15, "head": 1.26, "fast": 0.94, "power": 0.92, "keep": 0.35},
 	"furnace": {"name": "Lò than", "text": "Đập mạnh là nổ lửa", "from": 25, "head": 1.05, "fast": 0.97, "power": 0.95, "burn": 20.0},
+	"star":    {"name": "Chùy sao băng", "text": "Cứ 5 cú đập mạnh, một sao rơi nổ tung", "from": 20, "head": 1.05, "fast": 1.05, "power": 0.96, "star": 5},
+	"drum":    {"name": "Trống đồng", "text": "Mỗi cú đập mạnh dội sóng đẩy lùi cả đám", "from": 0, "stars": 40, "head": 1.16, "fast": 0.95, "power": 1.0, "drum": 1},
+	"dragon":  {"name": "Đầu rồng", "text": "Đập mạnh là rồng phun lửa tới trước", "from": 0, "gems": 380, "head": 1.10, "power": 1.04, "flame": 1},
+	"anchor":  {"name": "Neo bão", "text": "Nặng và to, đập xuống là hút lính lại gần", "from": 0, "cups": 700, "head": 1.28, "fast": 0.90, "power": 1.18, "hook": 1},
 }
 
 
@@ -79,6 +87,7 @@ static func level(n: int, hard := false) -> Dictionary:
 		w.append({"groups": groups(l.waves[i]), "barrels": l.barrels[i], "camps": l.camps[i] if l.has("camps") else []})
 	d.waves = w
 	d.id = n
+	d.bold = clampf((n - 1) / 20.0, 0.0, 1.0) * (0.5 if l.mission.type == "boss" else 1.0) if not hard else 1.0      # man trum da co trum lo roi
 	if hard:
 		d.tough = float(d.tough) * HARD.tough
 		d.pace = float(d.pace) * HARD.pace
@@ -125,11 +134,12 @@ static func endless() -> Dictionary:
 	d.lands = func(i: int) -> Dictionary:      # moi ngay bat dau o mot vung khac, qua moi trum lai sang vung ke
 		var r := (day + i) % REGIONS.size()
 		var l: Dictionary = levels()[REGIONS[r].like - 1]
-		return {"land": l.get("land", {}), "traps": l.get("traps", []), "region": r}
+		return {"land": l.get("land", {}), "traps": l.get("traps", []), "region": r, "yard": Maps.ARENA[r]}
 	var first: Dictionary = d.lands.call(0)
 	d.land = first.land
 	d.traps = first.traps
 	d.region = first.region
+	d.yard = first.yard
 	return d
 
 
@@ -142,7 +152,7 @@ static func _endless_wave(i: int) -> Dictionary:
 	if i % 5 == 4:
 		out.append({"type": BOSSES[(i / 5) % BOSSES.size()], "n": 1, "gap": 1.0, "t": 0.0, "side": "top"})
 		room *= 0.5
-	var kinds := [["foot", 1.0, 0], ["runner", 0.9, 1], ["armored", 2.6, 2], ["siege", 9.0, 3], ["support", 5.0, 4], ["breaker", 2.0, 6], ["bomber", 2.2, 8], ["stoker", 4.0, 10]]
+	var kinds := [["foot", 1.0, 0], ["runner", 0.9, 1], ["armored", 2.6, 2], ["siege", 9.0, 3], ["support", 5.0, 4], ["breaker", 2.0, 6], ["slinger", 2.4, 3], ["lancer", 5.0, 5], ["bomber", 2.2, 8], ["stoker", 4.0, 10]]
 	kinds = kinds.filter(func(k: Array) -> bool: return i >= k[2])
 	var t := 0.0
 	while room > 1.0:
@@ -161,7 +171,20 @@ static func price(id: String, have: int) -> int:
 
 
 static func owned(id: String) -> bool:
-	return WEAPONS[id].from == 0 or Progress.war_stars(WEAPONS[id].from) > 0
+	var w: Dictionary = WEAPONS[id]
+	if w.has("stars"):
+		return Progress.war_total() >= int(w.stars)
+	if w.has("gems"):
+		return id in Progress.war.get("arms", [])
+	if w.has("cups"):
+		return int((Progress.war.get("duel", {}) as Dictionary).get("top", 0)) >= int(w.cups)
+	return w.from == 0 or Progress.war_stars(w.from) > 0
+
+
+## Cach mo khoa mot loai bua, viet ngan.
+static func how(id: String) -> String:
+	var w: Dictionary = WEAPONS[id]
+	return "%d sao" % w.stars if w.has("stars") else "%d Pha Lê" % w.gems if w.has("gems") else "%d điểm" % w.cups if w.has("cups") else "Qua màn %d" % w.from
 
 
 ## Do An mang vao tran.
@@ -171,7 +194,7 @@ static func kit() -> Dictionary:
 	var k := w.duplicate()
 	k.power = float(w.get("power", 1.0)) * (1.0 + 0.08 * int(up.get("power", 0)))
 	k.len = 1.0 + 0.05 * int(up.get("len", 0))
-	k.hearts = int(up.get("heart", 0))
+	k.life = 100 * int(up.get("heart", 0))
 	k.fury = 1.0 + 0.12 * int(up.get("fury", 0))
 	var bag := ["area", "ready", "cool", "chain", "damage"]
 	bag.shuffle()
@@ -202,13 +225,19 @@ static func goal(sim: RefCounted) -> Array:
 		"combo": return [sim.best_combo >= v, "%s (cao nhất %d)" % [g.text, sim.best_combo]]
 		"time": return [sim.tick / 60 <= v, "%s (%d giây)" % [g.text, sim.tick / 60]]
 		"core":
-			var hp := roundi(sim.ward().hp / sim.ward().max_hp * 100.0) if sim.ward() else 0
-			return [hp >= v, "%s (còn %d%%)" % [g.text, hp]]
+			if sim.ward() == null:
+				return [false, g.text]
+			return [sim.ward().hp * 100.0 >= sim.ward().max_hp * v, "%s (còn %d / %d)" % [g.text, maxi(0, ceili(sim.ward().hp)), roundi(sim.ward().max_hp)]]
 		"leak": return [sim.leaked <= v, "%s (lọt %d)" % [g.text, sim.leaked]]
 		"hurt": return [sim.hurts <= v, "%s (trúng %d)" % [g.text, sim.hurts]]
 	var n := int(sim.tally.get(g.type, 0))
 	return [n >= v, "%s (được %d)" % [g.text, n]]
 
 
+## Con tu chung nay mau tro len thi duoc sao thu hai.
+static func strong(full: int) -> int:
+	return full * 3 / 5 / 10 * 10
+
+
 static func stars(sim: RefCounted) -> int:
-	return 0 if not sim.won() else 1 + int(sim.hearts >= 3) + int(goal(sim)[0])
+	return 0 if not sim.won() else 1 + int(sim.life >= strong(sim.life_max)) + int(goal(sim)[0])

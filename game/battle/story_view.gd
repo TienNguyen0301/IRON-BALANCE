@@ -49,7 +49,7 @@ func start(lines: Array, chapter: int, back := "") -> void:
 	_text = UiKit.label("", 44)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_text)
-	var skip := UiKit.button("Bỏ qua", _end, false, "forward")
+	var skip := UiKit.button("Bỏ qua", _end, false)
 	skip.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	skip.offset_left = -430
 	skip.offset_right = -40

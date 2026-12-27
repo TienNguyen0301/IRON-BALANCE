@@ -6,26 +6,26 @@ const Campaign := preload("res://game/flail/campaign.gd")
 const Crew := preload("res://game/flail/crew.gd")
 
 const FRESH := {"gems": 0, "xp": 0, "worn": [], "skins": [], "skin": "", "bag": {}, "stats": {}, "claimed": [], "day": {},
-	"hard": {}, "hero": "an", "heroes": [], "outfit": "", "outfits": [], "forge": {}, "orders": [], "card": {}, "cap": 0, "dry": 0, "skills": {}, "skill_xp": {}, "hunt": {}}
+	"hard": {}, "hero": "an", "heroes": [], "outfit": "", "outfits": [], "forge": {}, "orders": [], "card": {}, "cap": 0, "dry": 0, "skills": {}, "skill_xp": {}, "hunt": {}, "duel": {}, "arms": []}
 
 ## Di vat: [ten, tac dung, vung, cach lay]. boss = ha trum cua vung, stars = du 15 sao cua vung.
 const RELICS := {
 	"boots":   ["Giày đinh", "Không trượt trên băng, gió và băng chuyền không đẩy được", 0, "boss"],
-	"stone":   ["Tim đá", "Đỡ giùm đòn đầu tiên trong trận", 0, "stars"],
-	"flint":   ["Đá lửa", "Mọi vụ nổ rộng hơn 30%", 1, "boss"],
-	"feather": ["Lông quạ", "Lính văng xa hơn 25%", 1, "stars"],
+	"stone":   ["Bùa đá", "Đỡ giùm đòn đầu tiên trong trận", 0, "stars"],
+	"flint":   ["Đá lửa", "Mọi vụ nổ rộng hơn", 1, "boss"],
+	"feather": ["Lông quạ", "Lính văng xa hơn", 1, "stars"],
 	"magnet":  ["Nam châm", "Hút đồ rơi từ xa, mỗi thỏi thêm 2 Sắt", 2, "boss"],
 	"cold":    ["Mảnh băng", "Cú đập mạnh làm lính đông cứng", 2, "stars"],
 	"spring":  ["Dây cót", "Vào trận có sẵn nửa vạch nộ", 3, "boss"],
 	"dust":    ["Bụi pha lê", "Cứ hạ liên tiếp 10 tên là nổ quanh búa", 3, "stars"],
 	"lava":    ["Cầu lửa", "Bị trúng đòn thì nổ tung quanh mình", 4, "boss"],
-	"oil":     ["Bình dầu", "Búa quay nhanh hơn 10%", 4, "stars"],
-	"fang":    ["Nanh thú", "Đánh trùm đau hơn 25%", 5, "boss"],
-	"badge":   ["Huy hiệu làng", "Lò và xe bền hơn 40%, được lọt thêm 2 tên", 5, "stars"],
+	"oil":     ["Bình dầu", "+10 tốc độ búa", 4, "stars"],
+	"fang":    ["Nanh thú", "+25 sức đập khi đánh trùm", 5, "boss"],
+	"badge":   ["Huy hiệu làng", "Lò và xe bền hơn", 5, "stars"],
 }
 ## Do dung mot lan, chon truoc khi vao tran.
 const GOODS := {
-	"potion": ["Thuốc hồi sức", "Hết tim thì đứng dậy với 2 tim", "relic/potion", 80],
+	"potion": ["Thuốc hồi sức", "Gục thì đứng dậy với 200 máu", "relic/potion", 80],
 	"keg":    ["Thùng thuốc nổ", "Mỗi đợt thêm 2 thùng nổ trên sân", "relic/keg", 60],
 	"cards":  ["Túi thẻ", "Vào trận có sẵn 1 thẻ nâng cấp", "icon_blueprint", 50],
 }
@@ -43,13 +43,14 @@ const QUESTS := {
 	"play": ["Đánh 4 trận", "play", 4, 1],
 	"won": ["Thắng 3 màn", "won", 3, 1],
 	"combo": ["Hạ liên tiếp 20 tên", "combo", 20, 1],
-	"slam": ["Hạ 20 tên bằng cú NỆN", "slam", 20, 1],
+	"slam": ["Hạ 20 tên bằng đòn nộ", "slam", 20, 1],
 	"bowl": ["Hất lính vào nhau, hạ 30 tên", "bowl", 30, 2],
 	"blast": ["Nổ hạ 25 tên", "blast", 25, 3],
 	"boss": ["Hạ 1 trùm", "boss", 1, 5],
 	"fall": ["Hất 30 tên xuống vực", "fall", 30, 7],
 	"freeze": ["Đóng băng 15 tên", "freeze", 15, 12],
 	"waves": ["Vượt 9 đợt lính", "waves", 9, 2],
+	"duel": ["Thắng 2 trận Đấu trường", "duel", 2, 4],
 }
 const QUEST_PAY := {"iron": 40, "gems": 4, "xp": 40}
 const QUEST_ALL := {"gems": 8, "keg": 1, "core": 1}
@@ -59,13 +60,14 @@ const FEATS := {
 	"blast": ["Mê thuốc nổ", "Nổ hạ %d tên", [50, 300, 1500]],
 	"fall": ["Tiễn khách", "Hất %d tên xuống vực", [40, 250, 1000]],
 	"bowl": ["Chơi bi", "Hất lính vào nhau, hạ %d tên", [60, 400, 2000]],
-	"slam": ["Nện đất", "Hạ %d tên bằng cú NỆN", [40, 250, 1000]],
+	"slam": ["Nổi giận", "Hạ %d tên bằng đòn nộ", [40, 250, 1000]],
 	"combo": ["Không ngừng tay", "Hạ liên tiếp %d tên", [20, 45, 90]],
 	"boss": ["Thợ săn trùm", "Hạ %d trùm", [3, 12, 40]],
 	"stars": ["Gom sao", "Có %d sao", [15, 45, 90]],
 	"best": ["Bền sức", "Tới đợt %d ở Vô tận", [5, 12, 25]],
 	"daily": ["Thợ thử thách", "Thắng %d thử thách ngày", [3, 15, 50]],
 	"hunt": ["Diệt cả sáu", "Hạ %d trùm trong một lượt Săn trùm", [3, 6]],
+	"duel": ["Tay đấu", "Thắng %d trận Đấu trường", [3, 25, 100]],
 	"relics": ["Nhà sưu tầm", "Có %d di vật", [2, 6, 12]],
 }
 const FEAT_GEMS := [10, 20, 35, 60]
@@ -100,6 +102,9 @@ const OFFERS := [
 ]
 const GIFTS := [{"iron": 40}, {"gems": 4}, {"potion": 1}, {"iron": 40}, {"keg": 1}, {"gems": 4}, {"cards": 1}]
 const NAMES := {"iron": "Sắt", "gems": "Pha Lê", "xp": "kinh nghiệm", "core": "Lõi rèn"}
+
+
+static var carry := {}                   ## vua kiem duoc trong tran, menu mo ra thi cho bay vao thanh
 
 
 static func w() -> Dictionary:
@@ -137,6 +142,12 @@ static func give(what: Dictionary) -> String:
 				if what[k] not in d.heroes:
 					d.heroes.append(what[k])
 				d.hero = what[k]
+			"arm":
+				if what[k] in d.arms:
+					d.gems = gems() + 200
+				else:
+					d.arms.append(what[k])
+					d.weapon = what[k]
 			_: d.bag[k] = int(d.bag.get(k, 0)) + int(what[k])
 	Progress.save()
 	return describe(what)
@@ -145,7 +156,7 @@ static func give(what: Dictionary) -> String:
 static func describe(what: Dictionary) -> String:
 	var out: PackedStringArray = []
 	for k: String in what:
-		if k in ["skin", "outfit", "hero"]:
+		if k in ["skin", "outfit", "hero", "arm"]:
 			out.append(label(k, what[k]))
 		elif NAMES.has(k):
 			out.append("%d %s" % [what[k], NAMES[k]])
@@ -160,12 +171,17 @@ static func label(k: String, v: Variant) -> String:
 		"skin": return SKINS[v][0]
 		"outfit": return "Trang phục %s" % Crew.OUTFITS[v][0]
 		"hero": return "Nhân vật %s" % Crew.HEROES[v].name
+		"arm": return "Búa %s" % Campaign.WEAPONS[v].name
 	return "+%d %s" % [v, NAMES[k] if NAMES.has(k) else GOODS[k][0]]
 
 
 static func picture(k: String, what: Variant = null) -> String:
 	if k == "hero":
-		return "face_linh" if what == "linh" else "kit/foe_armored_guard"
+		return "hero/" + String(what)
+	if k == "outfit" and what in ["dongson", "aodai"]:
+		return "hero/" + String(what)
+	if k == "arm":
+		return "kit/arm_" + String(what)
 	if k == "skin":
 		return SKINS[what][4]
 	return {"iron": "icon_iron", "gems": "relic/gem", "xp": "relic/trophy", "core": "shop/core", "outfit": "shop/bundle"}.get(k, GOODS[k][2] if GOODS.has(k) else "relic/chest")
@@ -432,6 +448,15 @@ static func core_buy() -> bool:
 	if not pay("gems", CORE_PACK[1]):
 		return false
 	give({"core": CORE_PACK[0]})
+	return true
+
+
+static func arm_buy(id: String) -> bool:
+	if Campaign.owned(id) or not pay("gems", int(Campaign.WEAPONS[id].gems)):
+		return false
+	w().arms.append(id)
+	w().weapon = id
+	Progress.save()
 	return true
 
 

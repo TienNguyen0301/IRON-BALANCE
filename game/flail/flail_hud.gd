@@ -2,6 +2,7 @@ extends BattleHud
 ## Giao dien Bua Xich: tim, dot, chuoi, mau trum. Ca man hinh la cho keo nen khong co bang dieu khien.
 
 const Sim := preload("res://game/flail/flail_sim.gd")
+const Crew := preload("res://game/flail/crew.gd")
 
 var war: Sim
 var guide := 0.0                         ## > 0: dang chi cach keo
@@ -10,20 +11,20 @@ var note := ""                           ## loi nhac dau man
 var note_left := 0.0
 var goal := ""                           ## sao phu, hien o goc
 var slam_at := Vector2.ZERO
-var _heart: PackedVector2Array
 var shy := 0.0                           ## 0..1: An dang nup duoi nut NEN, lam nut mo di
 var _full := 0.0
 var _nudge := 0.0
 var _lost_glow := 0.0
 var _pop := 0.0
+var _flying: Array = []
+var _drain := 1.0                        ## phan thanh mau dang rut dan
+var _ring := {}
+var _step := 0.0
 var marks: Array = []                    ## thanh mau cua lo, xe, trai: [cho tren man hinh, ti le, phe ta?]
 
 
 func open(w: Sim, shell: BattleSim) -> void:
 	war = w
-	for i in 28:
-		var a := TAU * i / 28.0
-		_heart.append(Vector2(16.0 * pow(sin(a), 3.0), -(13.0 * cos(a) - 5.0 * cos(2 * a) - 2.0 * cos(3 * a) - cos(4 * a))))
 	setup(shell)
 	_skip.visible = false
 	_flip.visible = false
@@ -54,7 +55,44 @@ func bump() -> void:
 	_pop = 1.0
 
 
+## Vat pham bay tu cho roi vao o cua no: Sat, tim, hay dom lua vao nut no.
+func fly(kind: String, from: Vector2) -> void:
+	if _flying.size() < 26:
+		_flying.append({"kind": kind, "from": from, "t": 0.0, "bend": Vector2(randf_range(-160, 160), randf_range(-140, 40))})
+
+
+func _spot(kind: String) -> Vector2:
+	var top := UiKit.safe_top(self)
+	return {"iron": Vector2(571, top + 113), "heart": Vector2(28 + 560.0 * war.life / war.life_max, top + 49)}.get(kind, slam_at)
+
+
+func _draw_flying(delta: float) -> void:
+	for f: Dictionary in _flying:
+		f.t += delta * (2.3 if f.kind != "spark" else 2.9)
+		var k: float = f.t * f.t
+		var goal := _spot(f.kind)
+		var mid: Vector2 = ((f.from as Vector2) + goal) * 0.5 + f.bend
+		var at: Vector2 = (f.from as Vector2).lerp(mid, k).lerp(mid.lerp(goal, k), k)
+		if f.kind == "iron":
+			_canvas.draw_texture_rect(UiKit.tex("icon_iron"), Rect2(at - Vector2.ONE * 34, Vector2.ONE * 68), false)
+		elif f.kind == "heart":
+			_canvas.draw_texture_rect(UiKit.tex("relic/potion"), Rect2(at - Vector2.ONE * 44, Vector2.ONE * 88), false)
+		else:
+			var tone: Color = Crew.HEROES[war.kit.get("hero", "an")].tone
+			_canvas.draw_circle(at, 15.0 - 6.0 * k, Color(tone, 0.45))
+			_canvas.draw_circle(at, 8.0 - 3.0 * k, tone.lightened(0.5))
+		if f.t >= 1.0:
+			_ring[f.kind] = 1.0
+	_flying = _flying.filter(func(f: Dictionary) -> bool: return f.t < 1.0)
+	for k: String in _ring:              # o vua nhan loe len
+		_ring[k] = maxf(0.0, _ring[k] - delta * 4.0)
+		if _ring[k] > 0.0:
+			_canvas.draw_arc(_spot(k), (118.0 if k == "spark" else 34.0) + 26.0 * (1.0 - _ring[k]), 0, TAU, 40, Color(1.0, 0.92, 0.6, _ring[k] * 0.8), 7.0, true)
+
+
 func update(delta: float) -> void:
+	_step = delta
+	_drain = maxf(float(war.life) / war.life_max, _drain - delta * 0.55)
 	_time += delta
 	_lost_glow = maxf(0.0, _lost_glow - delta * 1.8)
 	_pop = maxf(0.0, _pop - delta * 5.0)
@@ -66,21 +104,20 @@ func update(delta: float) -> void:
 
 func _draw_all() -> void:
 	var size := _canvas.size
-	if _lost_glow > 0.0:                 # vien do khi mat tim
+	if _lost_glow > 0.0:                 # vien do khi mat mau
 		for i in 6:
 			_canvas.draw_rect(Rect2(Vector2.ONE * i * 14.0, size - Vector2.ONE * i * 28.0), Color(0.9, 0.12, 0.08, _lost_glow * (0.5 - i * 0.08)), false, 16.0)
 	var top := UiKit.safe_top(self)
 	_canvas.draw_rect(Rect2(0, 0, size.x, top + 150), Color(UiKit.INK, 0.93))
 	_canvas.draw_style_box(UiKit.kit("topbar"), Rect2(-6, top + 142, size.x + 12, 36))
-	var step := minf(84.0, 520.0 / war.hearts_max)
-	for i in war.hearts_max:
-		_draw_heart(Vector2(62 + i * step, top + 48), 2.3 if step > 70.0 else 2.0, i < war.hearts)
+	_draw_life(Rect2(28, top + 20, 560, 58))
 	if war.endless():
 		_text(Vector2(28, top + 128), "VÔ TẬN · ĐỢT %d" % (war.wave + 1), 36, UiKit.BONE)
 	else:
-		_text(Vector2(28, top + 128), "ĐỢT %d/%d" % [war.wave + 1, war.wave_count()], 36, UiKit.BONE)
+		_text(Vector2(28, top + 128), ("CHẶNG %d/%d" if war.stage else "ĐỢT %d/%d") % [war.wave + 1, war.wave_count()], 36, UiKit.BONE)
+		var wide := minf(78.0, 270.0 / war.wave_count() - 6.0)
 		for i in war.wave_count():
-			_canvas.draw_texture_rect(UiKit.sheet("pip_on" if i <= war.wave else "pip_off"), Rect2(222 + i * 86, top + 96, 78, 38), false)
+			_canvas.draw_texture_rect(UiKit.sheet("pip_on" if i <= war.wave else "pip_off"), Rect2(262 + i * (wide + 6.0), top + 96, wide, 38), false)
 	for m: Array in marks:
 		var r := Rect2(m[0] - Vector2(80, 13), Vector2(160, 26))
 		_canvas.draw_style_box(UiKit.box(Color(UiKit.INK, 0.9), 13), r)
@@ -89,6 +126,8 @@ func _draw_all() -> void:
 	if war.iron > 0:
 		_canvas.draw_texture_rect(UiKit.tex("icon_iron"), Rect2(546, top + 88, 50, 50), false)
 		_text(Vector2(602, top + 128), str(war.iron), 36, UiKit.BONE)
+	_draw_flying(_step)
+	_step = 0.0
 	_draw_duty(top)
 	_text(Vector2(size.x - 420, top + 66), str(war.kills), 60, UiKit.AMBER, 230, HORIZONTAL_ALIGNMENT_RIGHT, 12)
 	_text(Vector2(size.x - 420, top + 122), "đã hạ", 34, UiKit.MUTED, 230, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -123,13 +162,25 @@ func _draw_all() -> void:
 
 ## Dong nhiem vu duoi thanh tren: viec phai lam va con bao nhieu.
 func duty() -> Array:
+	if war.stage and String(war.mission.type) in ["march", "keys", "boss"]:
+		var n := war.goals.size()
+		if war.wave < n and not war.goals[war.wave].done:
+			var g := war.goals[war.wave]
+			if g.kind == "key" and g.lit:
+				return ["Dẹp lính để gỡ bánh răng" if g.blocked else "Đứng yên để gỡ bánh răng", "", g.heat, g.blocked]
+			if g.kind == "key":
+				return ["Lấy bánh răng mở cổng", "%d/%d" % [war.goals.filter(func(o: Sim.Goal) -> bool: return o.done).size(), n], -1.0, false]
+			if g.blocked and g.lit:
+				return ["Dẹp lính quanh đài lửa", "", g.heat, true]
+			return ["Đứng cạnh để thắp lửa" if g.lit else "Tới đài lửa", "", g.heat, false]
+		return ["Vào hang trùm" if String(war.mission.type) == "boss" else "Đi qua cổng", "", -1.0, false]
 	match String(war.mission.type):
 		"core":
 			var o := war.ward()
-			return ["Giữ cho khỏi vỡ", "%d%%" % ceili(o.hp / o.max_hp * 100.0), o.hp / o.max_hp, o.hp < o.max_hp * 0.35]
+			return ["Giữ cho khỏi vỡ", "%d / %d" % [ceili(o.hp), roundi(o.max_hp)], o.hp / o.max_hp, o.hp < o.max_hp * 0.35]
 		"cart":
 			var o := war.ward()
-			return ["Đứng gần để xe lăn" if not o.moving and not war.foes.is_empty() else "Đưa xe tới cổng", "%d%%" % floori(o.gone / o.full * 100.0), o.gone / o.full, o.hp < o.max_hp * 0.35]
+			return ["Đứng gần để xe lăn" if not o.moving and not war.foes.is_empty() else "Đưa xe tới cổng", "còn %d m" % ceili(o.full - o.gone), o.gone / o.full, o.hp < o.max_hp * 0.35]
 		"camps":
 			return ["Đập nát lều trại", "còn %d" % war.things.size(), -1.0, false]
 		"survive":
@@ -137,9 +188,6 @@ func duty() -> Array:
 		"fall":
 			var n := war.quota()
 			return ["Hất xuống dung nham" if war.land.lava else "Hất xuống vực", "%d/%d" % [mini(war.fell, n), n], minf(1.0, float(war.fell) / n), false]
-		"line":
-			var allow := int(war.mission.allow) + (2 if war.has("badge") else 0)
-			return ["Không để lọt vạch đỏ", "lọt %d/%d" % [war.leaked, allow], -1.0, war.leaked >= allow - 1]
 	return []
 
 
@@ -155,30 +203,42 @@ func _draw_duty(top: float) -> void:
 	_text(r.position + Vector2(0, 50), d[1], 38, UiKit.RED if d[3] else UiKit.AMBER, r.size.x - 22, HORIZONTAL_ALIGNMENT_RIGHT, 10)
 
 
-## Nut NEN: vong no day dan, day thi sang va dap theo nhip.
+## Nut no: hinh va ten theo nhan vat. Vong thu nhat day la dung duoc, vong thu hai day thi don manh gap ruoi.
 func _draw_slam() -> void:
 	var full := war.fury >= 1.0
 	var r := 104.0 * (1.0 + (0.05 * sin(_full * 9.0) if full else 0.0))
 	var c := slam_at + Vector2(sin(_nudge * 30.0) * 10.0 * _nudge, 0)
 	var see := 1.0 - 0.72 * shy
 	_canvas.draw_circle(c, r + 14.0, Color(UiKit.INK, 0.9 * see))
-	_canvas.draw_circle(c, r - 8.0, Color(UiKit.AMBER, see) if full else Color(0.23, 0.2, 0.21, see))
+	var who: Dictionary = Crew.HEROES[war.kit.get("hero", "an")]
+	var tone: Color = who.tone
+	_canvas.draw_circle(c, r - 8.0, Color(tone.darkened(0.45), see) if full else Color(0.20, 0.175, 0.19, see))
 	_canvas.draw_arc(c, r + 2.0, -PI / 2, -PI / 2 + TAU, 64, Color(0.35, 0.31, 0.31, see), 14.0, true)
 	if war.fury > 0.01:
-		_canvas.draw_arc(c, r + 2.0, -PI / 2, -PI / 2 + TAU * war.fury, 64, Color(1.0, 0.86, 0.45) if full else UiKit.AMBER, 14.0, true)
-	_picture("trap_hammer", c - Vector2(0, 16), 128.0, Color(1, 1, 1, see) if full else Color(0.62, 0.6, 0.62, see))
-	_text(Vector2(c.x - 100, c.y + 78), "NỆN!" if full else "NỆN", 44, UiKit.BONE if full else UiKit.MUTED, 200, HORIZONTAL_ALIGNMENT_CENTER, 18)
+		_canvas.draw_arc(c, r + 2.0, -PI / 2, -PI / 2 + TAU * minf(1.0, war.fury), 64, tone if full else tone.darkened(0.2), 14.0, true)
+	if war.fury > 1.0:
+		_canvas.draw_arc(c, r + 20.0, -PI / 2, -PI / 2 + TAU * (war.fury - 1.0), 64, Color(1.0, 0.95, 0.78), 9.0, true)
+	var art := UiKit.tex("arena/fury_" + String(war.kit.get("hero", "an")))
+	var side := 178.0 * (1.0 + (0.04 * sin(_full * 9.0) if full else 0.0))
+	_canvas.draw_texture_rect(art, Rect2(c - Vector2(side * 0.5, side * 0.5 + 12.0), Vector2.ONE * side), false, Color(1, 1, 1, see) if full else Color(0.50, 0.48, 0.52, see))
+	_text(Vector2(c.x - 140, c.y + 92), who.fury[0] + (" ×1,5" if war.fury >= 2.0 else ""), 34, UiKit.BONE if full else UiKit.MUTED, 280, HORIZONTAL_ALIGNMENT_CENTER, 14)
 
 
-func _draw_heart(at: Vector2, k: float, on: bool) -> void:
-	var p := PackedVector2Array()
-	for q in _heart:
-		p.append(at + q * k)
-	_canvas.draw_colored_polygon(p, Color(0.93, 0.25, 0.2) if on else Color(0.25, 0.21, 0.22))
-	p.append(p[0])
-	_canvas.draw_polyline(p, UiKit.INK, 6.0, true)
-	if on:
-		_canvas.draw_circle(at + Vector2(-7, -8) * k * 0.9, 3.2 * k, Color(1, 0.75, 0.7, 0.8))
+## Thanh mau: so ro rang, phan vua mat con sang mot luc roi moi rut.
+func _draw_life(r: Rect2) -> void:
+	var k := float(war.life) / war.life_max
+	_canvas.draw_style_box(UiKit.box(Color(0.09, 0.07, 0.08), 16, 4, Color(0.55, 0.42, 0.25)), r)
+	var inner := r.grow(-7.0)
+	for o: Array in [[_drain, Color(1.0, 0.86, 0.66)], [k, Color(0.90, 0.22, 0.18) if k < 0.35 else Color(0.32, 0.74, 0.30)]]:
+		if o[0] > 0.0:
+			_canvas.draw_style_box(UiKit.box(o[1], 10), Rect2(inner.position, Vector2(maxf(18.0, inner.size.x * float(o[0])), inner.size.y)))
+	if k > 0.0:
+		_canvas.draw_style_box(UiKit.box(Color(1, 1, 1, 0.20), 8), Rect2(inner.position + Vector2(5, 4), Vector2(maxf(8.0, inner.size.x * k - 10.0), inner.size.y * 0.32)))
+	var text := "%d / %d" % [war.life, war.life_max]
+	var wide := UiKit.bold().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
+	var at := Vector2(r.get_center().x - wide * 0.5, r.get_center().y + 12.0)
+	_canvas.draw_string_outline(UiKit.bold(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, 10, UiKit.INK)
+	_canvas.draw_string(UiKit.bold(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color.WHITE)
 
 
 ## Ngon tay ve vong tron: nhin la biet phai lam gi.

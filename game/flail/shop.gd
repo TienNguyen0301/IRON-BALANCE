@@ -15,7 +15,7 @@ const PACKS := {
 		"what": {"gems": 80, "iron": 400, "core": 4, "outfit": "dawn"}},
 	"card": {"name": "Thẻ tháng", "pic": "shop/card", "price": 59000, "what": {"gems": 80}},
 	"gold": {"name": "Lộ trình vàng", "pic": "shop/ticket", "price": 99000, "once": true, "what": {"outfit": "royal"}},
-	"linh": {"name": "Gói Linh", "pic": "face_linh", "price": 79000, "once": true, "from": 5,
+	"linh": {"name": "Gói Linh", "pic": "hero/linh", "price": 79000, "once": true, "from": 5,
 		"what": {"hero": "linh", "gems": 100, "core": 6}},
 	"trip_1": {"name": "Hành trang Cầu Vực", "pic": "shop/bundle", "price": 39000, "once": true, "from": 5, "what": {"gems": 100, "iron": 500, "core": 5, "potion": 3}},
 	"trip_2": {"name": "Hành trang Đèo Băng", "pic": "shop/bundle", "price": 49000, "once": true, "from": 10, "what": {"gems": 130, "iron": 700, "core": 6, "keg": 4}},
@@ -27,6 +27,14 @@ const PACKS := {
 	"gem_5": {"name": "Xe Pha Lê", "pic": "shop/gem_5", "price": 499000, "twice": true, "what": {"gems": 1800}},
 	"gem_6": {"name": "Hầm Pha Lê", "pic": "shop/gem_6", "price": 999000, "twice": true, "what": {"gems": 3800}},
 }
+
+
+## Qua kem lan mua dau tien, goi nao cung duoc.
+const FIRST := {"arm": "dragon", "core": 5}
+
+
+static func first_open() -> bool:
+	return not orders().any(func(o: Dictionary) -> bool: return o.state == "given")
 
 
 static func money(dong: int) -> String:
@@ -77,6 +85,7 @@ static func worth(sku: String) -> int:
 			"core": sum += float(what[k]) * Meta.CORE_PACK[1] / Meta.CORE_PACK[0]
 			"hero": sum += Meta.Crew.HEROES[what[k]].gems
 			"outfit": sum += 120.0
+			"arm": sum += 380.0
 			_: sum += float(what[k]) * Meta.GOODS[k][3] * 0.06
 	return int(sum * PACKS.gem_2.price / PACKS.gem_2.what.gems / 1000.0) * 1000
 
@@ -123,6 +132,9 @@ static func settle(id: String) -> Dictionary:
 		if o.id != id or o.state != "paid":
 			continue
 		var what := content(o.sku)
+		if first_open():
+			for k: String in FIRST:
+				what[k] = int(what.get(k, 0)) + int(FIRST[k]) if FIRST[k] is int else FIRST[k]
 		o.state = "given"
 		if o.sku == "card":
 			_extend_card()

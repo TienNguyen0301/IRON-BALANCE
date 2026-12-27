@@ -5,6 +5,7 @@ extends RefCounted
 ## San la mat phang x (ngang), y (xuong duoi man hinh).
 
 const Land := preload("res://game/flail/land.gd")
+const Maps := preload("res://game/flail/maps.gd")
 const DT := 1.0 / 60.0
 const HALF := 4.5                        ## nua be ngang san
 const TOP := -9.0
@@ -19,18 +20,18 @@ const CROWD := 30                        ## nhieu nhat chung nay ten cung luc tr
 const FALL := 24.0
 const IRON := 8.0                        ## khoi luong dau bua, linh thuong la 1
 const RUB := 0.4                         ## ma sat luc cham: keo nguoi bi quet theo chieu bua
-const WALL := HALF + 0.3
 const CALM := 0.6                        ## luc ve vong, An bot chay theo ngon tay chung nay phan
 
 enum Phase {PLAY, CARDS, WON, LOST}
-enum Do {WALK, WIND, FLY, DOWN, TELL, CHARGE, DAZE, LEAP, WHIRL, CUT, FALL}
+enum Do {WALK, WIND, FLY, DOWN, TELL, CHARGE, DAZE, LEAP, WHIRL, CUT, FALL, POST}
 
 const TELLS := {"charge": 0.85, "leap": 0.85, "stomp": 1.0, "fire": 0.7, "whirl": 0.75}      ## bao truoc bao lau
 const LEAP_R := 2.0
 const STOMP_R := 3.4
 const SLAM_R := 4.4
 const PLATE := 19.0                      ## toc do bua du de lam rot mot lop giap cua trum
-const HEART_EVERY := 40                  ## ha chung nay ten thi roi mot trai tim
+const HEAL := 100                        ## nhat binh mau hoi chung nay
+const HEART_EVERY := 70                  ## ha chung nay ten thi roi mot trai tim
 
 
 class Foe extends BattleSim.Enemy:
@@ -64,6 +65,7 @@ class Foe extends BattleSim.Enemy:
 	var full := 0.62                     ## don dang ra dai bao lau
 	var frost := 0.0                     ## dang dong bang: dung yen va an don gap doi
 	var way := Vector2.INF               ## goc ho dang vong qua
+	var squad := -1                      ## chot linh so may; ca chot tinh day cung luc
 
 
 class Ball:
@@ -92,6 +94,7 @@ class Shot:
 	var left := 1.0
 	var full := 1.0
 	var id := 0
+	var stone := false                   ## da: roi xong khong de lai lua
 
 
 class Pool:
@@ -135,6 +138,17 @@ class Thing:
 	var id := 0
 
 
+## Dich cua mot chang tren ban do dai: lua hieu phai thap, manh chia phai lay.
+class Goal:
+	var kind := "beacon"
+	var at := Vector2.ZERO
+	var part := 0
+	var heat := 0.0                      ## lua hieu: 0..1 da chay toi dau
+	var lit := false                     ## da dung toi lan dau (goi vien binh)
+	var blocked := false                 ## co linh dung sat, lua khong len
+	var done := false
+
+
 class Pick:
 	var at := Vector2.ZERO
 	var kind := "iron"
@@ -146,21 +160,38 @@ var data: Dictionary
 var land: Land
 var mission := {"type": "wipe"}
 var things: Array[Thing] = []
+var goals: Array[Goal] = []              ## moi chang mot dich, xep theo duong di
+var bars: Array = []                     ## cong chan giua cac chang: [chang, tam, da mo chua]
+var stage := false                       ## ban do dai nhieu chang?
+var _stationed := 0                      ## da dat linh toi chang may
+var _backup := {}                        ## chang -> nhom linh doi goi
 var relics: Array = []
 var leaked := 0                          ## so ten da lot qua vach
 var left := 0.0                          ## dot cam cu: con bao nhieu giay
 var fell := 0                            ## dot nay da hat xuong vuc may ten
 var shield := false                      ## di vat Tim da: do mot don moi man
-var kit := {}                            ## do cua An mang vao tran: power, len, hearts, fury, head, fast, keep, crack, burn
+var kit := {}                            ## do cua An mang vao tran: power, len, life, fury, head, fast, keep, crack, burn
 var shots: Array[Shot] = []
 var pools: Array[Pool] = []
 var traps: Array[Trap] = []
 var picks: Array[Pick] = []
 var fury := 0.0                          ## day 1.0 thi duoc NEN
+var giant := 0.0                         ## Thiet: bua khong lo con bao lau
+var bolts := 0                           ## Loi: con may tia set
+var moon := 0.0                          ## Da: hai bong bua con bay bao lau
+var moon_turn := 0.0
+var ghost := Vector2.ZERO                ## cho linh tuong An dang dung khi mat dau
+var _bolt_in := 0.0
+var _zaps := 0
+var _owed := 0                          ## set no lai, danh o nhip sau
+var _dodge_in := 0.0                     ## bao lau nua ne duoc tiep
+var _echo := 0.0                         ## dau bua dac biet: khong keu lien tuc
+var _stars := 0
 var iron := 0                            ## Sat nhat duoc trong tran
 var hurts := 0                           ## so lan trung don
 var tally := {}                          ## cach ha -> so ten (hit, bowl, blast, slam, trap, whip)
 var tough := 1.0
+var bold := 0.0                          ## 0..1: linh ap sat nhanh va ra don gon toi dau
 var _cause := "hit"
 var _spun := 0.0                         ## Vong gio: da quay nhanh duoc bao nhieu radian
 var storm := 0.0                         ## Con loc: bua tu quay het co them bao nhieu giay
@@ -175,8 +206,8 @@ var an_was := Vector2.INF
 var balls: Array[Ball] = []
 var foes: Array[Foe] = []
 var barrels: Array[Barrel] = []
-var hearts := 5
-var hearts_max := 5
+var life := 400
+var life_max := 400
 var safe := 0.0                          ## vua trung don thi duoc yen mot luc
 var phase := Phase.PLAY
 var wave := -1
@@ -201,8 +232,9 @@ func _init(d: Dictionary, seed_by := 0, gear := {}) -> void:
 	data = d
 	kit = gear
 	tough = float(d.get("tough", 1.0))
-	hearts_max = int(d.hearts) + int(kit.get("hearts", 0))
-	hearts = hearts_max
+	bold = float(d.get("bold", 0.6))
+	life_max = maxi(1, int(d.life) + int(kit.get("life", 0)))
+	life = life_max
 	_rng.seed = 77 + seed_by
 	balls.append(Ball.new())
 	balls[0].at = an + Vector2(0.4, LEN * 0.8)
@@ -215,7 +247,8 @@ func _init(d: Dictionary, seed_by := 0, gear := {}) -> void:
 	if has("spring"):
 		fury = 0.5
 	mission = d.get("mission", mission)
-	_lay(d.get("land", {}), d.get("traps", []))
+	stage = d.has("road")
+	_lay(d.get("land", {}), d.get("traps", []), Maps.build(d) if stage or d.has("yard") else {})
 	_next_wave()
 
 
@@ -224,9 +257,14 @@ func has(relic: String) -> bool:
 
 
 ## Trai san moi: dia hinh va bay. Vo tan goi lai moi khi sang vung khac.
-func _lay(ground: Dictionary, list: Array) -> void:
-	land = Land.new(ground)
+func _lay(ground: Dictionary, list: Array, plan := {}) -> void:
+	land = Land.new(ground, plan)
 	traps.clear()
+	if not plan.is_empty():
+		list = plan.traps
+		an = plan.start
+		balls[0].at = an + Vector2(0.4, LEN * 0.8)
+		_mark_goals()
 	for a: Array in list:
 		var o := Trap.new()
 		o.kind = a[0]
@@ -259,6 +297,186 @@ func _thing(kind: String, at: Vector2, hp: float, r: float) -> Thing:
 	return o
 
 
+# --- ban do dai: chang, dich, cong chan
+func _mark_goals() -> void:
+	goals.clear()
+	bars.clear()
+	if not stage:
+		return
+	var plan := land.plan
+	var tasks := {}
+	for g: Array in plan.goals:          # moi chang lay moc dau tien lam dich
+		if tasks.has(g[1]):
+			continue
+		tasks[g[1]] = true
+		var o := Goal.new()
+		o.at = g[0]
+		o.part = g[1]
+		o.kind = {"keys": "key", "camps": "camp", "cart": "stop"}.get(plan.task, "beacon")
+		goals.append(o)
+	goals.sort_custom(func(a: Goal, b: Goal) -> bool: return a.part < b.part)
+	if plan.task == "cart":
+		return
+	for i in plan.parts:                 # hang tren cung cua moi khuc la mieng cong ba o
+		var y: float = Maps.BOTTOM - Maps.CELL * (Maps.START.size() + Maps.PARTS.zig.size() * (i + 1) - 0.5)
+		bars.append([i, Vector2(0, y), false])
+		for k in [-1, 0, 1]:
+			land.seal(Vector2(k * Maps.CELL, y), true)
+
+
+## Dich phai toi ngay luc nay (mui ten tren man hinh va nguoi choi may deu theo cho nay).
+func aim() -> Vector2:
+	if big_target():
+		return big_target().at
+	if ward() and String(mission.type) == "cart":
+		return ward().at
+	if stage:
+		if String(mission.type) == "camps":
+			for o in things:
+				if o.kind == "camp":
+					return o.at
+		if wave < goals.size() and not goals[wave].done and goals[wave].kind != "stop":
+			return goals[wave].at
+		if land.plan.has("lair") and not won():
+			return land.plan.lair
+		return land.plan.gate
+	for o in things:
+		return o.at
+	return an
+
+
+func big_target() -> Foe:
+	var b := boss()
+	return b if b and b.doing != Do.POST else null
+
+
+## 0..1: da di duoc bao nhieu phan duong.
+func progress() -> float:
+	if not stage:
+		return 0.0
+	var full := float(land.steps(land.plan.start, land.plan.gate)) if bars.is_empty() else 0.0
+	if full > 0.0 and full < 9999.0:
+		return 1.0 - clampf(land.steps(an, land.plan.gate) / full, 0.0, 1.0)
+	return clampf((land.plan.start.y - an.y) / maxf(1.0, land.plan.start.y - land.plan.gate.y), 0.0, 1.0)
+
+
+## Dat linh dung canh o cac chot cua chang i, giu lai mot phan lam vien binh.
+func _station(i: int) -> void:
+	if i >= data.waves.size() or i < _stationed:
+		return
+	_stationed = i + 1
+	var spots: Array = land.plan.squads.filter(func(s: Array) -> bool: return s[1] == i)
+	var doors: Array = land.plan.doors.filter(func(s: Array) -> bool: return s[1] == i)
+	var late := []
+	var k := 0
+	var groups: Array = data.waves[i].groups
+	for n in groups.size():
+		var g: Dictionary = groups[n]
+		if g.type in ["captain", "bronze", "warden", "shatter", "overseer", "fortress"]:
+			var big := add(g.type, "top")
+			big.at = land.plan.get("lair", land.plan.gate)
+			big.doing = Do.POST
+			big.squad = i * 10 + 9
+			continue
+		if spots.is_empty() or not doors.is_empty() and n % 2 == 1:
+			late.append(g)
+			continue
+		for m in int(g.n):
+			var s: Array = spots[k % spots.size()]
+			var f := add(g.type, "top")
+			f.at = land.keep(s[0] + Vector2.from_angle(m * 2.4) * (0.35 + 0.42 * sqrt(m)), 0.4)
+			f.face = Vector2.from_angle(_rng.randf_range(0.6, 2.5))
+			f.doing = Do.POST
+			f.squad = i * 10 + k % spots.size()
+			if m % 5 == 4:               # nam ten mot chot roi sang chot ben
+				k += 1
+		k += 1
+	_backup[i] = late
+	for b: Array in land.plan.barrels:
+		if b[1] == i:
+			_keg(b[0])
+
+
+## Goi vien binh cua chang i ra tu cua.
+func _call_backup(i: int) -> void:
+	var late: Array = _backup.get(i, [])
+	_backup.erase(i)
+	if late.is_empty():
+		return
+	var first: float = late[0].t
+	for g: Dictionary in late:
+		first = minf(first, g.t)
+	_call_up({"groups": late}, _clock + 0.8 - first)
+	_emit("backup")
+
+
+func _wake(squad: int) -> void:
+	var woke := false
+	for f in foes:
+		if f.squad == squad and f.doing == Do.POST:
+			f.doing = Do.WALK
+			f.wait = maxf(f.wait, 0.8 + _rng.randf() * 0.8)
+			woke = true
+	if woke:
+		_emit("woke", {"squad": squad})
+		if squad % 10 == 9:              # trum thuc day thi vien binh keo ra
+			_call_backup(wave)
+
+
+## Moi nhip: xem An da toi dich cua chang chua.
+func _reach_goal() -> void:
+	if wave >= goals.size() or goals[wave].done:
+		return
+	var g := goals[wave]
+	match g.kind:
+		"beacon":
+			g.blocked = foes.any(func(f: Foe) -> bool: return not f.dead and f.doing != Do.FLY and f.at.distance_to(g.at) < 2.1)
+			if an.distance_to(g.at) < 1.9:
+				if not g.lit:
+					g.lit = true
+					_call_backup(wave)
+				if not g.blocked:
+					g.heat += DT / 3.6
+			else:
+				g.heat = maxf(0.0, g.heat - DT * 0.12)
+			if g.heat < 1.0:
+				return
+		"key":
+			g.blocked = foes.any(func(f: Foe) -> bool: return not f.dead and f.doing != Do.FLY and f.at.distance_to(g.at) < 3.2)
+			if an.distance_to(g.at) > 1.6:
+				g.heat = maxf(0.0, g.heat - DT * 0.3)
+				return
+			if not g.lit:                # dung toi khoa la bao dong, phai giu cho toi khi go xong
+				g.lit = true
+				_call_backup(wave)
+			if not g.blocked:
+				g.heat += DT / 2.2
+			if g.heat < 1.0:
+				return
+		"camp":
+			if not things.is_empty():
+				return
+		_:
+			return
+	g.done = true
+	_emit("goal", {"goal": g})
+	for b: Array in bars:
+		if b[0] == wave:
+			b[2] = true
+			for k in [-1, 0, 1]:
+				land.seal((b[1] as Vector2) + Vector2(k * Maps.CELL, 0), false)
+			_emit("opened", {"at": b[1]})
+
+
+## Cua dang co linh sap ra: [cho, ben].
+func doors_hot() -> Array:
+	var out := []
+	for q in _queue:
+		if q.has("door") and q.t - _clock < 1.3 and q.door not in out:
+			out.append(q.door)
+	return out
+
+
 ## Vat phai bao ve (lo ren hoac xe), null neu man khong co.
 func ward() -> Thing:
 	for o in things:
@@ -280,11 +498,11 @@ func reach() -> float:
 
 
 func power() -> float:
-	return float(kit.get("power", 1.0))
+	return float(kit.get("power", 1.0)) * (1.4 if giant > 0.0 else 1.0)
 
 
 func head() -> float:
-	return HEAD * float(kit.get("head", 1.0)) * (1.0 + 0.3 * taken.get("area", 0))
+	return HEAD * float(kit.get("head", 1.0)) * (1.0 + 0.3 * taken.get("area", 0)) * (1.9 if giant > 0.0 else 1.0)
 
 
 func over() -> bool:
@@ -316,7 +534,7 @@ func drag(by: Vector2, pace := 1.0) -> void:
 			tug += maxf(0.0, by.dot((an - b.held.at).normalized()))
 	_moved += by * pace
 	want += by
-	want = Vector2(clampf(want.x, -HALF, HALF), clampf(want.y, TOP + 0.6, BOTTOM))
+	want = Vector2(clampf(want.x, -land.half, land.half), clampf(want.y, land.top + 0.6, land.bottom))
 	if want.distance_to(an) > 3.0:       # ngon tay di truoc qua xa thi khong nho no nua
 		want = an + (want - an).limit_length(3.0)
 
@@ -333,7 +551,7 @@ func pick(i: int) -> void:
 func _take(id: String) -> void:
 	taken[id] = taken.get(id, 0) + 1
 	if id == "gate":
-		hearts = mini(hearts_max, hearts + 2)
+		life = mini(life_max, life + 200)
 	elif id == "combo":
 		var b := Ball.new()
 		b.at = an - (balls[0].at - an)
@@ -342,22 +560,46 @@ func _take(id: String) -> void:
 		b.len = reach()
 
 
-## Nen dat khi no day: hat tung ca dam quanh An, cuu luon bua dang bi giu hay bi dut.
+## Don no. Day mot vach la dung duoc; de day hai vach thi don manh gap ruoi.
 func slam() -> bool:
 	if phase != Phase.PLAY or fury < 1.0:
 		return false
-	fury = 0.0
+	var big := 1.5 if fury >= 2.0 else 1.0
+	fury = 0.0 if big > 1.0 else fury - 1.0
 	safe = maxf(safe, 0.7)
-	var wide := SLAM_R * (1.4 if kit.has("wide_slam") else 1.0)
-	_emit("slam", {"at": an, "r": wide})
 	if kit.has("mend_slam"):
-		hearts = mini(hearts_max, hearts + 1)
+		life = mini(life_max, life + 80)
 	if kit.has("whirl"):
 		storm = 5.0
 	for b in balls:
 		b.held = null
 		b.loose = false
 		b.at = an + (b.at - an).limit_length(b.len)
+	var who := String(kit.get("hero", "an"))
+	_emit("fury", {"kind": who, "at": an, "big": big > 1.0})
+	match who:
+		"linh":
+			_burst_ring(6.0 * (1.15 if big > 1.0 else 1.0), 40.0 * big, 0.45, 3.5 * big)
+		"thiet":
+			giant = 6.0 * big
+			safe = maxf(safe, 1.2)
+			_burst_ring(3.0, 60.0 * big, 1.0, 0.0)
+		"loi":
+			bolts = int((10 + int(kit.get("more_bolts", 0))) * big)
+			_bolt_in = 0.0
+		"da":
+			moon = (6.0 + 4.0 * int(kit.get("long_moon", 0))) * big
+			ghost = an
+			safe = maxf(safe, 1.2)
+		_:
+			_burst_ring(SLAM_R * (1.2 if big > 1.0 else 1.0), 95.0 * big, 1.0, 3.0 if kit.has("slam_frost") else 0.0)
+	return true
+
+
+## Song don no lan ra quanh An: dau, hat vang, co the dong bang.
+func _burst_ring(r: float, amount: float, fling: float, cold: float) -> void:
+	var wide := r * (1.4 if kit.has("wide_slam") else 1.0)
+	_emit("slam", {"at": an, "r": wide, "cold": cold > 0.0})
 	_cause = "slam"
 	for f: Foe in foes.duplicate():
 		var d := f.at - an
@@ -367,30 +609,120 @@ func slam() -> bool:
 		if f.boss:
 			if f.plates > 0:
 				_break_plate(f)
-			_damage(f, 170.0 * power(), Vector2.ZERO, 0.0)
+			_damage(f, amount * 1.8 * power(), Vector2.ZERO, 0.0)
 			if not f.dead and f.doing != Do.LEAP:
 				_daze(f, 1.6)
 		else:
-			_damage(f, 95.0 * power(), d.normalized() * minf(17.0, 15.0 * (1.25 - 0.5 * d.length() / wide) / f.weight), 8.5 / sqrt(maxf(1.0, f.weight)))
-			if kit.has("slam_frost") and not f.dead:      # Linh: nen xuong la dong bang
-				f.frost = 3.0
+			_damage(f, amount * power(), d.normalized() * fling * minf(17.0, 15.0 * (1.25 - 0.5 * d.length() / wide) / f.weight), 8.5 * fling / sqrt(maxf(1.0, f.weight)))
+			if cold > 0.0 and not f.dead:
+				f.frost = cold
 				tally.freeze = tally.get("freeze", 0) + 1
 				_emit("frozen", {"foe": f})
 	_cause = "hit"
 	for o: Thing in things.duplicate():
 		if o.kind == "camp" and o.at.distance_to(an) < wide + o.r:
-			_bash(o, 90.0 * power())
+			_bash(o, amount * power())
 	for p in land.posts:
 		if p.gone <= 0.0 and p.kind != "shroom" and p.at.distance_to(an) < wide:
 			p.fuse = 0.05
 	pools = pools.filter(func(o: Pool) -> bool: return o.at.distance_to(an) > wide)
-	return true
+
+
+## Moi nhip: bua than, mua set, trang anh va don ne dang chay.
+func _powers() -> void:
+	giant = maxf(0.0, giant - DT)
+	_dodge_in = maxf(0.0, _dodge_in - DT)
+	_echo = maxf(0.0, _echo - DT)
+	while _owed > 0:
+		_owed -= 1
+		_bolt("hit")
+	if bolts > 0:
+		_bolt_in -= DT
+		if _bolt_in <= 0.0:
+			_bolt_in = 0.16
+			bolts -= 1
+			_bolt("slam")
+	if moon > 0.0:
+		moon -= DT
+		moon_turn += 7.5 * DT
+		for k in 2:                      # hai bong bua bay vong, quet ai trung nay
+			var at := moon_at(k)
+			for f: Foe in foes.duplicate():
+				if f.dead or f.cool_hit > 0.0 or f.high > 1.6 or f.at.distance_to(at) > 0.8 + f.size:
+					continue
+				f.cool_hit = 0.35
+				_cause = "slam"
+				f.shell = 0.0
+				_emit("smash", {"foe": f, "v": SMASH, "at": at, "way": (f.at - an).normalized()})
+				_damage(f, 55.0 * power(), (f.at - an).normalized() * 9.0 / sqrt(maxf(1.0, f.weight)), 0.0 if f.boss else 4.0)
+				_cause = "hit"
+
+
+func moon_at(k: int) -> Vector2:
+	return an + Vector2.from_angle(moon_turn + PI * k) * 2.5
+
+
+## Mot tia set danh vao ten gan nhat, co the nhay sang vai ten canh do.
+func _bolt(cause: String) -> void:
+	var from := an
+	var hit := {}
+	for n in 1 + int(kit.get("arc", 0)):
+		var best: Foe = null
+		for f in foes:
+			if not f.dead and not hit.has(f.id) and f.doing != Do.FALL and f.at.distance_to(from) < (9.0 if n == 0 else 3.5) and (best == null or f.at.distance_to(from) < best.at.distance_to(from)):
+				best = f
+		if best == null:
+			return
+		hit[best.id] = true
+		_emit("bolt", {"at": best.at, "from": from, "arc": n > 0})
+		from = best.at
+		var was := _cause
+		_cause = cause
+		best.shell = 0.0
+		_damage(best, (70.0 if n == 0 else 40.0) * power(), Vector2.from_angle(_rng.randf() * TAU) * 3.0, 0.0 if best.boss else 5.0)
+		_cause = was
+
+
+## Tac dung rieng cua bon dau bua moi, chay sau moi cu dap manh.
+func _special(spot: Vector2, way: Vector2) -> void:
+	if kit.has("star"):
+		_stars += 1
+		if _stars >= int(kit.star):
+			_stars = 0
+			_emit("star", {"at": spot})
+			_explode(spot, 2.7, 70.0, false)
+	if _echo > 0.0:
+		return
+	if kit.has("flame"):
+		_echo = 0.45
+		_emit("flame", {"at": spot, "way": way})
+		var was := _cause
+		_cause = "blast"
+		for f: Foe in foes.duplicate():
+			var d := f.at - spot
+			if not f.dead and d.length() < 3.6 and (d.length() < 0.8 or d.normalized().dot(way) > 0.6):
+				_damage(f, 30.0 * power(), way * 4.0 / maxf(1.0, f.weight), 0.0 if f.boss else 3.0)
+		_cause = was
+	if kit.has("drum"):
+		_echo = 0.55
+		_emit("drum", {"at": spot, "r": 3.2})
+		for f: Foe in foes.duplicate():
+			var d := f.at - spot
+			if not f.dead and not f.boss and f.doing != Do.FLY and d.length() < 3.2:
+				_damage(f, 8.0 * power(), d.normalized() * 8.5 / sqrt(maxf(1.0, f.weight)), 3.0)
+	if kit.has("hook"):
+		_echo = 0.7
+		_emit("hook", {"at": spot, "r": 3.8})
+		for f: Foe in foes:
+			var d := spot - f.at
+			if not f.dead and not f.boss and f.doing != Do.FLY and d.length() < 3.8 and d.length() > 0.6:
+				_launch(f, d * 2.4 / sqrt(maxf(1.0, f.weight)), 3.2)
 
 
 func _deal() -> void:
 	var pool: Array[String] = []
 	for id: String in data.cards:
-		if taken.get(id, 0) < int(data.cards[id].max) and (id != "gate" or hearts < hearts_max):
+		if taken.get(id, 0) < int(data.cards[id].max) and (id != "gate" or life < life_max):
 			pool.append(id)
 	cards.clear()
 	while cards.size() < 3 and not pool.is_empty():
@@ -420,6 +752,7 @@ func step() -> void:
 	for b in balls:
 		_swing(b)
 	_gale()
+	_powers()
 	_strike()
 	_posts()
 	_chain_hurts()
@@ -430,6 +763,8 @@ func step() -> void:
 	_spread()
 	_ground()
 	_duty()
+	if stage:
+		_reach_goal()
 	an = land.keep(an)
 	_spawn()
 	if combo > 0:
@@ -443,7 +778,7 @@ func step() -> void:
 			_gather()
 			_emit("won")
 		else:
-			hearts = mini(hearts_max, hearts + 1)      # qua dot thi lai suc
+			life = maxi(life, mini(life_max, life + 60))      # qua chang thi lai suc mot chut
 			_deal()
 			shots.clear()
 			pools.clear()
@@ -467,7 +802,7 @@ func _move_an() -> void:
 	var aim := want
 	if absf(curl) > 1.0:
 		aim += (Vector2(-finger.y, finger.x) / curl).limit_length(2.2) * _calm * CALM
-		aim = aim.clamp(Vector2(-HALF, TOP + 0.6), Vector2(HALF, BOTTOM))
+		aim = aim.clamp(Vector2(-land.half, land.top + 0.6), Vector2(land.half, land.bottom))
 	var steady := has("boots")
 	if land.slick > 0.0 and not steady:      # san bang: chan truot them mot doan roi moi theo ngon tay
 		an_vel = an_vel.lerp(((aim - an) * 9.0).limit_length(top), 1.0 - exp(-lerpf(40.0, 10.0, land.slick) * DT))
@@ -478,7 +813,7 @@ func _move_an() -> void:
 		var push := (land.flow(an) + land.gust * 1.5) * DT
 		an += push
 		want += push
-	an = land.keep(an.clamp(Vector2(-HALF, TOP + 0.6), Vector2(HALF, BOTTOM)))
+	an = land.keep(an.clamp(Vector2(-land.half, land.top + 0.6), Vector2(land.half, land.bottom)))
 
 
 ## Bua keo le theo xich: tu do bay, het xich thi bi giat lai. Chay vong tron la bua xoay nhanh dan.
@@ -489,11 +824,11 @@ func _swing(b: Ball) -> void:
 	if b.loose:
 		b.vel *= exp(-3.0 * DT)
 		b.at += b.vel * DT
-		if absf(b.at.x) > HALF:              # dung tuong thi doi lai
-			b.at.x = signf(b.at.x) * HALF
+		if absf(b.at.x) > land.half:              # dung tuong thi doi lai
+			b.at.x = signf(b.at.x) * land.half
 			b.vel.x *= -0.45
-		if b.at.y < TOP + 0.6 or b.at.y > BOTTOM:
-			b.at.y = clampf(b.at.y, TOP + 0.6, BOTTOM)
+		if b.at.y < land.top + 0.6 or b.at.y > land.bottom:
+			b.at.y = clampf(b.at.y, land.top + 0.6, land.bottom)
 			b.vel.y *= -0.45
 		if land.hole(b.at):                  # bua lan toi mep vuc thi mac lai o mep, van nhat duoc
 			b.at = land.keep(b.at, 0.35)
@@ -527,6 +862,12 @@ func _swing(b: Ball) -> void:
 			var turn_way := Vector2(pull_by.y, -pull_by.x) / gap
 			turn_way *= -1.0 if b.vel.dot(turn_way) < 0.0 else 1.0
 			b.vel += turn_way * clampf(fast - b.vel.dot(turn_way), 0.0, fast) * 7.0 * h
+		if balls.size() == 2 and gap > 0.4:   # hai bua moi tay mot ben: sat nhau qua thi tu tach ra
+			var mate := balls[1] if b == balls[0] else balls[0]
+			if not mate.loose and mate.held == null and mate.at.distance_to(an) > 0.4:
+				var apart := (mate.at - an).angle_to(b.at - an)
+				if absf(apart) < 2.4:
+					b.vel += Vector2(pull_by.y, -pull_by.x) / gap * (1.0 if apart > 0.0 or (apart == 0.0 and b == balls[0]) else -1.0) * (2.4 - absf(apart)) * 16.0 * h
 		b.at += b.vel * h
 		var arm := b.at - an
 		var away := arm.length()
@@ -657,7 +998,9 @@ func _blow(b: Ball, f: Foe, v: float, out: Vector2) -> void:
 		f.cool_hit = 0.38
 		var weak := f.doing == Do.DAZE
 		var traits: Array = f.def.get("traits", [])
-		if "cut" in traits and not weak and v < 14.0 and f.grip <= 0.0 and f.doing == Do.WALK:
+		if giant > 0.0 and f.plates > 0 and v >= SMASH:
+			weak = true
+		if "cut" in traits and giant <= 0.0 and not weak and v < 14.0 and f.grip <= 0.0 and f.doing == Do.WALK:
 			f.grip = 9.0
 			_cut(b, f)
 			return
@@ -673,7 +1016,7 @@ func _blow(b: Ball, f: Foe, v: float, out: Vector2) -> void:
 			b.vel = out * -12.0
 			_emit("clang", {"foe": f, "v": v, "at": spot, "way": n})
 			return
-		if "grab" in traits and not weak and v < 15.0 and f.grip <= 0.0 and f.doing == Do.WALK:
+		if "grab" in traits and giant <= 0.0 and not weak and v < 15.0 and f.grip <= 0.0 and f.doing == Do.WALK:
 			b.held = f
 			tug = 0.0
 			tug_left = 3.2
@@ -684,7 +1027,7 @@ func _blow(b: Ball, f: Foe, v: float, out: Vector2) -> void:
 		_emit("smash" if weak else "clang", {"foe": f, "v": v, "at": spot, "way": n})
 		_damage(f, v * 3.6 * power() * (1.5 if weak else 0.35), Vector2.ZERO, 0.0)
 		return
-	if f.shell > 0.0 and v < f.shell - float(kit.get("crack", 0.0)):
+	if f.shell > 0.0 and giant <= 0.0 and v < f.shell - float(kit.get("crack", 0.0)):
 		f.vel = _collide(b, n, f.weight * 6.0, 0.7).limit_length(4.0)
 		_emit("clang", {"foe": f, "v": v, "at": spot, "way": n})
 		return
@@ -696,6 +1039,8 @@ func _blow(b: Ball, f: Foe, v: float, out: Vector2) -> void:
 	var gained := _collide(b, n, f.weight, 0.3)
 	_emit("smash", {"foe": f, "v": v, "at": spot, "way": gained.normalized()})
 	_damage(f, v * 3.2 * power(), gained, 2.8 + gained.length() * 0.25)
+	if v >= SMASH:
+		_special(spot, n)
 	if has("cold") and v >= SMASH and not f.dead and f.frost <= 0.0:
 		f.frost = 2.0
 	if taken.has("damage") and v >= SMASH:
@@ -713,13 +1058,21 @@ func _damage(f: Foe, amount: float, vel: Vector2, rise: float) -> void:
 		amount *= 1.25
 	if has("feather") and not f.boss:
 		vel *= 1.25
+	if f.doing == Do.POST:
+		_wake(f.squad)
 	f.hp -= amount
 	if f.hp <= 0.0:
 		f.dead = true
 		kills += 1
 		tally[_cause] = tally.get(_cause, 0) + 1
 		if _cause != "slam":
-			fury = minf(1.0, fury + float(kit.get("fury", 1.0)) * (1.6 if taken.has("repair") else 1.0) / 30.0)
+			var gain := float(kit.get("fury", 1.0)) * (1.6 if taken.has("repair") else 1.0) / 34.0
+			fury = minf(2.0, fury + gain * (1.0 if fury < 1.0 else 0.6))      # vach thu hai day cham hon
+			if kit.has("zap"):
+				_zaps += 1
+				if _zaps >= int(kit.zap):
+					_zaps = 0
+					_owed += 1
 		_drop(f)
 		combo += 1
 		combo_left = 1.6
@@ -834,6 +1187,11 @@ func _roll_barrels() -> void:
 
 # --- dich
 func _live(f: Foe) -> void:
+	if f.doing == Do.POST:               # dung canh o chot: chi thuc khi An (hoac xe) toi gan
+		var seen := an.distance_to(f.at) < (7.2 if f.boss else Maps.LEASH) and (an.distance_to(f.at) < 3.0 or land.steps(f.at, an) < 9)
+		if seen or f.frost > 0.0 or ward() and ward().at.distance_to(f.at) < 4.0:
+			_wake(f.squad)
+		return
 	f.cool_hit = maxf(0.0, f.cool_hit - DT)
 	f.grip = maxf(0.0, f.grip - DT)
 	f.haste = maxf(0.0, f.haste - DT)
@@ -853,7 +1211,7 @@ func _live(f: Foe) -> void:
 			_bury(f)
 		return
 	var prey := _prey(f)
-	var aim := prey.at if prey else an
+	var aim := prey.at if prey else ghost if moon > 0.0 and not f.boss else an
 	var body := prey.r if prey else AN_R
 	var to := aim - f.at
 	var far := to.length()
@@ -868,7 +1226,8 @@ func _live(f: Foe) -> void:
 			f.left -= DT
 			if f.doing == Do.DOWN:           # truot not tren san roi moi dung
 				f.vel *= exp(-lerpf(7.0, 1.1, land.slick) * DT)
-				if absf(f.at.x) <= WALL and absf(f.at.x + f.vel.x * DT) > WALL and not land.side_open(f.at.x):
+				_bounce(f, 0.5)
+				if absf(f.at.x) <= (land.half + 0.3) and absf(f.at.x + f.vel.x * DT) > (land.half + 0.3) and not land.side_open(f.at.x):
 					f.vel.x *= -0.5
 				f.at += f.vel * DT
 				if land.slick > 0.0 and f.vel.length() > 4.5:      # tren bang: truot dai va quet nga nguoi khac
@@ -955,25 +1314,25 @@ func _live(f: Foe) -> void:
 			if edge and not f.boss:          # lao qua da, khong dung kip o mep vuc
 				_fall(f)
 				return
-			var wall := edge or f.at.y < TOP + 0.4 or f.at.y > BOTTOM or absf(f.at.x) > HALF and (f.boss or not land.side_open(f.at.x))
+			var wall := edge or land.wall(f.at + f.vel.normalized() * f.size * 0.7) or f.at.y < land.top + 0.4 or f.at.y > land.bottom or absf(f.at.x) > land.half and (f.boss or not land.side_open(f.at.x))
 			if wall or f.left <= 0.0:
-				if edge:
+				if edge or wall:
 					f.at = land.keep(f.at, 0.3)
-				f.at = Vector2(clampf(f.at.x, -HALF, HALF), clampf(f.at.y, TOP + 0.4, BOTTOM))
+				f.at = Vector2(clampf(f.at.x, -land.half, land.half), clampf(f.at.y, land.top + 0.4, land.bottom))
 				_daze(f, 3.0 if wall else 2.2)
 				_emit("dazed", {"foe": f, "wall": wall})
 			return
 	# di toi dich, vong qua ho neu co
-	if not land.pits.is_empty() and (tick + f.id) % 8 == 0 or not f.way.is_finite():
+	if (land.plan or not land.pits.is_empty()) and (tick + f.id) % 8 == 0 or not f.way.is_finite():
 		f.way = land.toward(f.at, aim)
 		if f.way.distance_squared_to(aim) < 0.2:
 			f.way = Vector2.INF
 	var ahead := (f.way if f.way.is_finite() else aim) - f.at
 	var dir := ahead / maxf(ahead.length(), 0.01)
 	if mission.type == "line" and prey == null and not _hunts_an(f):      # chay thang xuong vach
-		dir = (land.toward(f.at, Vector2(clampf(f.at.x, -3.8, 3.8), BOTTOM + 0.4)) - f.at).normalized() if f.at.y < BOTTOM - 0.4 else Vector2.DOWN
+		dir = (land.toward(f.at, Vector2(clampf(f.at.x, -3.8, 3.8), land.bottom + 0.4)) - f.at).normalized() if f.at.y < land.bottom - 0.4 else Vector2.DOWN
 		far = 99.0
-		if f.at.y > BOTTOM + 0.7:
+		if f.at.y > land.bottom + 0.7:
 			_leak(f)
 			return
 	f.face = f.face.lerp(dir, 1.0 - exp(-9.0 * DT)).normalized()
@@ -983,13 +1342,15 @@ func _live(f: Foe) -> void:
 		if f.doing != Do.WALK:
 			return
 	var speed := f.speed * (1.5 if f.haste > 0.0 else 1.0)
+	if prey == null and far < 4.6 and _open_side(f):      # bua dang o phia khac: chop thoi co ap sat
+		speed *= 1.35 + 0.75 * bold
 	var keep := float(f.def.get("keep", 0.0))
 	if keep > 0.0 and _queue.is_empty() and foes.all(func(o: Foe) -> bool: return o.def.has("keep") or o.dead):
 		keep = 0.0                       # chi con may ten danh xa thi chung lieu xong vao, khong bat nguoi choi duoi theo
 	if keep > 0.0:                       # linh danh xa: giu khoang cach, sat qua thi lui
 		_support(f)
 		var go := 1.0 if far > keep else -0.8 if far < keep - 1.6 else 0.0
-		f.at = (f.at + (dir * speed * go + f.vel) * DT).clamp(Vector2(-HALF, TOP - 1.5), Vector2(HALF, BOTTOM))
+		f.at = (f.at + (dir * speed * go + f.vel) * DT).clamp(Vector2(-land.half, land.top - 1.5), Vector2(land.half, land.bottom))
 		f.walked += speed * absf(go) * DT
 		return
 	if f.def.get("cutter", false) and f.grip <= 0.0 and _slow_chain(f):
@@ -1001,7 +1362,7 @@ func _live(f: Foe) -> void:
 	f.walked += speed * DT
 	if far < f.size + body + 0.35 and (safe <= 0.0 or prey):
 		f.doing = Do.WIND
-		f.full = 0.9 if f.boss else 0.62 / float(data.get("pace", 1.0))
+		f.full = 0.9 if f.boss else (0.62 - 0.12 * bold) / sqrt(float(data.get("pace", 1.0)))
 		f.left = f.full
 		_emit("wind", {"foe": f})
 
@@ -1018,11 +1379,11 @@ func _scheme(f: Foe, _far: float) -> void:
 			_queue.append({"t": _clock + i * 0.2, "type": call[0], "side": "any"})
 		f.plates = int(f.def.get("plates", 0)) * int(due == 1)
 		_drop_barrels(1)
-		_leave(Vector2(0, -1.5), "heart")
+		_leave(land.plan.get("lair", an) if land.plan else Vector2(0, -1.5), "heart")
 	if balls.any(func(b: Ball) -> bool: return b.held == f):
 		return
 	f.wait -= DT
-	if f.wait <= 0.0 and f.at.y > TOP + 0.6:
+	if f.wait <= 0.0 and f.at.y > land.top + 0.6:
 		f.move = f.moves[f.turn % f.moves.size()]
 		f.turn += 1
 		f.doing = Do.TELL
@@ -1080,13 +1441,14 @@ func _break_plate(f: Foe) -> void:
 		_daze(f, 3.2)
 
 
-func _lob(from: Vector2, to: Vector2, time: float, r: float) -> void:
+func _lob(from: Vector2, to: Vector2, time: float, r: float, stone := false) -> void:
 	var s := Shot.new()
 	s.from = from
-	s.at = to.clamp(Vector2(-HALF, TOP + 0.6), Vector2(HALF, BOTTOM))
+	s.at = to.clamp(Vector2(-land.half, land.top + 0.6), Vector2(land.half, land.bottom))
 	s.r = r
 	s.left = time
 	s.full = time
+	s.stone = stone
 	_ids += 1
 	s.id = _ids
 	shots.append(s)
@@ -1098,12 +1460,18 @@ func _support(f: Foe) -> void:
 		for o in foes:
 			if o != f and not o.boss and o.at.distance_to(f.at) < 3.6:
 				o.haste = 0.3
-	if f.def.has("throw") and f.at.y > TOP + 0.6:
+	if f.def.has("throw") and f.at.y > land.top + 0.6:
 		f.wait -= DT
 		if f.wait <= 0.0:
 			f.wait = f.def.throw
 			_emit("lob", {"foe": f})
-			_lob(f.at, an + an_vel.limit_length(4.0) * 0.3, 1.2, 1.2)
+			_lob(f.at, an + an_vel.limit_length(4.0) * 0.3, 1.2, 1.2, f.def.has("stone"))
+
+
+## Khong qua bua nao dang o phia ten nay (trong khoang 100 do hai ben) thi no dam lao vao.
+func _open_side(f: Foe) -> bool:
+	var to := (f.at - an).normalized()
+	return balls.all(func(b: Ball) -> bool: return b.loose or (b.at - an).normalized().dot(to) < 0.15)
 
 
 ## Xich nao dang o gan ten nay ma bua lai quay cham?
@@ -1158,19 +1526,19 @@ func _floor() -> void:
 					_damage(f, (160.0 if o.kind == "press" else 70.0) if not f.boss else 60.0 if o.kind == "press" else 40.0, (f.at - o.at).normalized() * 3.0, 0.0 if f.boss else 8.0)
 			_cause = "hit"
 			if an.distance_to(o.at) < o.r:
-				_hurt_an(null)
+				_hurt_an(null, 120)
 	for s: Shot in shots.duplicate():
 		s.left -= DT
 		if s.left > 0.0:
 			continue
 		shots.erase(s)
-		_emit("shot", {"at": s.at, "r": s.r})
+		_emit("shot", {"at": s.at, "r": s.r, "stone": s.stone})
 		for f: Foe in foes.duplicate():
 			if not f.dead and not f.boss and f.at.distance_to(s.at) < s.r:
 				_damage(f, 30.0, (f.at - s.at).normalized() * 4.0, 5.0)
 		if an.distance_to(s.at) < s.r + 0.1:
-			_hurt_an(null)
-		if land.hole(s.at):
+			_hurt_an(null, 60 if s.stone else 90)
+		if s.stone or land.hole(s.at):
 			continue
 		var p := Pool.new()
 		p.at = s.at
@@ -1183,7 +1551,7 @@ func _floor() -> void:
 		if p.left <= 0.0:
 			pools.erase(p)
 		elif an.distance_to(p.at) < p.r * 0.85 and p.left < 2.8:
-			_hurt_an(null)
+			_hurt_an(null, 50)
 	for o: Pick in picks.duplicate():
 		o.age += DT
 		var d := an - o.at
@@ -1205,7 +1573,7 @@ func _drop(f: Foe) -> void:
 
 func _leave(at: Vector2, kind: String) -> void:
 	var o := Pick.new()
-	o.at = land.keep(at.clamp(Vector2(-HALF, TOP + 0.6), Vector2(HALF, BOTTOM)), 0.4)
+	o.at = land.keep(at.clamp(Vector2(-land.half, land.top + 0.6), Vector2(land.half, land.bottom)), 0.4)
 	o.kind = kind
 	_ids += 1
 	o.id = _ids
@@ -1214,7 +1582,7 @@ func _leave(at: Vector2, kind: String) -> void:
 
 func _have(o: Pick) -> void:
 	if o.kind == "heart":
-		hearts = mini(hearts_max, hearts + 1)
+		life = mini(life_max, life + HEAL)
 	else:
 		iron += 7 if has("magnet") else 5
 	_emit("picked", {"kind": o.kind, "at": o.at})
@@ -1255,8 +1623,9 @@ func _fly(f: Foe) -> void:
 	f.high += f.rise * DT
 	f.rise -= FALL * DT
 	f.vel += land.gust * 9.0 * DT
-	if not land.side_open(f.at.x) and absf(f.at.x) > WALL and f.high < 1.5 and f.was.is_finite() and absf(f.was.x) <= WALL and f.vel.x * f.at.x > 0.0:
-		f.at.x = signf(f.at.x) * WALL        # dap vao tuong thi doi lai
+	_bounce(f, 0.4)
+	if not land.plan and not land.side_open(f.at.x) and absf(f.at.x) > (land.half + 0.3) and f.high < 1.5 and f.was.is_finite() and absf(f.was.x) <= (land.half + 0.3) and f.vel.x * f.at.x > 0.0:
+		f.at.x = signf(f.at.x) * (land.half + 0.3)        # dap vao tuong thi doi lai
 		if absf(f.vel.x) > 5.0:
 			_emit("bump", {"foe": f, "v": absf(f.vel.x), "at": f.at, "way": Vector2(-signf(f.at.x), 0)})
 		f.vel.x *= -0.4
@@ -1287,6 +1656,26 @@ func _fly(f: Foe) -> void:
 	_emit("land", {"foe": f})
 
 
+## Dap vao tuong cua ban do dai thi doi lai.
+func _bounce(f: Foe, spring: float) -> void:
+	if not land.plan or not f.was.is_finite():
+		return
+	var n := land.struck(f.was, f.at)
+	if n == Vector2.ZERO:
+		return
+	var into := -f.vel.dot(n)
+	f.at = f.was
+	if into <= 0.0:
+		return
+	f.vel += n * into * (1.0 + spring)
+	if into > 5.0:
+		_emit("bump", {"foe": f, "v": into, "at": f.at, "way": n})
+		if not f.boss and into > 9.0:    # nem vao tuong cung dau
+			_cause = "bowl"
+			_damage(f, into * 1.6, f.vel, maxf(f.rise, 1.5))
+			_cause = "hit"
+
+
 ## Nguoi dang bay hay dang truot tong vao nguoi khac.
 func _ram(f: Foe) -> void:
 	var v := f.vel.length()
@@ -1307,7 +1696,7 @@ func _ram(f: Foe) -> void:
 			var push := 1.35 * maxf(f.vel.dot(way), v * 0.3) / (1.0 / f.weight + 1.0 / mass)
 			f.vel -= way * push / f.weight
 			if not o.boss:
-				_damage(o, v * 2.2 * sqrt(f.weight), way * push / mass + f.vel * 0.25, 2.5 + push / mass * 0.22)
+				_damage(o, v * 1.5 * sqrt(f.weight), way * push / mass + f.vel * 0.25, 2.5 + push / mass * 0.22)
 			_cause = "hit"
 
 
@@ -1317,32 +1706,41 @@ func _bury(f: Foe) -> void:
 	_burst(f)
 
 
-func _hurt_an(f: Foe) -> void:
+## `hit`: mat bao nhieu mau; 0 thi lay theo loai linh.
+func _hurt_an(f: Foe, hit := 0) -> void:
 	if safe > 0.0 or phase != Phase.PLAY:
 		return
-	safe = 1.9
+	if kit.has("dodge") and _dodge_in <= 0.0:      # Da: tu ne mot don roi cho hoi
+		_dodge_in = 9.0 if int(kit.dodge) < 2 else 6.0
+		safe = 0.9
+		_emit("dodge")
+		return
+	safe = 1.9 if f and f.moves.size() > 0 else 1.25      # linh thuong khong cho nghi lau, trum thi du de chay ra
 	if shield:                           # di vat Tim da do don dau tien
 		shield = false
 		_emit("shield", {"foe": f})
 	else:
-		hearts -= 1
+		if hit <= 0:
+			hit = int(f.def.get("hit", 100)) if f else 100
+		hit = roundi(hit * (1.0 + 0.35 * bold))
+		life = maxi(0, life - hit)
 		hurts += 1
-		_emit("hurt", {"foe": f})
+		_emit("hurt", {"foe": f, "n": hit})
 	if has("lava") or kit.has("burst"):
 		_explode(an, 4.5 if kit.get("burst", 0) > 1 else 3.0, 60.0, false)
 		if kit.get("burst", 0) > 1:
-			fury = minf(1.0, fury + 0.5)
+			fury = minf(2.0, fury + 0.5)
 	for o: Foe in foes:                  # bat ca dam ra de con duong chay
 		var d := o.at - an
-		if not o.dead and not o.boss and d.length() < 2.6 and o.doing != Do.FLY:
-			_launch(o, d.normalized() * 7.0, 4.0)
-	if hearts <= 0 and int(kit.get("revive", 0)) > 0:      # thuoc hoi suc: dung day mot lan
+		if not o.dead and not o.boss and d.length() < 2.0 and o.doing != Do.FLY:
+			_launch(o, d.normalized() * 6.0, 4.0)
+	if life <= 0 and int(kit.get("revive", 0)) > 0:      # thuoc hoi suc: dung day mot lan
 		kit.revive -= 1
-		hearts = 2
+		life = mini(200, life_max)
 		safe = 3.0
 		_emit("revived")
 		_explode(an, 4.0, 80.0)
-	if hearts <= 0:
+	if life <= 0:
 		phase = Phase.LOST
 		_emit("lost")
 
@@ -1352,7 +1750,7 @@ func rise() -> void:
 	if phase != Phase.LOST:
 		return
 	phase = Phase.PLAY
-	hearts = maxi(hearts, mini(3, hearts_max))
+	life = maxi(life, mini(300, life_max))
 	safe = 3.0
 	var o := ward()
 	if o:
@@ -1397,12 +1795,16 @@ func _next_wave() -> void:
 		for o in barrels:
 			_emit("barrel_gone", {"barrel": o})
 		barrels.clear()
-		_lay(ground.land, ground.traps)
+		_lay(ground.land, ground.traps, Maps.build(ground) if ground.has("yard") else {})
 		_emit("moved", {"region": ground.region})
 	if endless():
 		tough = 1.0 + 0.09 * wave
 		data.pace = minf(1.6, 1.0 + 0.02 * wave)
-	_call_up(w, 0.0)
+	if stage:
+		_station(wave)
+		_station(wave + 1)               # chang ke dat san, nhin qua cong la thay
+	else:
+		_call_up(w, 0.0)
 	fell = 0
 	left = float(mission.get("time", 0.0))
 	_set_things(w)
@@ -1410,39 +1812,55 @@ func _next_wave() -> void:
 	_emit("wave", {"wave": wave})
 
 
+func _keg(at: Vector2) -> void:
+	var o := Barrel.new()
+	o.at = at
+	_ids += 1
+	o.id = _ids
+	barrels.append(o)
+	_emit("barrel", {"barrel": o})
+
+
 func _drop_barrels(n: int) -> void:
+	if land.plan:                        # ban do dai: thung nam san o cho da ve; goi them thi dat quanh An
+		if not stage and wave >= 0:
+			for b: Array in land.plan.barrels:
+				if barrels.size() < n and barrels.all(func(o: Barrel) -> bool: return o.at.distance_to(b[0]) > 1.0):
+					_keg(b[0])
+		for i in (int(kit.get("kegs", 0)) if stage else n - barrels.size()):
+			for tries in 10:
+				var at := an + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(2.6, 5.0)
+				if land.roomy(at, 0.7) and barrels.all(func(o: Barrel) -> bool: return o.at.distance_to(at) > 1.8) and things.all(func(o: Thing) -> bool: return o.at.distance_to(at) > o.r + 1.2):
+					_keg(at)
+					break
+		return
 	for i in mini(n, mini(9, 4 + int(kit.get("kegs", 0))) - barrels.size()):
 		for tries in 12:
 			var p := Vector2(_rng.randf_range(-3.4, 3.4), _rng.randf_range(-6.0, 2.5))
 			if not land.roomy(p, 0.75) or things.any(func(q: Thing) -> bool: return q.at.distance_to(p) < q.r + 1.2) or p.distance_to(an) < 2.4 or traps.any(func(q: Trap) -> bool: return q.at.distance_to(p) < 1.9) or barrels.any(func(o: Barrel) -> bool: return o.at.distance_to(p) < 2.4):
 				continue
-			var o := Barrel.new()
-			o.at = p
-			_ids += 1
-			o.id = _ids
-			barrels.append(o)
-			_emit("barrel", {"barrel": o})
+			_keg(p)
 			break
 
 
 func _spawn() -> void:
 	_clock += DT
 	# het ban tren san ma dot sau chua toi thi goi luon, khong bat nguoi choi dung doi
-	if foes.is_empty() and not _queue.is_empty() and _queue[0].t > _clock + 0.6 and _clock > 0.0:
+	if foes.all(func(f: Foe) -> bool: return f.doing == Do.POST) and not _queue.is_empty() and _queue[0].t > _clock + 0.6 and _clock > 0.0:
 		_clock = _queue[0].t - 0.6
 	while not _queue.is_empty() and _queue[0].t <= _clock and foes.size() < CROWD:
-		add(_queue[0].type, _queue[0].side)
+		add(_queue[0].type, _queue[0].side, _queue[0].get("door", []))
 		_queue.pop_front()
 
 
-func add(type: String, side := "top") -> Foe:
+func add(type: String, side := "top", door := []) -> Foe:
 	var d: Dictionary = data.foes[type]
 	var f := Foe.new()
 	_ids += 1
 	f.id = _ids
 	f.type = type
 	f.def = d
-	f.max_hp = d.hp * (minf(tough, 1.35) if d.hp <= 30 else tough)      # linh nho luon nga voi mot cu dap manh
+	f.max_hp = d.hp * (minf(tough, 1.5) if d.hp <= 30 else tough)      # linh nho luon nga voi mot cu dap manh
 	f.hp = f.max_hp
 	f.speed = d.speed * float(data.get("pace", 1.0)) * _rng.randf_range(0.92, 1.08)
 	f.weight = d.weight
@@ -1453,14 +1871,19 @@ func add(type: String, side := "top") -> Foe:
 	f.plates = int(d.get("plates", 0))
 	f.bomb = d.get("bomb", false)
 	f.wait = 1.6 if f.boss else _rng.randf_range(2.0, 3.6)
+	if land.plan:
+		_enter(f, door if door else _door(side))
+		foes.append(f)
+		_emit("spawn", {"foe": f})
+		return f
 	if side == "any":
 		side = ["top", "top", "left", "right"][_rng.randi() % 4]
 	if side == "top":
-		f.at = Vector2(_rng.randf_range(-1.6, 1.6) if not f.boss else 0.0, TOP - 1.2)
+		f.at = Vector2(_rng.randf_range(-1.6, 1.6) if not f.boss else 0.0, land.top - 1.2)
 	else:                                # nhay qua tuong vao
 		var s := -1.0 if side == "left" else 1.0
 		for tries in 8:                      # dung nhay thang xuong ho hay len cot
-			f.at = Vector2(s * (HALF + 1.5), _rng.randf_range(TOP + 2.0, 1.5))
+			f.at = Vector2(s * (land.half + 1.5), _rng.randf_range(land.top + 2.0, 1.5))
 			if land.roomy(Vector2(s * 3.0, f.at.y), 0.4) and land.roomy(Vector2(s * 4.2, f.at.y), 0.3):
 				break
 		f.high = 1.6
@@ -1468,6 +1891,30 @@ func add(type: String, side := "top") -> Foe:
 	foes.append(f)
 	_emit("spawn", {"foe": f})
 	return f
+
+
+## Chon mot cua cho ca nhom: ra tung dong tu mot cho, khong ua vao tu bon phia.
+func _door(side: String) -> Array:
+	var pool: Array = land.plan.doors.filter(func(d: Array) -> bool: return not stage or d[1] == wave)
+	var tops: Array = land.plan.tops.map(func(p: Vector2) -> Array: return [p, 0, 0.0])
+	var list: Array = tops if side == "top" else pool.filter(func(d: Array) -> bool: return d[2] < 0.0) if side == "left" else pool.filter(func(d: Array) -> bool: return d[2] > 0.0) if side == "right" else pool + tops.slice(0, 1)
+	if list.is_empty():
+		list = pool + tops
+	if list.is_empty():                  # khuc khong co cua: ra tu chot xa An nhat
+		var far := Vector2(0, land.top + 2.0)
+		for s: Array in land.plan.squads:
+			if s[1] == wave and s[0].distance_to(an) > 5.0:
+				far = s[0]
+		return [far, 0, 0.0]
+	return list[_rng.randi() % list.size()]
+
+
+func _enter(f: Foe, door: Array) -> void:
+	var s: float = door[2]
+	f.at = door[0] + Vector2(s * 0.5, _rng.randf_range(-0.5, 0.5)) if s != 0.0 else door[0] + Vector2(_rng.randf_range(-0.7, 0.7), -0.3)
+	if s != 0.0 and not f.boss:          # nhay tu cua vao san
+		f.high = 1.4
+		_launch(f, Vector2(-s * 4.4, 0), 5.0)
 
 
 # --- dia hinh
@@ -1492,7 +1939,7 @@ func _fall(f: Foe) -> void:
 ## Ai dang dung tren dat: san cuon, gio thoi, truot chan qua mep thi roi.
 func _ground() -> void:
 	for f: Foe in foes.duplicate():
-		if f.doing in [Do.FLY, Do.LEAP, Do.FALL, Do.CHARGE] or f.at.y < TOP:
+		if f.doing in [Do.FLY, Do.LEAP, Do.FALL, Do.CHARGE] or f.at.y < land.top:
 			continue
 		if not f.boss:
 			f.at += land.flow(f.at) * DT
@@ -1604,7 +2051,7 @@ func _saw(o: Trap) -> void:
 		_damage(f, 60.0 if not f.boss else 18.0, d.normalized() * 9.0 / sqrt(f.weight), 0.0 if f.boss else 6.5)
 		_cause = "hit"
 	if an.distance_to(o.at) < o.r + AN_R * 0.5:
-		_hurt_an(null)
+		_hurt_an(null, 120)
 
 
 # --- nhiem vu
@@ -1660,17 +2107,22 @@ func _set_things(w: Dictionary) -> void:
 	match String(mission.type):
 		"core":
 			if things.is_empty():
-				_thing("core", Vector2(mission.at[0], mission.at[1]), float(mission.hp) * more, 0.95)
+				_thing("core", land.plan.keep if land.plan else Vector2(mission.at[0], mission.at[1]), float(mission.hp) * more, 0.95)
 		"cart":
 			if things.is_empty():
 				var p: PackedVector2Array = []
-				for q: Array in mission.path:
+				if stage:
+					p = Maps.trail(land.plan)
+				for q: Array in mission.get("path", []):
 					p.append(Vector2(q[0], q[1]))
 				var o := _thing("cart", p[0], float(mission.hp) * more, 0.8)
 				o.path = p
 				for i in p.size() - 1:
 					o.full += p[i].distance_to(p[i + 1])
 		"camps":
+			if stage:
+				_thing("camp", goals[wave].at, float(mission.hp) * tough, 1.0)
+				return
 			for c: Array in w.get("camps", []):
 				_thing("camp", Vector2(c[0], c[1]), float(mission.hp) * tough, 1.0)
 
@@ -1681,7 +2133,7 @@ func _duty() -> void:
 		o.cool = maxf(0.0, o.cool - DT)
 		if o.kind == "camp":
 			o.clock += DT
-			if o.clock > float(mission.every) and foes.size() < 16:
+			if o.clock > float(mission.every) and foes.size() < 16 and (not stage or an.distance_to(o.at) < 9.0):
 				o.clock = 0.0
 				var f := add(mission.call[_rng.randi() % mission.call.size()], "top")
 				f.at = o.at + Vector2.from_angle(_rng.randf() * PI) * (o.r + 0.4)
@@ -1706,13 +2158,17 @@ func _duty() -> void:
 func _roll_cart(o: Thing) -> void:
 	var stop := o.full * (wave + 1.0) / wave_count()
 	var quiet := _queue.is_empty() and foes.is_empty()
+	var pace := 1.7 if quiet else 0.42
+	if stage:                            # duong dai: xe theo sat An, chi dung khi co linh ap sat
+		quiet = false
+		pace = 1.75
 	o.moving = false
 	if o.gone >= stop:
 		return
 	if not quiet and (an.distance_to(o.at) > 4.2 or foes.any(func(f: Foe) -> bool: return not f.dead and f.doing != Do.FLY and f.at.distance_to(o.at) < 1.7)):
 		return
 	o.moving = true
-	o.gone = minf(stop, o.gone + (1.7 if quiet else 0.42) * DT)
+	o.gone = minf(stop, o.gone + pace * DT)
 	var left_by := o.gone
 	for i in o.path.size() - 1:
 		var d := o.path[i].distance_to(o.path[i + 1])
@@ -1740,12 +2196,24 @@ func quota() -> int:
 
 func _call_up(w: Dictionary, from: float) -> void:
 	for g: Dictionary in w.groups:
+		var door := _door(g.side) if land.plan else []
 		for i in int(g.n):
-			_queue.append({"t": from + g.t + i * g.gap, "type": g.type, "side": g.side})
+			var one := {"t": from + g.t + i * g.gap, "type": g.type, "side": g.side}
+			if land.plan:
+				one.door = door
+			_queue.append(one)
 	_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.t < b.t)
 
 
 func _cleared() -> bool:
+	if stage and String(mission.type) != "boss":
+		if String(mission.type) == "cart":
+			return things[0].gone >= things[0].full * (wave + 1.0) / wave_count() - 0.01
+		if not goals[wave].done:
+			return false
+		return wave + 1 < wave_count() or an.distance_to(land.plan.gate) < 1.5
+	if stage and wave < goals.size():
+		return goals[wave].done
 	if not _queue.is_empty() or not foes.is_empty():
 		return false
 	match String(mission.type):

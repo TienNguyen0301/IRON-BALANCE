@@ -21,14 +21,20 @@ static func act(sim: Sim, kind: String) -> void:
 			return
 	# ne: tranh ten gan nhat va duong huc cua trum
 	var home := Vector2(0, 1.0)
-	if sim.ward():                       # canh vat phai giu, dung chan phia dich toi
+	if sim.stage:                        # ban do dai: di theo mui ten nhu nguoi choi that
+		home = sim.aim()
+		if not sim.things.is_empty() and sim.mission.type == "camps" and sim.an.distance_to(home) < 4.0:
+			home += Vector2(0, 1.9)      # dung canh leu cho bua quat trung, khong dung len no
+	elif sim.land.plan and not sim.ward():
+		home = sim.land.plan.start
+	elif sim.ward():                       # canh vat phai giu, dung chan phia dich toi
 		home = sim.ward().at + Vector2(0, -1.4)
 	elif not sim.things.is_empty():      # toi dap trai
 		home = sim.things[0].at + Vector2(0, 1.9)
 	elif sim.mission.type == "line":
 		home = Vector2(0, 0.4)
 	var push := sim.land.toward(sim.an, home) - sim.an
-	push = push * 0.12
+	push = push.limit_length(1.5) if sim.stage else push * 0.12
 	for f in sim.foes:
 		if f.dead:
 			continue

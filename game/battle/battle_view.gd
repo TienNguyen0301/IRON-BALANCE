@@ -415,7 +415,14 @@ func puff(at: Vector3) -> void:
 	d.emitting = true
 
 
+var _said := {}                          ## chu dang hien -> luc hien, de mot loat trung cung luc khong chong chu len nhau
+
+
 func popup(text: String, at: Vector3, color: Color, size := 150) -> void:
+	var now := Time.get_ticks_msec()
+	if now - int(_said.get(text, -9999)) < 450:
+		return
+	_said[text] = now
 	var l := Label3D.new()
 	l.text = text
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED

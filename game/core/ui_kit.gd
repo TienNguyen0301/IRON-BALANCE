@@ -168,7 +168,7 @@ static func image_button(face: String, text: String, action: Callable) -> Button
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
 		b.add_theme_color_override(state, BONE)
 	b.add_theme_color_override("font_disabled_color", MUTED)
-	_states(b, "slot", 0.62, 16.0)
+	_states(b, "slot", 0.62, 22.0)
 	b.pressed.connect(func() -> void:
 		Sfx.play("tap")
 		action.call())
@@ -283,22 +283,58 @@ static func button(text: String, action: Callable, primary := false, sym := "") 
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
 		b.add_theme_color_override(state, ink)
 	b.add_theme_color_override("font_disabled_color", Color(MUTED, 0.7))
-	if sym != "":
-		b.icon = sheet("sym_" + sym)
-		b.add_theme_constant_override("icon_max_width", 58)
-		b.add_theme_constant_override("h_separation", 24)
-		_ink(b, ink)
 	b.add_theme_stylebox_override("normal", art(id, 52, 30))
 	b.add_theme_stylebox_override("hover", art(id, 52, 30, Color(1.08, 1.08, 1.08)))
 	b.add_theme_stylebox_override("pressed", art(id, 52, 30, Color(0.75, 0.75, 0.75)))
 	b.add_theme_stylebox_override("disabled", art("button_iron", 52, 30, Color(0.6, 0.6, 0.6)))
 	if sym != "":
-		for state: String in ["normal", "hover", "pressed", "disabled"]:
-			b.get_theme_stylebox(state).content_margin_left = 72      # ky hieu nam ben trong goc dong
+		face(b, sheet("sym_" + sym), 58.0, 22, true)
 	b.pressed.connect(func() -> void:
 		Sfx.play("tap")
 		action.call())
 	return b
+
+
+## Hinh va chu cua nut nam giua nut nhu mot khoi. Nut san cua Godot chi canh giua phan chu con lai sau hinh nen bi lech.
+## Chu that cua nut van giu (trong suot) de nut tu tinh do rong; `tinted`: hinh la ky hieu mot mau, to theo mau chu.
+static func face(b: Button, pic: Texture2D, wide: float, gap := 14, tinted := false) -> void:
+	b.icon = null
+	var ink := b.get_theme_color("font_color")
+	var off := b.get_theme_color("font_disabled_color")
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color", "font_hover_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(state, Color.TRANSPARENT)
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		var s := b.get_theme_stylebox(state)      # chua cho cho hinh, chia deu hai ben
+		s.content_margin_left += (wide + gap) * 0.5
+		s.content_margin_right += (wide + gap) * 0.5
+	var row := HBoxContainer.new()
+	row.name = "Face"
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", gap)
+	b.add_child(row)
+	var i := TextureRect.new()
+	i.texture = pic
+	i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	i.custom_minimum_size = Vector2(wide, wide)
+	i.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(i)
+	var l := label("", 40, ink, true)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.size_flags_vertical = Control.SIZE_FILL
+	row.add_child(l)
+	b.draw.connect(func() -> void:
+		var tone := off if b.disabled else ink
+		l.text = b.text
+		l.visible = b.text != ""
+		if l.get_theme_font_size("font_size") != b.get_theme_font_size("font_size"):
+			l.add_theme_font_size_override("font_size", b.get_theme_font_size("font_size"))
+		if l.get_theme_color("font_color") != tone:
+			l.add_theme_color_override("font_color", tone)
+		i.modulate = tone if tinted else Color(0.6, 0.6, 0.65) if b.disabled else Color.WHITE)
 
 
 static func star(canvas: CanvasItem, at: Vector2, radius: float, on: bool) -> void:

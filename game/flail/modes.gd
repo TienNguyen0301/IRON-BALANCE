@@ -4,6 +4,7 @@ extends RefCounted
 
 const Meta := preload("res://game/flail/meta.gd")
 const Campaign := preload("res://game/flail/campaign.gd")
+const Maps := preload("res://game/flail/maps.gd")
 
 const DAILY_FROM := 3                    ## qua man nay thi mo
 const HUNT_FROM := 10
@@ -14,7 +15,7 @@ const GROUNDS := [2, 7, 9, 11, 12, 16, 17, 21, 22]
 ## Luat la: [ten, mo ta, kit nhan / cong, thay doi tran]
 const TWISTS := {
 	"giant": ["Búa khổng lồ", "Đầu búa to gấp đôi, lính đông gấp rưỡi", {"head": 1.9, "fast": 0.92}, {"crowd": 1.5}],
-	"glass": ["Một tim", "Chỉ có 1 tim, bù lại búa mạnh gấp ba", {"power": 3.0}, {"hearts": 1}],
+	"glass": ["Mỏng manh", "Trúng một đòn là gục, bù lại búa mạnh gấp ba", {"power": 3.0}, {"life": 1}],
 	"kegs":  ["Sân thuốc nổ", "Thùng nổ rải khắp sân, búa thì yếu một nửa", {"power": 0.5, "kegs": 6}, {}],
 	"rush":  ["Chạy nước rút", "Lính yếu nhưng chạy nhanh gấp rưỡi và đông hơn", {}, {"crowd": 1.35, "pace": 1.5, "tough": 0.6}],
 	"three": ["Ba quả búa", "Quay một lúc ba quả búa, lính trâu hơn", {"cards": ["combo", "combo"]}, {"tough": 1.5}],
@@ -53,7 +54,7 @@ static func daily_data(day := -1) -> Dictionary:
 	Campaign.crowd(d, float(rule.get("crowd", 1.0)))
 	d.pace = float(d.pace) * float(rule.get("pace", 1.0))
 	d.tough = float(d.tough) * float(rule.get("tough", 1.0))
-	d.hearts = int(rule.get("hearts", d.hearts))
+	d.life = int(rule.get("life", d.life))
 	if rule.has("slick"):
 		d.land = (d.get("land", {}) as Dictionary).duplicate()
 		d.land.slick = 1.0
@@ -63,7 +64,7 @@ static func daily_data(day := -1) -> Dictionary:
 	return d
 
 
-## Doi do mang theo cho hop luat hom nay. Luat "Mot tim" bo het tim cong them.
+## Doi do mang theo cho hop luat hom nay. Luat "Mong manh" bo het mau cong them.
 static func daily_kit(kit: Dictionary, day := -1) -> void:
 	var id: String = daily(day)[0]
 	var add: Dictionary = TWISTS[id][2]
@@ -75,7 +76,7 @@ static func daily_kit(kit: Dictionary, day := -1) -> void:
 		else:
 			kit[k] = float(kit.get(k, 1.0)) * float(add[k])
 	if id == "glass":
-		kit.hearts = 0
+		kit.life = 0
 
 
 # --- san trum: sau trum lien tiep, moi trum tren san cua vung no
@@ -109,11 +110,12 @@ static func hunt_data() -> Dictionary:
 	d.pace = 1.2
 	var ground := func(i: int) -> Dictionary:
 		var l: Dictionary = Campaign.levels()[i * 5 + 4]
-		return {"land": l.get("land", {}), "traps": l.get("traps", []), "region": i}
+		return {"land": l.get("land", {}), "traps": l.get("traps", []), "region": i, "yard": Maps.ARENA[i]}
 	d.lands = ground
 	var first: Dictionary = ground.call(0)
 	d.land = first.land
 	d.traps = first.traps
+	d.yard = first.yard
 	return d
 
 

@@ -11,6 +11,8 @@ const Vault := preload("res://game/menu/vault.gd")
 const Arena := preload("res://game/menu/arena.gd")
 const Modes := preload("res://game/flail/modes.gd")
 const Shop := preload("res://game/flail/shop.gd")
+const Lobby := preload("res://game/menu/lobby.gd")
+const Fly := preload("res://game/menu/fly.gd")
 const SPOTS := [Vector2(0.50, 0.83), Vector2(0.52, 0.66), Vector2(0.47, 0.51), Vector2(0.53, 0.37), Vector2(0.47, 0.235), Vector2(0.52, 0.10)]
 
 var screen := ""
@@ -19,6 +21,11 @@ var _take: Array[String] = []            ## do dung mot lan da chon cho tran sap
 var pages := Pages.new(self)
 var vault := Vault.new(self)
 var arena := Arena.new(self)
+var lobby := Lobby.new(self)
+var fly := Fly.new()
+var spots := {}                          ## vat pham -> o se bay vao, tung man hinh tu dien
+var pending := {}                        ## dang bay, chua cong vao so tren thanh
+var _coins := {}                         ## "iron", "gems" -> chu so tren thanh
 var _hard := false                       ## ban do vung dang xem o che do Kho
 var _root: Control
 var _pop: Control
@@ -28,8 +35,14 @@ func _ready() -> void:
 	Sfx.music("menu")
 	_region = Campaign.region(maxi(1, (load("res://game/flail/flail.gd") as GDScript).current))
 	_hard = (load("res://game/flail/flail.gd") as GDScript).hard
+	add_child(fly)
 	var late := Shop.resume()
 	show_screen(Progress.open_screen)
+	if not Meta.carry.is_empty():        # vua danh xong: do kiem duoc bay vao thanh
+		var got: Dictionary = Meta.carry
+		Meta.carry = {}
+		_hold(got)
+		_launch.call_deferred(got, {})
 	if late > 0:
 		_popup().add_child(UiKit.center(UiKit.label("Đã giao %d gói bạn mua lần trước." % late, 48, UiKit.AMBER, true)))
 	if Updater.apk_url != "" and not Updater.told:
@@ -37,8 +50,8 @@ func _ready() -> void:
 		var v := _popup()
 		v.add_child(UiKit.center(UiKit.label("Có bản cài mới", 60, UiKit.AMBER, true)))
 		v.add_child(UiKit.center(UiKit.label("Bản này thay đổi lớn nên cần tải APK. Cài đè lên bản đang có, không phải gỡ, tiến trình vẫn còn.", 42)))
-		v.add_child(UiKit.button("Tải về", func() -> void: OS.shell_open(Updater.apk_url), true, "forward"))
-		v.add_child(UiKit.button("Để sau", _close_pop, false, "close"))
+		v.add_child(UiKit.button("Tải về", func() -> void: OS.shell_open(Updater.apk_url), true))
+		v.add_child(UiKit.button("Để sau", _close_pop, false))
 
 
 func _notification(what: int) -> void:
@@ -65,10 +78,13 @@ func show_screen(id: String) -> void:
 	if _root:
 		_root.queue_free()
 	screen = id
+	spots.clear()
+	_coins.clear()
 	Progress.open_screen = id
 	_root = Control.new()
 	_root.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(_root)
+	move_child(fly, -1)
 	match id:
 		"home": _home()
 		"map": _map()
@@ -79,9 +95,12 @@ func show_screen(id: String) -> void:
 		"road": pages.road()
 		"quests": pages.quests()
 		"relics": pages.relics()
+		"offers": vault.offers()
 		"treasury": vault.treasury()
 		"crew": vault.crew()
 		"modes": arena.modes()
+		"arena": arena.duel()
+		"board": arena.board()
 
 
 # --- khung chung
@@ -140,8 +159,48 @@ func _header(title: String, to: String) -> void:
 
 func _close_pop() -> void:
 	if _pop:
+		if _pop.has_meta("gift"):        # dong bang nhan qua thi qua bay di
+			var from := {}
+			for k: String in _pop.get_meta("from"):
+				var n: Control = _pop.get_meta("from")[k]
+				from[k] = n.get_global_rect().get_center()
+			_launch.call_deferred(_pop.get_meta("gift"), from)
 		_pop.queue_free()
 		_pop = null
+
+
+## So tren thanh chua cong phan sap bay toi.
+func _hold(what: Dictionary) -> void:
+	for k: String in ["iron", "gems"]:
+		if int(what.get(k, 0)) > 0:
+			pending[k] = int(pending.get(k, 0)) + int(what[k])
+	_count_coins()
+
+
+func _count_coins() -> void:
+	for k: String in _coins:
+		var have := Progress.iron if k == "iron" else Meta.gems()
+		(_coins[k] as Label).text = str(maxi(0, have - int(pending.get(k, 0)))) + (" +" if k == "gems" else "")
+
+
+## Cho tung mon bay vao o cua no; `from`: cho xuat phat cua tung mon, thieu thi tu giua man hinh.
+func _launch(what: Dictionary, from: Dictionary) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var mid := get_viewport_rect().size * Vector2(0.5, 0.52)
+	for k: String in what:
+		var many := typeof(what[k]) in [TYPE_INT, TYPE_FLOAT]
+		if many and int(what[k]) <= 0:
+			continue
+		var n := clampi(int(what[k]) / (12 if k == "iron" else 2), 3, 12) if k in ["iron", "gems", "xp"] else mini(4, int(what[k])) if many else 1
+		var to: Control = spots.get(k, spots.get({"outfit": "hero", "arm": "core"}.get(k, "bag")))
+		var left := {"n": int(what[k])} if many else {"n": 0}
+		fly.send(UiKit.tex(Meta.picture(k, what[k])), n, from.get(k, mid), to, func(i: int, all: int) -> void:
+			if k in ["iron", "gems"]:
+				var part: int = left.n / (all - i)
+				left.n -= part
+				pending[k] = maxi(0, int(pending.get(k, 0)) - part)
+				_count_coins())
 
 
 func _popup() -> VBoxContainer:
@@ -153,6 +212,7 @@ func _popup() -> VBoxContainer:
 		if e is InputEventMouseButton and e.pressed:
 			_close_pop())
 	add_child(shade)
+	move_child(fly, -1)
 	_pop = shade
 	var center := CenterContainer.new()
 	center.set_anchors_preset(PRESET_FULL_RECT)
@@ -173,71 +233,7 @@ func _home() -> void:
 	_hard = false
 	vault.look_hero = ""
 	vault.look_outfit = "-"
-	_root.add_child(UiKit.picture("bg_menu"))
-	var size := get_viewport_rect().size
-	var top := UiKit.safe_top(self)
-	var dots := Meta.dots()
-	_player_bar(top)
-	var logo := UiKit.icon("logo", 0)
-	logo.position = Vector2(190, top + 150)
-	logo.size = Vector2(700, 300)
-	_root.add_child(logo)
-	var frame := SubViewportContainer.new()
-	frame.stretch = true
-	frame.mouse_filter = MOUSE_FILTER_IGNORE
-	frame.position = Vector2(0, size.y * 0.62 - 430.0)
-	frame.size = Vector2(size.x, 860)
-	_root.add_child(frame)
-	if DisplayServer.get_name() != "headless":
-		var port := SubViewport.new()
-		port.own_world_3d = true
-		port.transparent_bg = true
-		port.msaa_3d = Viewport.MSAA_2X
-		frame.add_child(port)
-		port.add_child(Stage.new())
-	# hai nut ben hong
-	var open := Modes.daily_open()
-	var e := UiKit.image_button("relic/trophy", "Chế độ" if open else "Chế độ\nqua màn %d" % Modes.DAILY_FROM, show_screen.bind("modes"))
-	e.disabled = not open
-	e.name = "Modes"
-	dot(e, int(open and not Modes.daily_done()))
-	_place(e, Rect2(24, size.y * 0.5 - 250, 200, 230))
-	var gift := UiKit.image_button("relic/chest_gold", "Quà\nmỗi ngày", show_screen.bind("market"))
-	_place(gift, Rect2(size.x - 224, size.y * 0.5 - 250, 200, 230))
-	dot(gift, dots.market)
-	var who := Meta.Crew.hero()
-	var crew := UiKit.image_button("face_an" if who == "an" else Meta.picture("hero", who), "Nhân vật", show_screen.bind("crew"))
-	crew.name = "Crew"
-	_place(crew, Rect2(24, size.y * 0.5, 200, 230))
-	dot(crew, dots.crew)
-	var vault_btn := UiKit.image_button("shop/gem_6", "Kho báu", show_screen.bind("treasury"))
-	vault_btn.name = "Treasury"
-	_place(vault_btn, Rect2(size.x - 224, size.y * 0.5, 200, 230))
-	dot(vault_btn, int(Shop.card_due() > 0))
-	var deal := Shop.star_offer()
-	if deal != "":
-		var d := UiKit.image_button("shop/bundle", Shop.money(Shop.PACKS[deal].price), vault.confirm.bind(deal))
-		d.name = "Deal"
-		_place(d, Rect2(size.x - 224, size.y * 0.5 + 250, 200, 230))
-		badge(d, "Ưu đãi", UiKit.AMBER)
-	# choi
-	var next := _next_level()
-	var play := UiKit.button("MÀN %d\n%s" % [next, Campaign.levels()[next - 1].title], _open_level.bind(next), true, "play")
-	play.name = "Play"
-	play.add_theme_font_size_override("font_size", 50)
-	play.add_theme_constant_override("icon_max_width", 84)
-	_place(play, Rect2(110, size.y - 480, size.x - 220, 190))
-	var bar := ColorRect.new()
-	bar.color = Color(UiKit.INK, 0.9)
-	_place(bar, Rect2(0, size.y - 262, size.x, 262))
-	var w := (size.x - 40.0) / 5.0
-	var i := 0
-	for o: Array in [["workshop", "arm_" + Campaign.weapon(), "Xưởng", 0], ["relics", "relic/stone", "Di vật", dots.relics], ["map", "icon_blueprint", "Bản đồ", 0], ["quests", "relic/quest", "Nhiệm vụ", dots.quests], ["market", "relic/chest", "Chợ", 0]]:
-		var b := UiKit.image_button(o[1], o[2], show_screen.bind(o[0]))
-		b.name = "Nav_" + o[0]
-		_place(b, Rect2(20 + i * w + 4, size.y - 244, w - 8, 204))
-		dot(b, o[3])
-		i += 1
+	lobby.home()
 
 
 func _place(c: Control, r: Rect2) -> void:
@@ -269,6 +265,7 @@ func _player_bar(top: float) -> void:
 	bar.size = Vector2(254, 26)
 	b.add_child(bar)
 	dot(b, Meta.road_ready())
+	spots["xp"] = b
 	var row := _purse(196)
 	row.set_anchors_preset(PRESET_TOP_LEFT)
 	row.position = Vector2(424, top + 39)
@@ -292,6 +289,9 @@ func _purse(wide: float) -> HBoxContainer:
 		pill.add_child(in_pill)
 		in_pill.add_child(UiKit.icon(p[0], 44))
 		var n := UiKit.label(p[1], 32, UiKit.BONE, true)
+		var kind := "iron" if p[0] == "icon_iron" else "gems"
+		spots[kind] = pill
+		_coins[kind] = n
 		n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		n.size_flags_vertical = SIZE_FILL
 		in_pill.add_child(n)
@@ -303,6 +303,7 @@ func _purse(wide: float) -> HBoxContainer:
 				if e is InputEventMouseButton and e.pressed and screen != "treasury":
 					Sfx.play("tap")
 					show_screen("treasury"))
+	_count_coins()
 	return row
 
 
@@ -542,7 +543,7 @@ func _open_level(n: int) -> void:
 	pv.add_child(UiKit.center(UiKit.label("%s: %s" % [job[0], job[1].to_lower() if n % 5 else "hạ " + String(GameData.enemies()[Campaign.BOSSES[n / 5 - 1]].name)], 38, UiKit.TEAL, true)))
 	pv.add_child(UiKit.center(UiKit.label(level.tip, 34)))
 	if _hard:
-		pv.add_child(UiKit.center(UiKit.label("Lính đông hơn 40%, trâu hơn 60% và chạy nhanh hơn. Thắng lần đầu: 2 Lõi rèn. Đủ 3 sao: 5 Pha Lê.", 32, UiKit.AMBER)))
+		pv.add_child(UiKit.center(UiKit.label("Lính đông, trâu và nhanh hơn. Thắng lần đầu: 2 Lõi rèn. Đủ 3 sao: 5 Pha Lê.", 32, UiKit.AMBER)))
 	v.add_child(p)
 	var row := HFlowContainer.new()
 	row.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -561,7 +562,7 @@ func _open_level(n: int) -> void:
 		c.add_child(t)
 		row.add_child(c)
 	v.add_child(row)
-	for g: String in ["Thắng màn", "Còn từ 3 tim", level.goal.text]:
+	for g: String in ["Thắng màn", "Còn từ %d máu" % Campaign.strong(Campaign.LIFE + int(Campaign.kit().get("life", 0))), level.goal.text]:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 14)
 		line.add_child(UiKit.icon("icon_star", 40))
@@ -571,8 +572,8 @@ func _open_level(n: int) -> void:
 		line.add_child(gt)
 		v.add_child(line)
 	v.add_child(_pack())
-	v.add_child(UiKit.button("VÀO TRẬN", _play.bind(n), true, "play"))
-	v.add_child(UiKit.button("Đóng", _close_pop, false, "close"))
+	v.add_child(UiKit.button("VÀO TRẬN", _play.bind(n), true))
+	v.add_child(UiKit.button("Đóng", _close_pop, false))
 
 
 func _open_endless() -> void:
@@ -581,8 +582,8 @@ func _open_endless() -> void:
 	v.add_child(UiKit.center(UiKit.label("VÔ TẬN", 66, UiKit.AMBER, true)))
 	v.add_child(UiKit.center(UiKit.label("Cứ 5 đợt gặp một trùm, hạ xong thì sang vùng đất khác.\nKỷ lục: đợt %d" % int(Progress.war.best), 40)))
 	v.add_child(_pack())
-	v.add_child(UiKit.button("VÀO TRẬN", _play.bind(0), true, "play"))
-	v.add_child(UiKit.button("Đóng", _close_pop, false, "close"))
+	v.add_child(UiKit.button("VÀO TRẬN", _play.bind(0), true))
+	v.add_child(UiKit.button("Đóng", _close_pop, false))
 
 
 ## Hang chon do dung mot lan. Het hang thi bam la mua luon mot mon.
@@ -618,7 +619,7 @@ func _pack() -> Control:
 func _workshop() -> void:
 	_root.add_child(UiKit.picture("bg_workshop", 0.25))
 	_header("Xưởng", "home")
-	var v := _scroll()
+	var v := _scroll(pages.tabs([["workshop", "Búa"], ["relics", "Di vật"]], "workshop"))
 	var arms := UiKit.panel("hint")
 	v.add_child(arms)
 	var av := VBoxContainer.new()
@@ -626,9 +627,11 @@ func _workshop() -> void:
 	arms.add_child(av)
 	var using := Campaign.weapon()
 	av.add_child(UiKit.label("Đầu búa: %s" % Campaign.WEAPONS[using].name, 40, UiKit.TEAL, true))
-	av.add_child(UiKit.label(Campaign.WEAPONS[using].text, 32, UiKit.MUTED))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	av.add_child(vault._wrap(Campaign.WEAPONS[using].text, 32, UiKit.MUTED))
+	var row := GridContainer.new()
+	row.columns = 4
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 4)
 	av.add_child(row)
 	for id: String in Campaign.WEAPONS:
 		row.add_child(_arm(id, id == using))
@@ -650,7 +653,7 @@ func _forge(id: String) -> Control:
 	t.size_flags_vertical = SIZE_SHRINK_CENTER
 	r.add_child(t)
 	t.add_child(UiKit.label("Rèn cấp %d / %d" % [n, Meta.Crew.FORGE_MAX], 38, UiKit.AMBER, true))
-	var note := UiKit.label("Mạnh thêm %d%%. Cấp 5 và 10: đầu búa to hơn." % (n * 3) if n > 0 else "Mỗi cấp đập đau thêm 3%. Cấp 5 và 10: đầu búa to hơn.", 30, UiKit.BONE)
+	var note := UiKit.label("Sức đập +%d" % (n * 3) if n > 0 else "+3 sức đập mỗi cấp", 30, UiKit.BONE)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.add_child(note)
 	t.add_child(UiKit.label("Lõi rèn: có %d%s" % [Meta.Crew.cores(), "" if p.is_empty() else ", cần %d" % p[1]], 30, UiKit.MUTED))
@@ -672,7 +675,7 @@ func _forge(id: String) -> Control:
 			else:
 				vault.short(Meta.CORE_PACK[1]), true, "gems")
 		more.name = "Core"
-		more.custom_minimum_size.x = 250
+		more.custom_minimum_size.x = 280
 		c.add_child(more)
 	return box
 
@@ -684,26 +687,55 @@ func _arm(id: String, using: bool) -> Control:
 	var b := Button.new()
 	b.name = "Arm_" + id
 	b.focus_mode = FOCUS_NONE
-	b.disabled = not open
+	var sold: bool = not open and Campaign.WEAPONS[id].has("gems")
+	b.disabled = not open and not sold
 	b.custom_minimum_size = Vector2(176, 160)
 	b.size_flags_horizontal = SIZE_SHRINK_CENTER
 	var frame := UiKit.box(Color(UiKit.INK, 0.75), 24, 8 if using else 3, UiKit.AMBER if using else Color(UiKit.MUTED, 0.5))
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		b.add_theme_stylebox_override(state, frame)
-	var pic := UiKit.icon("kit/arm_" + id if open else "kit/sym_lock", 0)
-	pic.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 16 if open else 44)
+	var pic := UiKit.icon("kit/arm_" + id, 0)
+	pic.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 16)
+	pic.modulate = Color.WHITE if open else Color(0.42, 0.42, 0.48)
 	pic.mouse_filter = MOUSE_FILTER_IGNORE
 	b.add_child(pic)
+	if not open:
+		var lock := UiKit.icon("relic/gem" if sold else "kit/sym_lock", 52)
+		lock.position = Vector2(114, 98)
+		b.add_child(lock)
 	b.pressed.connect(func() -> void:
+		if sold:
+			_sell_arm(id)
+			return
 		Sfx.play("repair")
 		Progress.war.weapon = id
 		Progress.save()
 		show_screen("workshop"))
 	c.add_child(b)
-	var t := UiKit.center(UiKit.label("Đang dùng" if using else Campaign.WEAPONS[id].name if open else "Qua màn %d" % Campaign.WEAPONS[id].from, 30, UiKit.AMBER if using else UiKit.BONE if open else UiKit.MUTED))
+	var t := UiKit.center(UiKit.label("Đang dùng" if using else Campaign.WEAPONS[id].name if open else Campaign.how(id), 30, UiKit.AMBER if using else UiKit.BONE if open else UiKit.MUTED))
 	t.custom_minimum_size = Vector2(200, 76)
 	c.add_child(t)
 	return c
+
+
+func _sell_arm(id: String) -> void:
+	var d: Dictionary = Campaign.WEAPONS[id]
+	var v := _popup()
+	v.add_child(UiKit.icon("kit/arm_" + id, 280))
+	v.add_child(UiKit.center(UiKit.label(d.name, 58, UiKit.AMBER, true)))
+	v.add_child(UiKit.center(UiKit.label(d.text, 38)))
+	var b := UiKit.button(str(d.gems), func() -> void:
+		if Meta.arm_buy(id):
+			show_screen("workshop")
+			pages.reward({"arm": id}, "BÚA MỚI")
+		else:
+			vault.short(d.gems), true)
+	UiKit.face(b, UiKit.tex("relic/gem"), 64.0)
+	b.name = "Buy_arm"
+	v.add_child(b)
+	if Shop.first_open():
+		v.add_child(UiKit.button("Hoặc nhận ở quà nạp lần đầu", vault.first))
+	v.add_child(UiKit.button("Đóng", _close_pop, false))
 
 
 func _upgrade_row(id: String) -> Control:
@@ -737,8 +769,7 @@ func _upgrade_row(id: String) -> Control:
 	b.custom_minimum_size = Vector2(218, 112)
 	b.add_theme_font_size_override("font_size", 36)
 	if price >= 0:
-		b.icon = UiKit.tex("icon_iron")
-		b.add_theme_constant_override("icon_max_width", 56)
+		UiKit.face(b, UiKit.tex("icon_iron"), 52.0, 10)
 	b.size_flags_vertical = SIZE_SHRINK_CENTER
 	b.disabled = price < 0 or Progress.iron < price
 	b.name = "Buy_" + id
@@ -761,6 +792,6 @@ func _settings() -> void:
 		Progress.save()
 		var pv := _popup()
 		pv.add_child(UiKit.center(UiKit.label("Các cảnh truyện sẽ hiện lại khi bạn vào màn.", 42)))
-		pv.add_child(UiKit.button("Đóng", _close_pop, true)), false, "book"))
+		pv.add_child(UiKit.button("Đóng", _close_pop, true)), false))
 	_space(v)
-	v.add_child(UiKit.center(UiKit.label("IRON BALANCE\nPhiên bản %s\nTiến trình lưu trên máy này.\nKhông có mạng vẫn chơi được.\nCó mạng thì tự tải bản mới khi mở." % Updater.label(), 34, UiKit.MUTED)))
+	v.add_child(UiKit.center(UiKit.label("CHAINFALL %s\nĐối thủ ở Đấu trường và tên trên bảng xếp hạng do máy tạo.\nTiến trình lưu trên máy này." % Updater.label(), 34, UiKit.MUTED)))

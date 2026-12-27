@@ -47,7 +47,7 @@ func setup(s: BattleSim) -> void:
 	add_child(_canvas)
 	_pause = UiKit.round_button("pause", func() -> void: pause_pressed.emit(), 124.0)
 	add_child(_pause)
-	_skip = UiKit.button("Gọi địch ngay", func() -> void: skip_pressed.emit(), true, "forward")
+	_skip = UiKit.button("Gọi địch ngay", func() -> void: skip_pressed.emit(), true)
 	_skip.custom_minimum_size = Vector2(540, 112)
 	_skip.add_theme_font_size_override("font_size", 38)
 	add_child(_skip)
@@ -220,7 +220,7 @@ func modal(title: String, color: Color, body: Array[Control], buttons: Array, ba
 	for c in body:
 		v.add_child(c)
 	for b: Array in buttons:
-		v.add_child(UiKit.button(b[0], b[1], b[2], b[3]))
+		v.add_child(UiKit.button(b[0], b[1], b[2]))
 
 
 ## Ba the ve tay: cham de lay, hoac bo qua.

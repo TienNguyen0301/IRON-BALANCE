@@ -1,6 +1,7 @@
 extends SceneTree
 ## Chup bon loai dau bua cua Bua Xich thanh hinh trong xuong: godot --path . --resolution 512x512 -s tools/make_arm_icons.gd
-const ARMS := {"hammer": ["traps/counterweight_hammer", "Hammer", 35.0], "mace": ["props/captain_mace", "Body", 20.0], "gear": ["props/big_gear", "Gear", 25.0], "furnace": ["props/furnace", "Body", 25.0]}
+const ARMS := {"hammer": ["traps/counterweight_hammer", "Hammer", 35.0], "mace": ["props/captain_mace", "Body", 20.0], "gear": ["props/big_gear", "Gear", 25.0], "furnace": ["props/furnace", "Body", 25.0],
+	"dragon": ["weapons/dragon_head", "Head", 35.0], "drum": ["weapons/bronze_drum", "Head", 15.0], "star": ["weapons/star_mace", "Head", 20.0], "anchor": ["weapons/storm_anchor", "Head", 25.0]}
 
 
 func _initialize() -> void:

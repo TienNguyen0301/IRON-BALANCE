@@ -1,16 +1,162 @@
 extends RefCounted
-## Trang Che do choi (vo tan, thu thach ngay, san trum) va phan cay ky nang cua trang Nhan vat. `m` la menu.gd.
+## Dau truong, bang xep hang, trang Che do choi (vo tan, thu thach ngay, san trum) va phan cay ky nang cua trang Nhan vat. `m` la menu.gd.
 
 const Meta := preload("res://game/flail/meta.gd")
 const Modes := preload("res://game/flail/modes.gd")
 const Crew := preload("res://game/flail/crew.gd")
 const Campaign := preload("res://game/flail/campaign.gd")
+const Ranks := preload("res://game/flail/ranks.gd")
+const DUEL := "res://game/flail/duel.tscn"
 
 var m: Control
 
 
 func _init(menu: Control) -> void:
 	m = menu
+
+
+var table := "cups"                      ## bang xep hang dang mo
+
+
+# --- dau truong
+func duel() -> void:
+	m._root.add_child(UiKit.picture("bg_arena", 0.25))
+	m._header("Đấu trường", "home")
+	var d := Ranks.book()
+	var n := Ranks.cups()
+	var r := Ranks.of(n)
+	var tone: Color = Ranks.RANKS[r][2]
+	var v: VBoxContainer = m._scroll()
+	var badge := UiKit.icon("arena/rank_%d" % r, 380)
+	v.add_child(badge)
+	v.add_child(UiKit.center(UiKit.label("Hạng %s" % Ranks.RANKS[r][0], 64, tone, true)))
+	var box: PanelContainer = m.pages.plate(tone, 0.9)
+	v.add_child(box)
+	var b := VBoxContainer.new()
+	b.add_theme_constant_override("separation", 12)
+	box.add_child(b)
+	b.add_child(UiKit.center(UiKit.label("%d điểm" % n, 48, UiKit.BONE, true)))
+	b.add_child(m.pages.meter(Ranks.toward(n), tone, 34.0))
+	if r < Ranks.RANKS.size() - 1:
+		b.add_child(UiKit.center(UiKit.label("Còn %d điểm tới hạng %s, thưởng %d Pha Lê" % [Ranks.RANKS[r + 1][1] - n, Ranks.RANKS[r + 1][0], Ranks.RANKS[r + 1][3]], 32, UiKit.MUTED)))
+	var facts: HBoxContainer = m.pages.row()
+	v.add_child(facts)
+	for o: Array in [["Thắng", int(d.won), UiKit.TEAL], ["Thua", int(d.lost), UiKit.RED], ["Liên thắng", int(d.run), UiKit.AMBER], ["Xếp hạng", Ranks.place("cups"), UiKit.BONE]]:
+		var p: PanelContainer = m.pages.plate(o[2], 0.5)
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var t := VBoxContainer.new()
+		p.add_child(t)
+		t.add_child(UiKit.center(UiKit.label(str(o[1]), 52, o[2], true)))
+		t.add_child(UiKit.center(UiKit.label(o[0], 30, UiKit.MUTED)))
+		facts.add_child(p)
+	var go := UiKit.button("TÌM ĐỐI THỦ", fight, true)
+	go.name = "Fight"
+	go.custom_minimum_size.y = 180
+	go.add_theme_font_size_override("font_size", 56)
+	v.add_child(go)
+	var list := UiKit.button("Bảng xếp hạng", m.show_screen.bind("board"))
+	list.name = "Board"
+	v.add_child(list)
+	m.pages.title(v, "Các hạng")
+	for i in Ranks.RANKS.size():
+		var o: Array = Ranks.RANKS[i]
+		var p: PanelContainer = m.pages.plate(o[2] if i == r else UiKit.MUTED, 0.9 if i == r else 0.3)
+		var line: HBoxContainer = m.pages.row()
+		p.add_child(line)
+		line.add_child(UiKit.icon("arena/rank_%d" % i, 104))
+		var t := VBoxContainer.new()
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(t)
+		t.add_child(UiKit.label(o[0], 38, o[2], true))
+		t.add_child(UiKit.label("Từ %d điểm" % o[1], 30, UiKit.MUTED))
+		if o[3] > 0:
+			var got: bool = int(d.paid) >= i
+			line.add_child(UiKit.icon("relic/gem", 56))
+			var gems := UiKit.label("đã nhận" if got else "+%d" % o[3], 36, UiKit.MUTED if got else UiKit.AMBER, true)
+			gems.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			line.add_child(gems)
+		v.add_child(p)
+
+
+func fight() -> void:
+	m._popup().add_child(UiKit.center(UiKit.label("Đang ra sân…", 60, UiKit.AMBER, true)))
+	for k in 2:
+		await m.get_tree().process_frame
+	m.get_tree().change_scene_to_file(DUEL)
+
+
+# --- bang xep hang
+func board() -> void:
+	m._root.add_child(UiKit.picture("bg_arena", 0.45))
+	m._header("Xếp hạng", "home")
+	var list := Ranks.board(table)
+	var unit: String = {"cups": "", "endless": "đợt", "stars": "sao"}[table]
+	var top := VBoxContainer.new()
+	top.add_theme_constant_override("separation", 14)
+	var tabs: HBoxContainer = m.pages.row()
+	top.add_child(tabs)
+	for o: Array in [["cups", "Đấu trường"], ["endless", "Vô tận"], ["stars", "Sao"]]:
+		var b := UiKit.button(o[1], func() -> void:
+			table = o[0]
+			m.show_screen("board"), table == o[0])
+		b.name = "Table_" + o[0]
+		b.custom_minimum_size.y = 104
+		b.add_theme_font_size_override("font_size", 36)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tabs.add_child(b)
+	# buc: nhi, nhat, ba
+	var stand: HBoxContainer = m.pages.row()
+	stand.alignment = BoxContainer.ALIGNMENT_CENTER
+	top.add_child(stand)
+	for k: int in [1, 0, 2]:
+		var p: Dictionary = list[k]
+		var tone: Color = [Color(1.0, 0.76, 0.24), Color(0.78, 0.80, 0.90), Color(0.85, 0.55, 0.36)][k]
+		var c := VBoxContainer.new()
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.size_flags_vertical = Control.SIZE_SHRINK_END
+		c.add_theme_constant_override("separation", 2)
+		c.add_child(UiKit.icon("hero/" + String(p.hero), 210 if k == 0 else 160))
+		c.add_child(UiKit.center(UiKit.label(p.name, 30, UiKit.BONE, true)))
+		c.add_child(UiKit.center(UiKit.label(("%d %s" % [p.value, unit]).strip_edges(), 34, tone, true)))
+		var block := PanelContainer.new()
+		var skin := UiKit.box(tone.darkened(0.45), 14, 4, tone)
+		block.add_theme_stylebox_override("panel", skin)
+		block.custom_minimum_size.y = [150, 110, 84][k]
+		var num := UiKit.center(UiKit.label(str(k + 1), 58, tone, true))
+		num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		block.add_child(num)
+		skin.set_content_margin_all(0)
+		c.add_child(block)
+		stand.add_child(c)
+	var mine: Dictionary = list.filter(func(p: Dictionary) -> bool: return p.me)[0]
+	if mine.place > 3:
+		top.add_child(_rank_row(mine, unit))
+	var v: VBoxContainer = m._scroll(top)
+	v.add_theme_constant_override("separation", 8)
+	for p: Dictionary in list.slice(3, 50):
+		v.add_child(_rank_row(p, unit))
+
+
+func _rank_row(p: Dictionary, unit: String) -> Control:
+	var box: PanelContainer = m.pages.plate(UiKit.TEAL if p.me else UiKit.MUTED, 1.0 if p.me else 0.25)
+	var r: HBoxContainer = m.pages.row()
+	box.add_child(r)
+	var n := UiKit.center(UiKit.label(str(p.place), 38, UiKit.TEAL if p.me else UiKit.MUTED, true))
+	n.custom_minimum_size.x = 80
+	n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.add_child(n)
+	r.add_child(UiKit.icon("hero/" + String(p.hero), 80))
+	var t := UiKit.label(p.name, 36, UiKit.BONE, true)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.add_child(t)
+	if table == "cups":
+		r.add_child(UiKit.icon("arena/rank_%d" % Ranks.of(p.value), 60))
+	var s := UiKit.label(("%d %s" % [p.value, unit]).strip_edges(), 38, UiKit.AMBER, true)
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.add_child(s)
+	return box
 
 
 func modes() -> void:
@@ -32,7 +178,7 @@ func modes() -> void:
 	var best := int(log.get("best", 0))
 	v.add_child(_mode("hunt", "shop/hard", "Săn trùm", UiKit.RED,
 		"Tuần này: %d / 6 trùm" % int(log.down) if open else "Sáu trùm liên tiếp",
-		"Đánh liền sáu trùm, mỗi trùm trên sân của nó. Tim không hồi giữa các trận.",
+		"Đánh liền sáu trùm, mỗi trùm trên sân của nó. Máu không hồi giữa các trận.",
 		"Nhanh nhất: %s" % Modes.clock(best) if best > 0 else "", {} if int(log.down) >= 6 else Modes.HUNT_PAY, open, "Qua màn %d để mở" % Modes.HUNT_FROM, m._play.bind(0, "hunt"), "mỗi trùm"))
 	# vo tan
 	open = Progress.war_stars(Campaign.ENDLESS_FROM) > 0
@@ -66,7 +212,7 @@ func _mode(id: String, pic: String, head: String, tone: Color, line: String, tex
 			g.add_child(UiKit.icon(Meta.picture(k), 48))
 			g.add_child(UiKit.label("+%d" % pay[k], 34, UiKit.AMBER, true))
 		v.add_child(g)
-	var b := UiKit.button("VÀO TRẬN" if open else lock, action, open, "play" if open else "lock")
+	var b := UiKit.button("VÀO TRẬN" if open else lock, action, open)
 	b.disabled = not open
 	b.name = "Mode_" + id
 	v.add_child(b)
