@@ -171,8 +171,8 @@ func duty() -> Array:
 			if g.kind == "key":
 				return ["Lấy bánh răng mở cổng", "%d/%d" % [war.goals.filter(func(o: Sim.Goal) -> bool: return o.done).size(), n], -1.0, false]
 			if g.blocked and g.lit:
-				return ["Dẹp lính quanh đài lửa", "", g.heat, true]
-			return ["Đứng cạnh để thắp lửa" if g.lit else "Tới đài lửa", "", g.heat, false]
+				return ["Đánh lui lính quanh đài lửa", "", g.heat, true]
+			return ["Đang thắp lửa" if g.lit and war.an.distance_to(g.at) < 1.9 else "Đứng vào vòng để thắp" if g.lit else "Tới đài lửa", "", g.heat, false]
 		return ["Vào hang trùm" if String(war.mission.type) == "boss" else "Đi qua cổng", "", -1.0, false]
 	match String(war.mission.type):
 		"core":

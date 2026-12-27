@@ -628,6 +628,9 @@ func _workshop() -> void:
 	var using := Campaign.weapon()
 	av.add_child(UiKit.label("Đầu búa: %s" % Campaign.WEAPONS[using].name, 40, UiKit.TEAL, true))
 	av.add_child(vault._wrap(Campaign.WEAPONS[using].text, 32, UiKit.MUTED))
+	var plus := Meta.Crew.plus_text(Campaign.WEAPONS[using])
+	if plus != "":
+		av.add_child(UiKit.label(plus, 32, UiKit.AMBER, true))
 	var row := GridContainer.new()
 	row.columns = 4
 	row.add_theme_constant_override("h_separation", 8)
@@ -653,7 +656,7 @@ func _forge(id: String) -> Control:
 	t.size_flags_vertical = SIZE_SHRINK_CENTER
 	r.add_child(t)
 	t.add_child(UiKit.label("Rèn cấp %d / %d" % [n, Meta.Crew.FORGE_MAX], 38, UiKit.AMBER, true))
-	var note := UiKit.label("Sức đập +%d" % (n * 3) if n > 0 else "+3 sức đập mỗi cấp", 30, UiKit.BONE)
+	var note := UiKit.label("Sức đập +%d" % n if n > 0 else "+1 sức đập mỗi cấp", 30, UiKit.BONE)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.add_child(note)
 	t.add_child(UiKit.label("Lõi rèn: có %d%s" % [Meta.Crew.cores(), "" if p.is_empty() else ", cần %d" % p[1]], 30, UiKit.MUTED))
@@ -738,6 +741,16 @@ func _sell_arm(id: String) -> void:
 	v.add_child(UiKit.button("Đóng", _close_pop, false))
 
 
+## "Sức đập 38 → 42" cua nhan vat dang dung.
+func _step(id: String, full: bool) -> String:
+	for q: String in Meta.Crew.STATS:
+		var s: Array = Meta.Crew.STATS[q]
+		if s[3] == id:
+			var now := int(Meta.Crew.HEROES[Meta.Crew.hero()].stats[q]) + int(Meta.Crew.extra(Meta.Crew.hero(), Campaign.WEAPONS[Campaign.weapon()], Meta.Crew.forged(Campaign.weapon()))[q])
+			return "%s %d" % [s[0], now] if full else "%s %d → %d" % [s[0], now, now + int(s[2])]
+	return ""
+
+
 func _upgrade_row(id: String) -> Control:
 	var d: Dictionary = Campaign.UPGRADES[id]
 	var level := int(Progress.war.up.get(id, 0))
@@ -747,13 +760,13 @@ func _upgrade_row(id: String) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 30)
 	box.add_child(row)
-	row.add_child(UiKit.icon("icon_" + d.icon, 100))
+	row.add_child(UiKit.icon(d.icon if "/" in d.icon else "icon_" + d.icon, 100))
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = SIZE_EXPAND_FILL
 	v.size_flags_vertical = SIZE_SHRINK_CENTER
 	row.add_child(v)
 	v.add_child(UiKit.label(d.name, 40, UiKit.BONE, true))
-	var t := UiKit.label(d.text, 32, UiKit.MUTED)
+	var t := UiKit.label(d.text if d.has("text") else _step(id, price < 0), 32, UiKit.MUTED)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(t)
 	var pips := Control.new()

@@ -19,8 +19,8 @@ const RELICS := {
 	"spring":  ["Dây cót", "Vào trận có sẵn nửa vạch nộ", 3, "boss"],
 	"dust":    ["Bụi pha lê", "Cứ hạ liên tiếp 10 tên là nổ quanh búa", 3, "stars"],
 	"lava":    ["Cầu lửa", "Bị trúng đòn thì nổ tung quanh mình", 4, "boss"],
-	"oil":     ["Bình dầu", "+10 tốc độ búa", 4, "stars"],
-	"fang":    ["Nanh thú", "+25 sức đập khi đánh trùm", 5, "boss"],
+	"oil":     ["Bình dầu", "+6 tốc quay", 4, "stars"],
+	"fang":    ["Nanh thú", "+10 sức đập khi đánh trùm", 5, "boss"],
 	"badge":   ["Huy hiệu làng", "Lò và xe bền hơn", 5, "stars"],
 }
 ## Do dung mot lan, chon truoc khi vao tran.

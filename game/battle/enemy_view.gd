@@ -12,7 +12,7 @@ var shown := 0.0                ## vi tri dang hien tren duong
 var lane_x := 0.0
 var _model: Node3D
 var _skeleton: Skeleton3D
-var _bones := {}                ## ten -> [chi so, goc nghi, goc toan cuc nghi]
+var _bones := {}                ## ten -> [chi so, goc nghi, truc gap]
 var _bar: Node3D
 var _bar_fill: MeshInstance3D
 var _weight: Label3D
@@ -26,6 +26,8 @@ var _beast := false
 var _say: Label3D
 var _say_left := 0.0
 var _lean := 0.0
+static var _shared := {}                ## luoi dung chung: vong chan, thanh mau
+var posed := false                       ## dang dung canh va da dung dang xong
 var gait := -1.0                         ## >= 0: bien do buoc chan, de chan khong bat dau / dung dot ngot
 
 
@@ -52,7 +54,7 @@ func setup(e: BattleSim.Enemy, def: Dictionary, scene: PackedScene) -> void:
 		grip.add_child(arm)
 	for b: String in (["LeftFrontLeg", "RightFrontLeg", "LeftBackLeg", "RightBackLeg", "Neck", "Tail"] if _beast else ["LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftUpperArm", "RightUpperArm", "Spine"]):
 		var i := _skeleton.find_bone(b)
-		_bones[b] = [i, _skeleton.get_bone_rest(i).basis.get_rotation_quaternion(), _skeleton.get_bone_global_rest(i).basis.get_rotation_quaternion()]
+		_bones[b] = [i, _skeleton.get_bone_rest(i).basis.get_rotation_quaternion(), _skeleton.get_bone_global_rest(i).basis.get_rotation_quaternion().inverse() * Vector3.RIGHT]
 	for m: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		for i in m.mesh.get_surface_count():
 			var own := m.get_active_material(i) as ShaderMaterial
@@ -64,18 +66,22 @@ func setup(e: BattleSim.Enemy, def: Dictionary, scene: PackedScene) -> void:
 				_bright[own] = hot
 			_skins.append([m, i, own, _bright[own]])
 	var disc := MeshInstance3D.new()
-	var plane := CylinderMesh.new()
-	plane.top_radius = 0.62 if e.weight >= 3.0 else 0.45
-	if e.boss:
-		plane.top_radius = 0.9
-	plane.bottom_radius = plane.top_radius
-	plane.height = 0.02
-	var paint := StandardMaterial3D.new()
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	paint.albedo_color = Color(0.98, 0.34, 0.16, 0.75)
-	plane.material = paint
-	disc.mesh = plane
+	var r := 0.9 if e.boss else 0.62 if e.weight >= 3.0 else 0.45
+	if not _shared.has(r):
+		var plane := CylinderMesh.new()
+		plane.top_radius = r
+		plane.bottom_radius = r
+		plane.height = 0.02
+		plane.radial_segments = 24
+		plane.rings = 0
+		var paint := StandardMaterial3D.new()
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		paint.albedo_color = Color(0.98, 0.34, 0.16, 0.75)
+		plane.material = paint
+		_shared[r] = plane
+	disc.mesh = _shared[r]
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	disc.position.y = 0.06
 	add_child(disc)
 	_weight = Label3D.new()
@@ -97,9 +103,9 @@ func setup(e: BattleSim.Enemy, def: Dictionary, scene: PackedScene) -> void:
 	_say = Label3D.new()
 	_say.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_say.no_depth_test = true
-	_say.font_size = 120
-	_say.outline_size = 40
-	_say.pixel_size = 0.006
+	_say.font_size = BattleView.INK
+	_say.outline_size = BattleView.INK_EDGE
+	_say.pixel_size = 0.0075
 	_say.modulate = Color(1.0, 0.45, 0.3)
 	_say.outline_modulate = Color(0.12, 0.06, 0.05)
 	_say.position.y = _height + 1.2
@@ -113,7 +119,13 @@ func setup(e: BattleSim.Enemy, def: Dictionary, scene: PackedScene) -> void:
 
 func _quad(size: Vector2, color: Color, order: int) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var key := [size, color]
+	if _shared.has(key):
+		m.mesh = _shared[key]
+		return m
 	var q := QuadMesh.new()
+	_shared[key] = q
 	q.size = size
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -142,7 +154,8 @@ func animate(s: float, cam: Basis, moving: bool, delta: float) -> void:
 		_walk(p, a)
 	_model.position.y = absf(cos(p)) * 0.05
 	_model.rotation.z = sin(p) * (0.05 if data.weight >= 3.0 else 0.025)
-	_weight.text = String.num(data.weight, 1).trim_suffix(".0")
+	if data.on_platform:
+		_weight.text = String.num(data.weight, 1).trim_suffix(".0")
 	_say_left -= delta
 	_say.visible = _say_left > 0.0
 	_after(cam, delta)
@@ -161,7 +174,8 @@ func _walk(p: float, a: float) -> void:
 func _after(cam: Basis, delta: float) -> void:
 	_weight.visible = data.on_platform
 	_bar.visible = data.hp < data.max_hp or data.boss
-	_bar.global_basis = cam
+	if _bar.visible:
+		_bar.global_basis = cam
 	var r := clampf(data.hp / data.max_hp, 0.0, 1.0)
 	var full := (_bar_fill.mesh as QuadMesh).size.x
 	_bar_fill.scale.x = maxf(r, 0.001)
@@ -175,8 +189,12 @@ func _after(cam: Basis, delta: float) -> void:
 
 func _bend(bone: String, angle: float) -> void:
 	var b: Array = _bones[bone]
-	var g: Quaternion = b[2]
-	_skeleton.set_bone_pose_rotation(b[0], (b[1] as Quaternion) * (g.inverse() * Quaternion(Vector3.RIGHT, angle) * g))
+	_skeleton.set_bone_pose_rotation(b[0], (b[1] as Quaternion) * Quaternion(b[2] as Vector3, angle))
+
+
+## Dang loe sang, rung hay noi: con phai ve tiep.
+func busy() -> bool:
+	return _lit or _glow > 0.0 or _flash > 0.0 or _say_left > 0.0 or _bar.visible != (data.hp < data.max_hp)
 
 
 func say(text: String, seconds: float) -> void:

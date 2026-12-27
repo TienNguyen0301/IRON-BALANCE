@@ -14,14 +14,14 @@ const HUNT_PAY := {"iron": 60, "gems": 4, "core": 1}      ## moi trum ha lan dau
 const GROUNDS := [2, 7, 9, 11, 12, 16, 17, 21, 22]
 ## Luat la: [ten, mo ta, kit nhan / cong, thay doi tran]
 const TWISTS := {
-	"giant": ["Búa khổng lồ", "Đầu búa to gấp đôi, lính đông gấp rưỡi", {"head": 1.9, "fast": 0.92}, {"crowd": 1.5}],
-	"glass": ["Mỏng manh", "Trúng một đòn là gục, bù lại búa mạnh gấp ba", {"power": 3.0}, {"life": 1}],
+	"giant": ["Búa khổng lồ", "Đầu búa to gấp đôi, lính đông gấp rưỡi", {"head": 1.9, "spin": 0.92}, {"crowd": 1.5}],
+	"glass": ["Mỏng manh", "Chỉ có 250 máu, bù lại búa mạnh gấp ba và lính chậm hơn", {"power": 3.0}, {"life": 250, "crowd": 0.7, "pace": 0.85}],
 	"kegs":  ["Sân thuốc nổ", "Thùng nổ rải khắp sân, búa thì yếu một nửa", {"power": 0.5, "kegs": 6}, {}],
 	"rush":  ["Chạy nước rút", "Lính yếu nhưng chạy nhanh gấp rưỡi và đông hơn", {}, {"crowd": 1.35, "pace": 1.5, "tough": 0.6}],
 	"three": ["Ba quả búa", "Quay một lúc ba quả búa, lính trâu hơn", {"cards": ["combo", "combo"]}, {"tough": 1.5}],
 	"rage":  ["Nộ không dứt", "Nộ đầy rất nhanh, NỆN liên tục, búa yếu đi", {"fury": 5.0, "power": 0.55}, {"crowd": 1.25}],
 	"ice":   ["Ngày giá rét", "Sàn trơn như băng, đập mạnh là lính đông cứng", {"traits": ["cold"]}, {"slick": true, "crowd": 1.2}],
-	"long":  ["Xích dài", "Xích dài gần gấp rưỡi, búa quay chậm hơn", {"len": 1.45, "fast": 0.9}, {"crowd": 1.4}],
+	"long":  ["Xích dài", "Xích dài gần gấp rưỡi, búa quay chậm hơn", {"len": 1.45, "spin": 0.9}, {"crowd": 1.4}],
 }
 
 

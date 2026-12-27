@@ -288,7 +288,36 @@ func _campaign(p: Node) -> void:
 	p.war_record(5, 0, 10); ok(p.war_stars(5) == 2, "thua sau do khong mat sao")
 	p.war.weapon = "mace"; ok(Campaign.weapon() == "mace", "qua man 5 thi dung duoc chuy")
 	ok(p.war_buy("power", Campaign.price("power", 0)) and p.iron == 40 and not p.war_buy("len", 120), "mua o xuong")
-	ok(Campaign.kit().power > Campaign.WEAPONS.mace.power, "do da mua co tac dung")
+	ok(is_equal_approx(Campaign.kit().power, 44.0 / 40.0), "do da mua co tac dung")
+	var way := func(kit: Dictionary) -> Array:      # [An chay duoc bao xa, bua quet duoc bao nhieu goc] trong mot giay, tay lam y nhu nhau
+		var q := Sim.new(Campaign.level(1), 1, kit)
+		q.foes.clear()
+		var from: Vector2 = q.an
+		for i in 60:
+			q.drag(Vector2(0, -20.0) * Sim.DT); q._move_an()
+		var far: float = q.an.distance_to(from)
+		q = Sim.new(Campaign.level(1), 1, kit)
+		var turn := 0.0
+		for i in 120:
+			q.drag(Vector2.from_angle(i * Sim.DT * 14.0) * 12.0 * Sim.DT); q._move_an()
+			var had: Vector2 = q.balls[0].at - q.an
+			q._swing(q.balls[0])
+			if i >= 60: turn += absf(had.angle_to(q.balls[0].at - q.an))
+		return [far, turn]
+	var g := Sim.new(Campaign.level(1), 1, {}); var gate: Vector2 = g.land.plan.gate      # cong dich
+	var stand := func(at: Vector2) -> Array:
+		g.foes.clear(); g._queue.clear(); g.an = at; g.want = at; g.step(); return g.events.map(func(e: Dictionary) -> String: return e.name)
+	ok("shut" in stand.call(gate + Vector2(0, 1.0)) and not g.over(), "chua thap du dai thi cong nhac")
+	for o in g.goals: o.done = true
+	g.wave = g.wave_count() - 1
+	ok("leave" in stand.call(gate + Vector2(0, 1.5)) and not g.over(), "cham vong thi An bat dau buoc vao")
+	for i in 70:
+		if not g.over():
+			g.foes.clear(); g.step()
+	ok(g.won() and g.an.distance_to(gate) < 0.3, "thang khi An da dung giua vong")
+	var slow: Array = way.call({}); var quick: Array = way.call({"spin": 1.4, "run": 1.4})
+	ok(quick[0] > slow[0] * 1.2, "nang toc chay thi An chay xa hon (%.1f, %.1f)" % [slow[0], quick[0]])
+	ok(quick[1] > slow[1] * 1.2, "nang toc quay thi bua quay nhanh hon (%.1f, %.1f)" % [slow[1], quick[1]])
 	p.war_record(0, 9, 0); var copy: Dictionary = JSON.parse_string(JSON.stringify(p.to_dict())); p.war = {"stars": {}, "up": {}, "weapon": "hammer", "best": 0, "seen": []}
 	ok(p.load_from(copy) and p.war_stars(5) == 2 and int(p.war.best) == 9 and p.war.weapon == "mace", "luu roi doc lai giong nhau")
 	ok(p.load_from({"schemaVersion": 2, "stars": {"1": 3}}) and p.stars_of(1) == 3, "ban luu truoc day van doc duoc")
@@ -302,7 +331,9 @@ func _campaign(p: Node) -> void:
 ## Do cua mot nguoi choi binh thuong mua duoc khi toi man n.
 func gear(n: int) -> Dictionary:
 	var u := clampi(n / 5, 0, 4)
-	return {"power": 1.0 + 0.08 * u, "len": 1.0 + 0.05 * mini(u, 3), "life": 100 * mini(3, (n + 5) / 10), "fury": 1.0 + 0.12 * mini(u, 3)}
+	var k := {}; var Crew: GDScript = load("res://game/flail/crew.gd")
+	Crew.fill(k, "an", Crew.extra("an", {}, 0, {"power": u, "spin": u, "run": mini(u, 4), "len": mini(u, 3), "heart": mini(3, (n + 5) / 10), "fury": mini(u, 3)}, false))
+	return k
 
 
 func _levels(from: int, to: int) -> void:
@@ -570,15 +601,15 @@ func _trade(p: Node) -> void:
 	p.war.stars = {}; for i in 15: p.war.stars[str(i + 1)] = 3
 	ok(Crew.has_hero("linh") and Shop.refuse("linh") != "", "du 45 sao thi co Linh mien phi, khong moi mua nua")
 	p.war.gems = 420 + 80; ok(Meta.hero_buy("thiet") and Crew.hero() == "thiet" and Meta.outfit_buy("forest") and Meta.gems() == 0 and not Meta.outfit_buy("royal"), "mua nhan vat va ao bang Pha Le")
-	var kit: Dictionary = Campaign.kit(); ok(kit.life == 200 and kit.burst == 1 and is_equal_approx(kit.fast, 0.94), "Thiet them 2 tim")
-	p.war.hero = "linh"; kit = Campaign.kit(); ok(kit.life == -100 and is_equal_approx(kit.len, 1.12), "Linh xich dai, it tim hon")
+	var kit: Dictionary = Campaign.kit(); ok(kit.life == 160 and kit.burst == 1 and kit.power > 1.1 and kit.spin < 0.8, "Thiet trau va manh nhung quay cham")
+	p.war.hero = "linh"; kit = Campaign.kit(); ok(kit.life == -20 and is_equal_approx(kit.len, 290.0 / 255.0), "Linh xich dai, it mau hon")
 	var s := field(); s.kit = {"slam_frost": 1}; var f := put(s, "siege", Vector2(1.5, 0)); f.hp = 900.0; s.fury = 1.0; s.slam()
 	ok(f.frost > 2.0 and s.tally.freeze == 1, "Linh nen thi dong bang")
 	# ren
 	p.war.hero = "an"; p.iron = 80; p.war.bag = {}
 	ok(not Crew.forge("hammer"), "thieu Loi ren thi khong ren duoc"); p.war.bag = {"core": 1}
-	ok(Crew.forge("hammer") and p.iron == 0 and Crew.cores() == 0 and is_equal_approx(Campaign.kit().power, 1.03), "ren cap 1 manh them 3%")
-	p.war.forge.hammer = 10; ok(Crew.forge_price("hammer").is_empty() and is_equal_approx(Campaign.kit().power, 1.3) and is_equal_approx(Campaign.kit().head, 1.12), "ren toi da")
+	ok(Crew.forge("hammer") and p.iron == 0 and Crew.cores() == 0 and is_equal_approx(Campaign.kit().power, 41.0 / 40.0), "ren cap 1 them 1 suc dap")
+	p.war.forge.hammer = 10; ok(Crew.forge_price("hammer").is_empty() and is_equal_approx(Campaign.kit().power, 50.0 / 40.0) and is_equal_approx(Campaign.kit().head, 1.12), "ren toi da")
 	# che do Kho
 	blank.call(); ok(not Campaign.hard_open(0), "chua ha trum thi chua co Kho"); p.war.stars = {"5": 1}; ok(Campaign.hard_open(0), "ha trum thi mo Kho")
 	s = Sim.new(data, 1); s.kills = 9; var got: Dictionary = Meta.after(s, 1, true, 3, true); p.war_record(1, 3, 50, true)
@@ -611,7 +642,7 @@ func _skills(p: Node) -> void:
 		for tier: Array in Crew.SKILLS[id]:
 			for o: Array in tier:
 				ok(ResourceLoader.exists("res://assets/ui/%s.png" % o[2]), "hinh ky nang %s" % o[0])
-				var k: Dictionary = {"head": 1.0}; for x: String in o[3]: Crew._add(k, x, o[3][x])
+				var k: Dictionary = {"head": 1.0}; for x: String in o[3]: if x != "plus": Crew._add(k, x, o[3][x])
 				var s := Bot.play(Campaign.level(2), "good", 1, k); ok(s.over(), "ky nang %s choi het man" % o[0])
 	# Vong gio
 	var s := field(); s.kit = {"gale": 1}; var f := put(s, "foot", Vector2(3.2, 0)); f.hp = 500.0; f.max_hp = 500.0

@@ -7,9 +7,10 @@ const Hud := preload("res://game/flail/flail_hud.gd")
 const Campaign := preload("res://game/flail/campaign.gd")
 const Meta := preload("res://game/flail/meta.gd")
 const Modes := preload("res://game/flail/modes.gd")
+const Gfx := preload("res://game/flail/gfx.gd")
 const SELF := "res://game/flail/flail.tscn"
 const MENU := "res://game/menu/menu.tscn"
-const REACH := 1.35                      ## An di xa hon ngon tay chung nay lan, de vong tay nho cung du
+const REACH := 1.15                      ## An di xa hon ngon tay chung nay lan, de vong tay nho cung du
 
 ## Loi nhac khi gap lan dau
 const FIRST := {
@@ -45,7 +46,6 @@ var _dip := 0.0                          ## cham lai mot thoang khi dap vo giap 
 var _dip_gap := 0.0
 var _pending := Vector2.ZERO             ## quang ngon tay da di ma luat chua nhan
 var _lag := 0.0                          ## quang do di trong bao lau
-static var _sharp := 1.0                 ## do net canh 3D, tu ha neu may khong kip
 var _heavy := 0.0
 var _slow := 0.0                         ## cham lai sau cu ket lieu trum
 var _paused := false
@@ -85,8 +85,8 @@ func _ready() -> void:
 	view.hero = Meta.Crew.hero()
 	view.outfit = Meta.Crew.outfit()
 	add_child(view)
-	get_viewport().scaling_3d_scale = _sharp
 	view.open(sim, Campaign.region(current) if current > 0 else int(sim.data.region), arm)
+	Gfx.apply(get_viewport(), view.sun)
 	hud = Hud.new()
 	add_child(hud)
 	hud.open(sim, view.sim)
@@ -167,7 +167,7 @@ func _process(delta: float) -> void:
 	if _stop > 0.0:
 		_stop -= delta
 	elif running:
-		_acc += delta * (0.35 if _slow > 0.0 or _dip > 0.0 else 1.0)
+		_acc = minf(_acc + delta * (0.35 if _slow > 0.0 else 0.6 if _dip > 0.0 else 1.0), Sim.DT * 3.0)      # khung qua dai thi bo bot, khong tinh don lam khung sau cham them
 		while _acc >= Sim.DT and not _busy() and _stop <= 0.0:
 			_feed(minf(1.0, Sim.DT / _acc))
 			_acc -= Sim.DT
@@ -208,13 +208,12 @@ func _feed(share: float) -> void:
 		sim.drag(by, minf(1.6, Sim.DT / maxf(time, 0.001)))
 
 
-## May yeu: khung hinh cham keo dai thi ha do net canh 3D tung nac (chu va nut giu nguyen).
+## May yeu: cu bon khung co mot khung cham thi ha do hoa mot nac (chu va nut giu nguyen).
 func _ease_load(delta: float) -> void:
 	_heavy = lerpf(_heavy, 1.0 if delta > 0.0215 else 0.0, 1.0 - exp(-0.8 * delta))
-	if _heavy > 0.55 and _sharp > 0.65 and not _bot:
-		_heavy = 0.0
-		_sharp -= 0.15
-		get_viewport().scaling_3d_scale = _sharp
+	if _heavy > 0.25 and not _bot and sim.tick > 60 and Gfx.lower():
+		_heavy = -0.5
+		Gfx.apply(get_viewport(), view.sun)
 
 
 ## Quay bua du nhanh trong mot giay la hieu, linh moi ra.
@@ -238,18 +237,18 @@ func _flush() -> void:
 			"smash":
 				hud.bump()
 				if ev.v >= Sim.SMASH:
-					if ev.foe.boss or ev.foe.weight >= 3.0:
-						_soften(0.07)
+					if ev.foe.boss:
+						_soften(0.06)
 					_buzz(12)
 			"clang":
 				_buzz(25)
 			"blast":
 				if ev.big:
-					_soften(0.09)
+					_soften(0.06)
 					_buzz(45)
 			"hurt":
 				hud.hurt()
-				_stop = 0.06
+				_soften(0.06)
 				_buzz(130)
 			"tug_won":
 				_stop = 0.08
@@ -306,7 +305,7 @@ func _hail(big: Sim.Foe) -> void:
 func _soften(time: float) -> void:
 	if _dip_gap <= 0.0:
 		_dip = time
-		_dip_gap = 0.45
+		_dip_gap = 1.2
 
 
 func _buzz(ms: int) -> void:

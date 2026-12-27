@@ -107,7 +107,9 @@ An chạy theo ngón tay và kéo theo quả búa trên xích. Xoay ngón tay th
 - **Đấu trường:** `duel*.gd` là trận một đấu một với đối thủ do máy điều khiển, `ranks.gd` giữ điểm, hạng và bảng xếp hạng. Phần Tùy chọn có ghi rõ đối thủ và tên trên bảng là do máy tạo.
 - **Cầm xích:** `wielder.gd` cho hai tay nắm chung một cán khi có một búa, mỗi tay một cán khi có hai búa. Dùng chung cho sảnh, chiến dịch và đấu trường.
 - **Vô tận:** mở sau màn 5, mỗi 5 đợt một trùm rồi sang vùng khác, lưu kỷ lục.
-- **Xưởng:** 5 nâng cấp mua bằng Sắt, 4 đầu búa mở theo trùm (chùy màn 5, bánh răng màn 15, lò than màn 25).
+- **Chỉ số:** sáu số thật ở `STATS` trong `crew.gd`: máu, sức đập, tốc quay, tốc chạy, tầm xích, tốc nộ. Mỗi nhân vật có số khởi đầu riêng; xưởng, loại búa, rèn và kỹ năng cộng trừ thẳng vào đó, màn hình hiện đúng số dùng trong trận.
+- **Độ mượt:** `gfx.gd` tự hạ mức hình khi máy chậm; lính đứng canh ở xa được dựng hình dần mỗi khung vài tên.
+- **Xưởng:** 7 nâng cấp mua bằng Sắt, 4 đầu búa mở theo trùm (chùy màn 5, bánh răng màn 15, lò than màn 25).
 - **Di vật:** 12 món, 6 món từ trùm và 6 món từ đủ 15 sao mỗi vùng. Đeo 1 món, 2 món sau màn 10, 3 món sau màn 20.
 - **Chợ, lộ trình thưởng, nhiệm vụ ngày, thành tích:** `game/flail/meta.gd`, trang ở `game/menu/pages.gd`.
 - **Kho báu:** các gói mua bằng tiền thật, sổ đơn, thẻ tháng, giới hạn nạp ở `game/flail/shop.gd`, trang ở `game/menu/vault.gd`. Đang ở chế độ chơi thử (`TEST`), không trừ tiền. Xem [KE_HOACH_KINH_DOANH.md](KE_HOACH_KINH_DOANH.md).

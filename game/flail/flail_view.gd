@@ -3,6 +3,7 @@ extends BattleView
 ## Dung lai anh sang, mau linh va kho hieu ung; luat nam o `war`.
 
 const Crew := preload("res://game/flail/crew.gd")
+const Gfx := preload("res://game/flail/gfx.gd")
 const Sim := preload("res://game/flail/flail_sim.gd")
 const Fx := preload("res://game/siege/fx.gd")
 const Maps := preload("res://game/flail/maps.gd")
@@ -25,6 +26,8 @@ var _pressed := {}
 var _frost: StandardMaterial3D
 var me: Wielder                          ## An (hoac hero dang chon) va bua xich
 var an: EnemyView
+var _late: Array[Sim.Foe] = []           ## linh dung canh cho dung hinh dan
+var _ahead_of_play := false             ## luc mo man thi dung het ngay, vao tran roi moi dung dan
 var _barrels := {}
 var _spin := {}                          ## id -> goc lon khi bay
 var _last := {}
@@ -86,9 +89,9 @@ func open(w: Sim, where := 0, arm := "hammer") -> void:
 	_lay_traps()
 	_find = Label3D.new()
 	_find.text = "NHẶT BÚA!"
-	_find.font_size = 120
-	_find.outline_size = 40
-	_find.pixel_size = 0.006
+	_find.font_size = INK
+	_find.outline_size = INK_EDGE
+	_find.pixel_size = 0.0075
 	_find.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_find.no_depth_test = true
 	_find.modulate = TEAL
@@ -99,6 +102,7 @@ func open(w: Sim, where := 0, arm := "hammer") -> void:
 	((_find_ring.mesh as PlaneMesh).material as ShaderMaterial).set_shader_parameter("tint", TEAL)
 	fx.play("puff_a", spot(Vector2.ZERO), 0.02, 0.1)        # may nap san bo ve o khung hinh dau
 	fx.burst("dust", Vector3(0, -6, 0), 0.05)
+	warm_text()
 
 
 ## Chi nap mau linh se gap trong man (vo tan thi nap het).
@@ -218,7 +222,8 @@ func place_camera() -> void:
 ## Camera dang nham dau so voi khung san vuong: theo An, nhung khong lo ra ngoai hai dau ban do.
 func _focus() -> Vector3:
 	var land := war.land
-	return Vector3(clampf(war.an.x * 0.62, -2.3, 2.3), 0, clampf(war.an.y - 0.8, minf(0.0, land.top - Sim.TOP), maxf(0.0, land.bottom - Sim.BOTTOM)))
+	var here := between(war.an_was, war.an)      # cho dang ve cua An, khong phai cho cua nhip luat: khong thi ca san rung khi chay nhanh
+	return Vector3(clampf(here.x * 0.62, -2.3, 2.3), 0, clampf(here.y - 0.8, minf(0.0, land.top - Sim.TOP), maxf(0.0, land.bottom - Sim.BOTTOM)))
 
 
 ## Mot diem anh tren man hinh ung voi bao nhieu don vi san (ngang, doc).
@@ -295,29 +300,61 @@ func _say(id: String, pitch := 1.0, db := 0.0, every := 45) -> void:
 	Sfx.play(id, pitch, db)
 
 
+## Dung hinh mot ten linh.
+func _dress_foe(f: Sim.Foe) -> void:
+	var v := EnemyView.new()
+	add_child(v)
+	var look: Dictionary = sim.enemy_types[f.type]
+	if f.boss:
+		look = look.duplicate()
+		look.scale = f.def.get("scale", 1.5)
+	v.setup(f, look, _enemy_scenes[f.type])
+	for n in v.get_children():
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh is CylinderMesh:
+			v.set_meta("disc", n)
+	_views[f.id] = v
+	if not f.boss:                       # linh chi cao co ngon tay tren man hinh: dung ban rut gon
+		for m: MeshInstance3D in v._model.find_children("*", "MeshInstance3D", true, false):
+			m.lod_bias = 0.35
+	if not Gfx.current()[2] or war.foes.size() > 16 and f.weight < 2.0:      # dong qua thi linh nho chi con vong duoi chan, may do nang
+		for m: MeshInstance3D in v._model.find_children("*", "MeshInstance3D", true, false):
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if f.bomb:
+		var keg := _model("props/barrel", Vector3(0, 1.75, 0.1), Vector3.ONE * 0.72, 0.0, v)
+		keg.rotation.z = PI * 0.5
+	v.position = spot(f.at, f.high)
+
+
+## Hinh cua mot ten; ten nao chua kip dung thi dung luon.
+func _of(f: Sim.Foe) -> EnemyView:
+	if not _views.has(f.id):
+		_late.erase(f)
+		_dress_foe(f)
+	return _views[f.id]
+
+
+## Moi khung dung them it linh dang cho, ten gan An truoc.
+func _dress_late() -> void:
+	_ahead_of_play = true
+	for i in mini(2, _late.size()):
+		var near: Sim.Foe = _late[0]
+		for f: Sim.Foe in _late:
+			if f.at.distance_squared_to(war.an) < near.at.distance_squared_to(war.an):
+				near = f
+		_late.erase(near)
+		if not near.dead:
+			_dress_foe(near)
+
+
 # --- su kien
 func react(ev: Dictionary) -> void:
 	match ev.name:
 		"spawn":
 			var f: Sim.Foe = ev.foe
-			var v := EnemyView.new()
-			add_child(v)
-			var look: Dictionary = sim.enemy_types[f.type]
-			if f.boss:
-				look = look.duplicate()
-				look.scale = f.def.get("scale", 1.5)
-			v.setup(f, look, _enemy_scenes[f.type])
-			for n in v.get_children():
-				if n is MeshInstance3D and (n as MeshInstance3D).mesh is CylinderMesh:
-					v.set_meta("disc", n)
-			_views[f.id] = v
-			if war.foes.size() > 16 and f.weight < 2.0:      # dong qua thi linh nho chi con vong duoi chan, may do nang
-				for m: MeshInstance3D in v._model.find_children("*", "MeshInstance3D", true, false):
-					m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if f.bomb:
-				var keg := _model("props/barrel", Vector3(0, 1.75, 0.1), Vector3.ONE * 0.72, 0.0, v)
-				keg.rotation.z = PI * 0.5
-			v.position = spot(f.at, f.high)
+			if f.doing == Sim.Do.POST and not f.boss and _ahead_of_play:
+				_late.append(f)              # doi canh o xa: dung hinh dan moi khung vai ten, khoi khung ca man
+			else:
+				_dress_foe(f)
 			if f.boss:
 				_say("roar", 0.8, 0.0, 0)
 				shake(0.3)
@@ -425,6 +462,7 @@ func react(ev: Dictionary) -> void:
 				fx.burst("dust", spot(ev.foe.at), 0.4)
 				_say("fall", randf_range(0.9, 1.25), -3.0, 90)
 		"fallen":
+			_late.erase(ev.foe)
 			if _views.has(ev.foe.id):
 				(_views[ev.foe.id] as Node).queue_free()
 				_views.erase(ev.foe.id)
@@ -461,9 +499,9 @@ func react(ev: Dictionary) -> void:
 		"gone":
 			_gone(ev.foe)
 		"wind":
-			(_views[ev.foe.id] as EnemyView).say("!", 0.62)
+			_of(ev.foe).say("!", 0.62)
 		"tell":
-			(_views[ev.foe.id] as EnemyView).say("!!", 0.85)
+			_of(ev.foe).say("!!", 0.85)
 			_say("warn", 1.0, -2.0, 0)
 		"charge":
 			_say("roar", 1.1, 4.0, 0)
@@ -475,7 +513,7 @@ func react(ev: Dictionary) -> void:
 			fx.burst("dust", spot(ev.foe.at), 1.6)
 			fx.play("shock", spot(ev.foe.at, 0.08), 5.0, 0.35, {"way": Fx.FLAT, "start": 0.3, "hold": 0.1})
 		"whirl":
-			(_views[ev.foe.id] as EnemyView).say("TRÁNH RA!", 1.6)
+			_of(ev.foe).say("TRÁNH RA!", 1.6)
 		"pound":
 			_ground_hit(ev.foe.at, maxf(5.2, ev.r * 1.7))
 			fx.play("shock", spot(ev.foe.at, 0.1), maxf(7.0, ev.r * 2.4), 0.5, {"way": Fx.FLAT, "start": 0.35, "hold": 0.3, "tint": Color(1.0, 0.7, 0.45)})
@@ -520,7 +558,7 @@ func react(ev: Dictionary) -> void:
 				fx.burst("sparks", spot(o.at, 0.6), 1.0)
 				_say("flame", randf_range(0.92, 1.06), -3.0, 200)
 		"sawing":
-			(_views[ev.foe.id] as EnemyView).say("CƯA XÍCH!", 0.9)
+			_of(ev.foe).say("CƯA XÍCH!", 0.9)
 			_say("saw", 1.0, 4.0, 150)
 		"snapped":
 			popup("ĐỨT XÍCH!", spot(war.an, 2.8), RED, 140)
@@ -539,13 +577,14 @@ func react(ev: Dictionary) -> void:
 				_say("heart", 1.0, 0.0, 0)
 			else:
 				_say("coin", 1.4, -9.0, 60)
-		"goal", "opened", "backup":
+		"goal", "opened", "backup", "leave", "shut":
 			marks.react(ev)
 		"woke":
 			_say("warn", 1.3, -6.0, 200)
-			for f in war.foes:
-				if f.squad == ev.squad and _views.has(f.id):
-					(_views[f.id] as EnemyView).say("!", 0.7)
+			var up := war.foes.filter(func(f: Sim.Foe) -> bool: return f.squad == ev.squad and _views.has(f.id))
+			up.sort_custom(func(a: Sim.Foe, b: Sim.Foe) -> bool: return a.at.distance_squared_to(war.an) < b.at.distance_squared_to(war.an))
+			for f: Sim.Foe in up.slice(0, 6):
+				(_views[f.id] as EnemyView).say("!", 0.7)
 		"fury":
 			_fury(ev)
 		"bolt":
@@ -607,7 +646,7 @@ func react(ev: Dictionary) -> void:
 			fx.play("seal", spot(war.an, 0.1), 4.0, 0.8, {"way": Fx.FLAT, "spin": 3.0})
 			_say("ready", 1.2, 0.0, 0)
 		"dazed":
-			(_views[ev.foe.id] as EnemyView).say("CHOÁNG", 2.2)
+			_of(ev.foe).say("CHOÁNG", 2.2)
 			if ev.wall:
 				_ground_hit(ev.foe.at, 3.6)
 				shake(0.4)
@@ -618,7 +657,7 @@ func react(ev: Dictionary) -> void:
 			_say("chain", 0.8, 0.0, 0)
 		"tug_won":
 			popup("GIẬT ĐƯỢC RỒI!", spot(ev.foe.at + Vector2(0, -2.4), 3.2), TEAL, 120)
-			(_views[ev.foe.id] as EnemyView).say("CHOÁNG", 2.6)
+			_of(ev.foe).say("CHOÁNG", 2.6)
 			_ground_hit(ev.foe.at, 3.0)
 			fx.burst("sparks", spot(ev.foe.at, 1.0), 1.4)
 			_say("plate", 1.2, 0.0, 0)
@@ -710,7 +749,7 @@ func _kick(f: Sim.Foe, way: Vector2, force: float) -> void:
 
 func _jolt(way: Vector2, amount: float) -> void:
 	if Progress.shake:
-		_punch = (_punch + way * amount).limit_length(0.22)
+		_punch = (_punch + way * amount * 0.6).limit_length(0.12)
 
 
 ## Bui xo ra thanh vong tu mep don giam.
@@ -778,6 +817,7 @@ func _gone(f: Sim.Foe) -> void:
 # --- moi khung hinh
 func tick(delta: float, ahead: float, moving: bool) -> void:
 	_ahead = ahead
+	_dress_late()
 	_show_an(delta, moving)
 	for f in war.foes:
 		_show_foe(f, delta, moving)
@@ -922,7 +962,7 @@ func _sweep(all: Dictionary, live: Dictionary) -> void:
 
 
 func _show_an(delta: float, moving: bool) -> void:
-	me.show_all(self, war.head(), war.safe > 0.0 and fmod(war.safe, 0.16) >= 0.10 and moving, delta, moving)
+	me.show_all(self, war.head(), war.safe > 0.0 and war.leaving <= 0.0 and fmod(war.safe, 0.16) >= 0.10 and moving, delta, moving)
 	_whoosh -= delta * war.balls[0].vel.length()
 	var v := war.balls[0].vel.length()
 	if v > 11.0 and _whoosh <= 0.0:          # moi nua vong mot tieng gio
@@ -941,12 +981,24 @@ var balls: Array:
 	get: return war.balls
 
 
+## Con trong khung hinh khong, tinh rong ra mot than nguoi.
+func _in_sight(p: Vector3) -> bool:
+	var to := Vector3(_look.x, p.y, _look.z - 4.0) - p
+	return camera.is_position_in_frustum(p + to.limit_length(2.2))
+
+
 func _show_foe(f: Sim.Foe, delta: float, moving: bool) -> void:
 	var v: EnemyView = _views.get(f.id)
 	if v == null:
 		return
 	var here := between(f.was, f.at)
 	v.position = spot(here, maxf(0.0, lerpf(f.was_high, f.high, _ahead)))
+	v.visible = f.boss or _in_sight(v.position)
+	if not v.visible:
+		return
+	if f.doing == Sim.Do.POST and v.posed and not _kicks.has(f.id) and f.frost <= 0.0 and not v.busy():      # dung canh: giu nguyen dang, khoi dung lai xuong moi khung
+		return
+	v.posed = f.doing == Sim.Do.POST
 	(v.get_meta("disc") as Node3D).visible = f.high < 0.15 and f.doing != Sim.Do.FLY
 	var walk := moving and f.doing in [Sim.Do.WALK, Sim.Do.CHARGE]
 	v.animate(f.walked * 1.0 + f.id * 0.37, camera.global_basis, walk, delta)

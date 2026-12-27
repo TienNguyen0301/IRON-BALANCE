@@ -58,7 +58,9 @@ func setup(v: Node3D, hero: String, outfit: String, arm: String, ring: Color) ->
 	body.side_offset = 0.0
 	for n in body.get_children():        # vong duoi chan, de tim ra ngay giua dam linh
 		if n is MeshInstance3D and (n as MeshInstance3D).mesh is CylinderMesh:
-			var disc := (n as MeshInstance3D).mesh as CylinderMesh
+			var disc := (n as MeshInstance3D).mesh.duplicate() as CylinderMesh      # vong cua linh dung chung mot luoi, An co vong rieng
+			disc.material = disc.material.duplicate()
+			(n as MeshInstance3D).mesh = disc
 			disc.top_radius = 0.62
 			disc.bottom_radius = 0.62
 			(disc.material as StandardMaterial3D).albedo_color = ring
@@ -159,9 +161,10 @@ func _show_body(who: Object, hide_now: bool, delta: float, moving: bool) -> void
 	body.gait = _gait
 	_walked += speed * delta * 0.45
 	var two: bool = who.balls.size() > 1
-	var way: Vector2 = who.balls[0].at - who.at
+	var here: Vector2 = view.between(who.was, who.at)      # cho dang ve, de nguoi va tay xoay deu
+	var way: Vector2 = view.between(who.balls[0].was, who.balls[0].at) - here
 	if two:                              # moi tay mot ben: xoay nguoi cho tay phai ve phia bua mot, tay trai ve phia bua hai
-		var right: Vector2 = way.normalized() - (who.balls[1].at - who.at).normalized()
+		var right: Vector2 = way.normalized() - (view.between(who.balls[1].was, who.balls[1].at) - here).normalized()
 		if right.length() > 0.5:
 			_face = lerp_angle(_face, atan2(right.y, -right.x), 1.0 - exp(-12.0 * delta))
 	else:                                # mat nhin theo bua
@@ -176,7 +179,8 @@ func _show_body(who: Object, hide_now: bool, delta: float, moving: bool) -> void
 	body.visible = not hide_now
 	for i in mini(2, who.balls.size()):
 		var b: Object = who.balls[i]
-		var d := Vector3(b.at.x - who.at.x, 0.0, b.at.y - who.at.y).normalized()
+		var there: Vector2 = view.between(b.was, b.at) - here
+		var d := Vector3(there.x, 0.0, there.y).normalized()
 		_pull[i] = _pull[i].lerp(d, 1.0 - exp(-24.0 * delta)).normalized() if _pull[i].dot(d) > -0.95 else d
 		_grab(i, two, clampf(b.vel.length() / 11.0, 0.0, 1.0))
 	if moving and speed > 9.0:

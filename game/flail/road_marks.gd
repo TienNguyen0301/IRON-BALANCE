@@ -5,6 +5,7 @@ const Sim := preload("res://game/flail/flail_sim.gd")
 const Maps := preload("res://game/flail/maps.gd")
 const LIGHT := Color(0.20, 0.95, 0.82)
 const GOLD := Color(0.50, 0.32, 0.11)
+const WARM := Color(1.0, 0.72, 0.22)
 const DIM := Color(0.62, 0.58, 0.52)
 
 var view: Node3D                         ## flail_view
@@ -16,6 +17,7 @@ var _arrow: Node3D
 var _arrow_ink: StandardMaterial3D
 var _doors: Array = []                   ## [cua, vong do]
 var _time := 0.0
+var _step := 0                           ## da bao may nac khi dang thap
 
 
 func open(v: Node3D) -> void:
@@ -30,7 +32,7 @@ func open(v: Node3D) -> void:
 		_bars[b[0]] = _portcullis(b[1])
 	var plan := war.land.plan
 	if war.stage and plan.task != "boss":
-		_gate = [_ring(plan.gate, 1.6, DIM), _beam(plan.gate, 1.1, LIGHT)]
+		_gate = [_ring(plan.gate, Sim.GATE_R, DIM), _beam(plan.gate, 1.1, LIGHT)]
 		(_gate[1] as Node3D).visible = false
 	for d: Array in plan.doors + plan.tops.map(func(p: Vector2) -> Array: return [p, 0, 0.0]):
 		var r := _ring(d[0], 0.95, view.RED)
@@ -51,6 +53,67 @@ func _tone(n: MeshInstance3D, tone: Color, ready := 1.0) -> void:
 	var ink := (n.mesh as PlaneMesh).material as ShaderMaterial
 	ink.set_shader_parameter("tint", tone)
 	ink.set_shader_parameter("ready", ready)
+
+
+## Vong tien do quanh moc: chay day dan theo luc dung thap.
+func _arc(at: Vector2, r: float) -> MeshInstance3D:
+	var q := PlaneMesh.new()
+	q.size = Vector2.ONE * r * 2.0
+	var ink := ShaderMaterial.new()
+	ink.shader = preload("res://game/flail/arc.gdshader")
+	ink.render_priority = 1
+	q.material = ink
+	var m := MeshInstance3D.new()
+	m.mesh = q
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.position = view.spot(at, 0.09)
+	m.visible = false
+	add_child(m)
+	return m
+
+
+## Dong chu lo lung tren moc, noi dang lam gi.
+func _note(at: Vector2, high: float) -> Label3D:
+	var l := Label3D.new()
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.font_size = view.INK
+	l.outline_size = view.INK_EDGE
+	l.pixel_size = 0.0065 * 92 / view.INK
+	l.render_priority = 12
+	l.outline_render_priority = 11
+	l.outline_modulate = Color(0.1, 0.07, 0.06)
+	l.position = view.spot(at, high)
+	l.visible = false
+	add_child(l)
+	return l
+
+
+## Vong, chu va tieng nac khi An dang dung thap lua hoac go banh rang.
+func _progress(a: Array, now: bool) -> void:
+	var g: Sim.Goal = a[0]
+	var near := now and war.an.distance_to(g.at) < (1.9 if g.kind == "beacon" else 1.6)
+	var arc: MeshInstance3D = a[5]
+	var note: Label3D = a[6]
+	arc.visible = now and (near or g.heat > 0.0)
+	(a[3] as Node3D).visible = not arc.visible and not (g.done and g.kind == "key")
+	note.visible = now and war.an.distance_to(g.at) < 7.0
+	if not now:
+		return
+	var tone: Color = view.RED if g.blocked and near else WARM
+	var ink := (arc.mesh as PlaneMesh).material as ShaderMaterial
+	ink.set_shader_parameter("fill", clampf(g.heat, 0.0, 1.0))
+	ink.set_shader_parameter("tint", tone)
+	var text: String = "ĐỨNG VÀO VÒNG" if not near else "ĐÁNH LUI LÍNH!" if g.blocked else "ĐANG THẮP LỬA" if g.kind == "beacon" else "ĐANG GỠ"
+	if note.text != text:
+		note.text = text
+	note.modulate = tone if near else Color.WHITE
+	note.scale = Vector3.ONE * (1.0 + (0.06 * sin(_time * 9.0) if near else 0.0))
+	var step := int(g.heat * 6.0)
+	if near and step > _step:                # moi nac mot tieng, cang gan xong cang cao
+		view._say("strike", 1.1 + 0.14 * step, -5.0, 0)
+		view.fx.burst("sparks", view.spot(g.at, 1.5), 0.5 + 0.12 * step)
+	_step = step
 
 
 ## Cot sang mong dung thang, nhin tu xa la biet dich o dau.
@@ -158,7 +221,7 @@ func _beacon(g: Sim.Goal) -> Array:
 	flame.color = Color(0.08, 0.62, 0.52, 0.55)
 	flame.emitting = false
 	n.add_child(flame)
-	return [g, n, flame, _ring(g.at, 1.9, DIM), _beam(g.at, 0.5, LIGHT)]
+	return [g, n, flame, _ring(g.at, 1.9, DIM), _beam(g.at, 0.5, LIGHT), _arc(g.at, 1.9), _note(g.at, 3.1)]
 
 
 func _key(g: Sim.Goal) -> Array:
@@ -172,7 +235,7 @@ func _key(g: Sim.Goal) -> Array:
 	src.queue_free()
 	n.add_child(gear)
 	gear.transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.62), Vector3.ZERO)
-	return [g, n, null, _ring(g.at, 1.1, Color(1.0, 0.80, 0.30)), _beam(g.at, 0.55, Color(1.0, 0.78, 0.30))]
+	return [g, n, null, _ring(g.at, 1.6, Color(1.0, 0.80, 0.30)), _beam(g.at, 0.55, Color(1.0, 0.78, 0.30)), _arc(g.at, 1.6), _note(g.at, 2.5)]
 
 
 ## Song sat chan ngang loi di; mo thi tut xuong dat.
@@ -245,6 +308,15 @@ func react(ev: Dictionary) -> void:
 			for a: Array in _goals:
 				if a[0] == g and g.kind == "key":
 					(a[1] as Node3D).visible = false
+		"leave":
+			view.fx.play("shock", view.spot(ev.at, 0.08), 4.6, 0.35, {"way": 1, "start": 0.2, "tint": Color(LIGHT, 0.6)})
+			view.popup("QUA CỔNG!", view.spot(ev.at, 3.0), LIGHT, 130)
+			view.fx.burst("sparks", view.spot(ev.at, 1.0), 1.4)
+			view._say("ready", 1.2, 2.0, 0)
+			create_tween().tween_property(_gate[1], "scale", Vector3(1.5, 1.6, 1.5), 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		"shut":
+			view.popup({"keys": "CÒN THIẾU BÁNH RĂNG", "camps": "CÒN TRẠI CHƯA PHÁ", "cart": "ĐỢI XE TỚI"}.get(war.land.plan.task, "CÒN ĐÀI CHƯA THẮP"), view.spot(ev.at, 2.6), WARM, 110)
+			view._say("warn", 0.9, -6.0, 0)
 		"opened":
 			for k: int in _bars:
 				var n: Node3D = _bars[k]
@@ -254,7 +326,7 @@ func react(ev: Dictionary) -> void:
 			view._say("gate", 0.8, 2.0, 0)
 			view.shake(0.25)
 		"backup":
-			view.popup("VIỆN BINH TỚI!", view.spot(war.an, 3.4), view.RED, 110)
+			view.popup("VIỆN BINH TỚI!", view.spot(war.an, 5.4), view.RED, 110)
 			view._say("wave", 1.1, -2.0, 0)
 
 
@@ -265,21 +337,22 @@ func tick(delta: float) -> void:
 		var g: Sim.Goal = a[0]
 		var now := g.part == war.wave and not g.done
 		(a[4] as Node3D).visible = now
+		_progress(a, now)
 		if g.kind == "key":
 			(a[1] as Node3D).rotation.y += delta * (2.2 + 9.0 * g.heat)
 			(a[1] as Node3D).position.y = view.LANE_Y + 0.95 + sin(_time * 3.0) * 0.14
-			(a[3] as Node3D).visible = not g.done
 			continue
 		var fire: CPUParticles3D = a[2]
 		fire.emitting = g.done or g.heat > 0.02
-		fire.scale = Vector3.ONE * (1.0 if g.done else 0.35 + 0.6 * g.heat)
+		fire.scale = Vector3.ONE * (1.25 if g.done else 0.45 + 0.75 * g.heat)
+		fire.color = Color(0.08, 0.62, 0.52, 0.55) if g.done else Color(0.75, 0.36, 0.08, 0.6)
 		var ring: MeshInstance3D = a[3]
 		ring.scale = Vector3.ONE * (1.0 + 0.03 * sin(_time * 6.0) if now else 1.0)
-		_tone(ring, view.RED if g.blocked and now and g.lit else LIGHT if g.done or g.heat > 0.0 else Color(1.0, 0.78, 0.35) if now else Color(DIM, 0.5))
+		_tone(ring, view.RED if g.blocked and now and g.lit else LIGHT if g.done else Color(1.0, 0.78, 0.35) if now else Color(DIM, 0.5))
 	if not _gate.is_empty():
 		var free := war.goals.all(func(g: Sim.Goal) -> bool: return g.done or g.kind == "stop") and war.wave + 1 >= war.wave_count()
 		(_gate[1] as Node3D).visible = free
-		_tone(_gate[0], LIGHT if free else Color(DIM, 0.5))
+		_tone(_gate[0], LIGHT if free else Color(0.85, 0.80, 0.70, 0.9), 1.0 if free else 0.0)
 	var hot := war.doors_hot()
 	for d: Array in _doors:
 		var on := hot.any(func(h: Array) -> bool: return (h[0] as Vector2).distance_to(d[0]) < 0.1)

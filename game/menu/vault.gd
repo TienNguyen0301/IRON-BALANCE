@@ -377,15 +377,10 @@ func _about(v: VBoxContainer, id: String) -> void:
 	var g := VBoxContainer.new()
 	g.add_theme_constant_override("separation", 12)
 	box.add_child(g)
-	var kit: Dictionary = h.kit
-	var up: Dictionary = Progress.war.up
-	# [ten, goc cua nguoi nay, xuong cong them, day thanh]
-	for o: Array in [
-		["Máu", Meta.Campaign.LIFE + int(kit.get("life", 0)), 100 * int(up.get("heart", 0)), 900],
-		["Sức đập", roundi(100 * float(kit.get("power", 1.0))), 8 * int(up.get("power", 0)), 150],
-		["Tốc độ búa", roundi(100 * float(kit.get("fast", 1.0))), 0, 130],
-		["Tầm xích", roundi(100 * float(kit.get("len", 1.0))), 5 * int(up.get("len", 0)), 140],
-		["Tốc độ nộ", 100, 12 * int(up.get("fury", 0)), 160]]:
+	var arm := Meta.Campaign.weapon()
+	var more := Crew.extra(id, Meta.Campaign.WEAPONS[arm], Crew.forged(arm))
+	for q: String in Crew.STATS:
+		var o := [Crew.STATS[q][0], int(h.stats[q]), int(more[q]), Crew.STATS[q][4]]
 		var r: HBoxContainer = m.pages.row()
 		g.add_child(r)
 		var l := UiKit.label(o[0], 34, UiKit.BONE, true)
@@ -394,7 +389,7 @@ func _about(v: VBoxContainer, id: String) -> void:
 		var bar: Control = m.pages.meter(clampf(float(o[1] + o[2]) / o[3], 0.05, 1.0), h.tone, 30.0)
 		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		r.add_child(bar)
-		var n := UiKit.label(str(o[1]) if o[2] == 0 else "%d +%d" % [o[1], o[2]], 34, UiKit.AMBER, true)
+		var n := UiKit.label(str(o[1]) if o[2] == 0 else "%d %+d" % [o[1], o[2]], 34, UiKit.AMBER, true)
 		n.custom_minimum_size.x = 170
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		r.add_child(n)

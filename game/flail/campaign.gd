@@ -31,23 +31,25 @@ const MISSIONS := {
 	"boss": ["Đấu trùm", "Hạ trùm của vùng"],
 }
 const UPGRADES := {
-	"power": {"name": "Búa nặng", "text": "+8 sức đập mỗi cấp", "icon": "gear", "prices": [120, 200, 320, 480, 700]},
-	"len":   {"name": "Xích dài", "text": "+5 tầm xích mỗi cấp", "icon": "chain", "prices": [120, 220, 360, 540]},
-	"heart": {"name": "Áo giáp da", "text": "+100 máu mỗi cấp", "icon": "gate", "prices": [200, 450, 800]},
-	"fury":  {"name": "Tay nóng", "text": "+12 tốc độ nộ mỗi cấp", "icon": "brake", "prices": [120, 220, 360, 540]},
+	"power": {"name": "Búa nặng", "icon": "gear", "prices": [120, 200, 320, 480, 700]},
+	"spin":  {"name": "Cổ tay dẻo", "icon": "relic/oil", "prices": [80, 150, 260, 420, 650]},
+	"run":   {"name": "Giày nhẹ", "icon": "relic/boots", "prices": [80, 150, 260, 420, 650]},
+	"len":   {"name": "Xích dài", "icon": "chain", "prices": [120, 220, 360, 540]},
+	"heart": {"name": "Áo giáp da", "icon": "gate", "prices": [200, 450, 800]},
+	"fury":  {"name": "Tay nóng", "icon": "brake", "prices": [120, 220, 360, 540]},
 	"start": {"name": "Túi đồ nghề", "text": "Vào trận có sẵn thẻ nâng cấp", "icon": "blueprint", "prices": [400, 900]},
 }
-## head: co dau bua; power: suc; loss: hao da; fast: toc do toi da; keep: mat da moi cu dap; crack: de vo giap; burn: no lan
-const LIFE := 400                        ## mau goc cua moi nguoi, chua tinh nhan vat va xuong
+## head: co dau bua; plus: cong tru chi so; loss: hao da; keep: mat da moi cu dap; crack: de vo giap; burn: no lan
+const LIFE := Crew.LIFE
 const WEAPONS := {
 	"hammer":  {"name": "Búa đối trọng", "text": "Cân bằng, dễ dùng", "from": 0},
-	"mace":    {"name": "Chùy đội trưởng", "text": "Nhỏ mà nhanh, phá giáp dễ", "from": 5, "head": 0.86, "fast": 1.16, "power": 0.98, "crack": 5.0},
-	"gear":    {"name": "Bánh răng tời", "text": "To bản, đập không mất đà", "from": 15, "head": 1.26, "fast": 0.94, "power": 0.92, "keep": 0.35},
-	"furnace": {"name": "Lò than", "text": "Đập mạnh là nổ lửa", "from": 25, "head": 1.05, "fast": 0.97, "power": 0.95, "burn": 20.0},
-	"star":    {"name": "Chùy sao băng", "text": "Cứ 5 cú đập mạnh, một sao rơi nổ tung", "from": 20, "head": 1.05, "fast": 1.05, "power": 0.96, "star": 5},
-	"drum":    {"name": "Trống đồng", "text": "Mỗi cú đập mạnh dội sóng đẩy lùi cả đám", "from": 0, "stars": 40, "head": 1.16, "fast": 0.95, "power": 1.0, "drum": 1},
-	"dragon":  {"name": "Đầu rồng", "text": "Đập mạnh là rồng phun lửa tới trước", "from": 0, "gems": 380, "head": 1.10, "power": 1.04, "flame": 1},
-	"anchor":  {"name": "Neo bão", "text": "Nặng và to, đập xuống là hút lính lại gần", "from": 0, "cups": 700, "head": 1.28, "fast": 0.90, "power": 1.18, "hook": 1},
+	"mace":    {"name": "Chùy đội trưởng", "text": "Nhỏ mà nhanh, phá giáp dễ", "from": 5, "head": 0.86, "plus": {"spin": 8}, "crack": 5.0},
+	"gear":    {"name": "Bánh răng tời", "text": "To bản, đập không mất đà", "from": 15, "head": 1.26, "plus": {"power": -3, "spin": -4}, "keep": 0.35},
+	"furnace": {"name": "Lò than", "text": "Đập mạnh là nổ lửa", "from": 25, "head": 1.05, "plus": {"power": -2, "spin": -2}, "burn": 20.0},
+	"star":    {"name": "Chùy sao băng", "text": "Cứ 5 cú đập mạnh, một sao rơi nổ tung", "from": 20, "head": 1.05, "plus": {"power": -2, "spin": 3}, "star": 5},
+	"drum":    {"name": "Trống đồng", "text": "Mỗi cú đập mạnh dội sóng đẩy lùi cả đám", "from": 0, "stars": 40, "head": 1.16, "plus": {"spin": -3}, "drum": 1},
+	"dragon":  {"name": "Đầu rồng", "text": "Đập mạnh là rồng phun lửa tới trước", "from": 0, "gems": 380, "head": 1.10, "plus": {"power": 2}, "flame": 1},
+	"anchor":  {"name": "Neo bão", "text": "Nặng và to, đập xuống là hút lính lại gần", "from": 0, "cups": 700, "head": 1.28, "plus": {"power": 7, "spin": -6}, "hook": 1},
 }
 
 
@@ -194,10 +196,6 @@ static func kit() -> Dictionary:
 	var up: Dictionary = Progress.war.up
 	var w: Dictionary = WEAPONS[weapon()]
 	var k := w.duplicate()
-	k.power = float(w.get("power", 1.0)) * (1.0 + 0.08 * int(up.get("power", 0)))
-	k.len = 1.0 + 0.05 * int(up.get("len", 0))
-	k.life = 100 * int(up.get("heart", 0))
-	k.fury = 1.0 + 0.12 * int(up.get("fury", 0))
 	var bag := ["area", "ready", "cool", "chain", "damage"]
 	bag.shuffle()
 	k.cards = bag.slice(0, int(up.get("start", 0)))

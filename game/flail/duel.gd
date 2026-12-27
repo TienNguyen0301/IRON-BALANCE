@@ -10,7 +10,8 @@ const Campaign := preload("res://game/flail/campaign.gd")
 const Meta := preload("res://game/flail/meta.gd")
 const SELF := "res://game/flail/duel.tscn"
 const MENU := "res://game/menu/menu.tscn"
-const REACH := 1.35
+const REACH := 1.15
+const Gfx := preload("res://game/flail/gfx.gd")
 
 static var auto := ""                    ## chi de thu may: kieu choi thay cho ngon tay
 static var fixed := -1                   ## chi de thu may: hat giong doi thu
@@ -50,6 +51,7 @@ func _ready() -> void:
 	view.outfit = Meta.Crew.outfit()
 	add_child(view)
 	view.begin(duel, foe, Campaign.weapon())
+	Gfx.apply(get_viewport(), view.sun)
 	hud = Hud.new()
 	add_child(hud)
 	hud.start(duel, foe, view.sim, Hud.face_of(view.hero, view.outfit))

@@ -2,10 +2,22 @@ extends RefCounted
 ## Nhan vat, trang phuc va ren bua. Chi dung Progress, de campaign.gd va meta.gd deu goi duoc.
 ## Khong dat class_name de goi cap nhat chay duoc tren APK dang cai.
 
-## Nhan vat: `gems` gia Pha Le; `by`: cach lay khong ton tien. `kit` nhan (so thuc) hoac cong (mau, de vo giap) vao do mang theo.
+## Chi so that, dung chung cho moi noi: [ten, ung voi 1.0 trong tran, moi cap xuong cong, ma o xuong, day thanh].
+## Suc dap la mau mat moi cu trung vua tay; toc quay la vong moi phut; tam xich la phan met.
+const STATS := {
+	"life":  ["Máu", 1.0, 100, "heart", 900.0],
+	"power": ["Sức đập", 40.0, 4, "power", 90.0],
+	"spin":  ["Tốc quay", 60.0, 4, "spin", 100.0],
+	"run":   ["Tốc chạy", 50.0, 4, "run", 90.0],
+	"len":   ["Tầm xích", 255.0, 12, "len", 350.0],
+	"fury":  ["Tốc nộ", 30.0, 4, "fury", 60.0],
+}
+const LIFE := 400                        ## mau goc ghi trong du lieu man; kit.life la phan chenh so voi so nay
+## Nhan vat: `stats`: chi so khoi dau. `gems` gia Pha Le; `by`: cach lay khong ton tien. `kit` nhan (so thuc) hoac cong (mau, de vo giap) vao do mang theo.
 ## bio: vai dong tieu su. trait: net rieng luc danh. fury: [ten, mo ta] cua don no.
 const HEROES := {
 	"an":    {"name": "An", "role": "Thợ rèn cổng thành", "text": "Cân bằng, dễ dùng", "model": "characters/an", "scale": 1.12, "gems": 0, "by": [], "kit": {},
+		"stats": {"life": 400, "power": 40, "spin": 58, "run": 50, "len": 250, "fury": 30},
 		"bio": "Con trai người thợ giữ cổng. Đêm cổng vỡ, An nhặt quả búa đối trọng của cha và đi đòi lại thành.",
 		"trait": "Không có điểm yếu, hợp với mọi loại búa",
 		"fury": ["NỆN ĐẤT", "Nện một cú hất văng cả đám quanh mình"], "tone": Color(0.98, 0.72, 0.28)},
@@ -13,22 +25,22 @@ const HEROES := {
 		"bio": "Bạn từ nhỏ của An, lớn lên bên cối xay nước. Cô nghĩ ra dây xích dài hơn mà nhẹ hơn.",
 		"trait": "Đánh từ xa, nhưng mỏng máu",
 		"fury": ["BÃO BĂNG", "Đóng băng cả vùng rộng. Lính đông cứng ăn đòn gấp đôi"], "tone": Color(0.45, 0.82, 1.0),
-		"kit": {"life": -100, "len": 1.12, "fast": 1.08, "power": 0.94}},
+		"kit": {}, "stats": {"life": 380, "power": 37, "spin": 64, "run": 52, "len": 290, "fury": 32}},
 	"thiet": {"name": "Thiết", "role": "Thợ rèn khổng lồ", "text": "Trâu nhất, dễ vỡ giáp địch", "model": "characters/thiet", "scale": 1.0, "gems": 420, "by": ["best", 12, "Tới đợt 12 ở Vô tận"],
 		"bio": "Bác thợ rèn của xưởng cũ, mất một cánh tay vì lò nổ nên tự rèn cho mình tay đồng.",
 		"trait": "Trúng đòn thì hất văng lính quanh mình",
 		"fury": ["BÚA THẦN", "Búa to gấp đôi trong 6 giây, đập đâu vỡ giáp đó"], "tone": Color(1.0, 0.50, 0.20),
-		"kit": {"life": 200, "crack": 2.0, "fast": 0.94, "burst": 1}},
+		"kit": {"crack": 2.0, "burst": 1}, "stats": {"life": 560, "power": 46, "spin": 46, "run": 42, "len": 240, "fury": 26}},
 	"loi":   {"name": "Lôi", "role": "Tay trống hội làng", "text": "Cứ hạ 12 tên là sét đánh thêm một tên", "model": "characters/loi", "scale": 1.12, "gems": 560, "by": ["stars", 75, "Đủ 75 sao"],
 		"bio": "Cậu bé đánh trống gọi mưa. Người làng bảo hôm nào Lôi giận thì trời cũng có sấm.",
 		"trait": "Càng hạ nhiều, sét đánh càng dày",
 		"fury": ["SẤM TRỐNG", "Gọi mười tia sét đánh vào những tên gần nhất"], "tone": Color(0.42, 0.62, 1.0),
-		"kit": {"fast": 1.10, "power": 0.96, "zap": 12}},
+		"kit": {"zap": 12}, "stats": {"life": 380, "power": 35, "spin": 66, "run": 50, "len": 245, "fury": 36}},
 	"da":    {"name": "Dạ", "role": "Người canh đêm", "text": "Cứ 9 giây tự né được một đòn", "model": "characters/da", "scale": 1.12, "gems": 680, "by": ["cups", 1200, "Hạng Bạch Kim ở Đấu trường"],
 		"bio": "Đi tuần trên mái thành mỗi đêm, chưa ai thấy mặt. Chiếc mặt nạ cáo là của người chị mất tích.",
 		"trait": "Tự né một đòn, rồi phải chờ hồi",
 		"fury": ["TRĂNG ẢNH", "Hai bóng búa bay quanh mình 6 giây, lính mất dấu bạn"], "tone": Color(0.72, 0.48, 1.0),
-		"kit": {"life": -100, "len": 1.05, "dodge": 1}},
+		"kit": {"dodge": 1}, "stats": {"life": 360, "power": 38, "spin": 64, "run": 58, "len": 255, "fury": 32}},
 }
 ## Trang phuc: [ten, vai, ao, do sam, gia Pha Le (0 = khong ban), cach lay, bo do rieng].
 ## Do chi doi mau thi An va Linh deu mac duoc; bo do rieng la ca mot model moi, chi cua mot nguoi.
@@ -47,7 +59,7 @@ const OUTFITS := {
 ## [ten, tac dung, hinh, them vao kit]. `traits`: co san tac dung cua mot di vat.
 const SKILLS := {
 	"an": [
-		[["Máu nóng", "Vào trận có sẵn nửa vạch nộ", "icon_brake", {"traits": ["spring"]}], ["Da dày", "+100 máu", "icon_gate", {"life": 100}]],
+		[["Máu nóng", "Vào trận có sẵn nửa vạch nộ", "icon_brake", {"traits": ["spring"]}], ["Da dày", "+100 máu", "icon_gate", {"plus": {"life": 100}}]],
 		[["Vòng gió", "Quay nhanh đủ 4 vòng là tạo gió đẩy lùi lính quanh mình", "icon_gear", {"gale": 1}], ["Lấy lại sức", "Mỗi lần dùng nộ hồi 80 máu", "relic/potion", {"mend_slam": 1}]],
 		[["Song búa", "Vào trận có sẵn hai quả búa", "kit/arm_hammer", {"cards": ["combo"]}], ["Cơn lốc", "Dùng nộ xong, búa tự quay hết cỡ trong 5 giây", "relic/oil", {"whirl": 1}]],
 	],
@@ -62,8 +74,8 @@ const SKILLS := {
 		[["Quái lực", "Đầu búa to hơn hẳn", "relic/fang", {"head": 1.25}], ["Không gục", "Gục thì đứng dậy một lần với 200 máu", "icon_gate", {"revive": 1}]],
 	],
 	"loi": [
-		[["Sét lan", "Mỗi tia sét nhảy thêm sang 2 tên", "relic/dust", {"arc": 2}], ["Tay nhanh", "+8 tốc độ búa", "relic/oil", {"fast": 1.08}]],
-		[["Gọi gió", "Quay nhanh đủ 4 vòng là tạo gió đẩy lùi lính quanh mình", "icon_gear", {"gale": 1}], ["Nhịp trống", "+35 tốc độ nộ", "icon_brake", {"fury": 1.35}]],
+		[["Sét lan", "Mỗi tia sét nhảy thêm sang 2 tên", "relic/dust", {"arc": 2}], ["Tay nhanh", "+5 tốc quay", "relic/oil", {"plus": {"spin": 5}}]],
+		[["Gọi gió", "Quay nhanh đủ 4 vòng là tạo gió đẩy lùi lính quanh mình", "icon_gear", {"gale": 1}], ["Nhịp trống", "+10 tốc nộ", "icon_brake", {"plus": {"fury": 10}}]],
 		[["Mưa sét", "Sấm Trống gọi thêm 6 tia sét", "relic/trail_frost", {"more_bolts": 6}], ["Trống trận", "Mỗi lần dùng nộ hồi 80 máu", "relic/potion", {"mend_slam": 1}]],
 	],
 	"da": [
@@ -74,9 +86,9 @@ const SKILLS := {
 }
 const SKILL_AT := [60, 220, 500]         ## kinh nghiem cua nhan vat de mo tung bac
 const HARD_STARS := 45                   ## du chung nay sao Kho thi duoc ao Than hong
-## Ren bua: moi cap manh them 3%; cap 5 va cap 10 dau bua to them 6%.
+## Ren bua: moi cap them 1 suc dap; cap 5 va cap 10 dau bua to them 6%.
 const FORGE_MAX := 10
-const FORGE_POWER := 0.03
+const FORGE_POWER := 1
 
 
 static func mine(kind: String) -> Array:
@@ -174,31 +186,73 @@ static func forge(arm: String) -> bool:
 	return true
 
 
+## Phan cong them vao tung chi so cua mot nguoi: xuong, loai bua, cap ren, ky nang.
+static func extra(who: String, arm: Dictionary, forge := 0, up: Dictionary = Progress.war.up, skilled := true) -> Dictionary:
+	var out := {}
+	for id: String in STATS:
+		out[id] = int(STATS[id][2]) * int(up.get(STATS[id][3], 0)) + int((arm.get("plus", {}) as Dictionary).get(id, 0))
+	out.power += FORGE_POWER * forge
+	if skilled:
+		for add: Dictionary in _chosen(who):
+			for id: String in add.get("plus", {}):
+				out[id] += int(add.plus[id])
+	return out
+
+
+static func _chosen(who: String) -> Array:
+	var out := []
+	for t in 3:
+		var i := picked(who, t)
+		if i >= 0:
+			out.append(SKILLS[who][t][i][3])
+	return out
+
+
+## Doi chi so cua `who` cong `more` ra he so dung trong tran.
+static func fill(k: Dictionary, who: String, more: Dictionary) -> void:
+	k.erase("plus")
+	k.hero = who
+	for id: String in STATS:
+		var n := float(HEROES[who].stats[id]) + float(more.get(id, 0))
+		if id == "life":
+			k.life = roundi(n) - LIFE
+		else:
+			k[id] = n / float(STATS[id][1])
+	var add: Dictionary = HEROES[who].kit
+	for id: String in add:
+		_add(k, id, add[id])
+
+
 ## Cong nhan vat va cap ren vao do mang theo.
 static func equip(k: Dictionary, arm: String) -> void:
 	var n := forged(arm)
-	k.power = float(k.get("power", 1.0)) * (1.0 + FORGE_POWER * n)
+	var arm_free := k.duplicate()
+	arm_free.erase("plus")
+	fill(k, hero(), extra(hero(), k, n))
+	k.more = extra(hero(), arm_free, n)      # phan minh tu nang, doi thu xep hang duoc bu theo
 	k.head = float(k.get("head", 1.0)) * (1.0 + 0.06 * (n / 5))
-	k.hero = hero()
-	var add: Dictionary = HEROES[hero()].kit
-	for id: String in add:
-		_add(k, id, add[id])
-	for t in 3:
-		var i := picked(hero(), t)
-		if i >= 0:
-			var more: Dictionary = SKILLS[hero()][t][i][3]
-			for id: String in more:
-				_add(k, id, more[id])
+	for add: Dictionary in _chosen(hero()):
+		for id: String in add:
+			if id != "plus":
+				_add(k, id, add[id])
 
 
-## Ty le thi nhan, danh sach thi noi, con lai (tim, co hieu) thi cong.
+## Ty le thi nhan, danh sach thi noi, con lai (co hieu) thi cong.
 static func _add(k: Dictionary, id: String, v: Variant) -> void:
 	if v is Array:
 		k[id] = k.get(id, []) + v
-	elif id in ["len", "fast", "power", "head", "keep", "fury", "loss"]:
+	elif id in ["head", "keep", "loss"]:
 		k[id] = float(k.get(id, 1.0)) * float(v)
 	else:
 		k[id] = k.get(id, 0) + v
+
+
+## "Sức đập +7, Tốc quay -6" cua mot loai bua; rong khi khong cong tru gi.
+static func plus_text(arm: Dictionary) -> String:
+	var out := []
+	for id: String in arm.get("plus", {}):
+		out.append("%s %+d" % [STATS[id][0], arm.plus[id]])
+	return ", ".join(out)
 
 
 # --- ky nang

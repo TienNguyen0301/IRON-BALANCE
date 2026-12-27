@@ -59,6 +59,7 @@ var _drum: Node3D
 var _doors: Array[Node3D] = []
 var _dust: Array[CPUParticles3D] = []
 var _dust_next := 0
+var sun: DirectionalLight3D
 var _shake := 0.0
 var _last_drop := 0
 var _cam_home: Vector3
@@ -129,6 +130,7 @@ func _build_light() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 40.0 + (sim.gate_at - 16.0) * 2.0
 	add_child(sun)
+	self.sun = sun
 	camera = Camera3D.new()
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.fov = 32.0
@@ -418,6 +420,27 @@ func puff(at: Vector3) -> void:
 var _said := {}                          ## chu dang hien -> luc hien, de mot loat trung cung luc khong chong chu len nhau
 
 
+const INK := 96
+const INK_EDGE := 34
+
+
+## Nap san moi chu hoa tieng Viet cho chu noi, dat ngoai tam nhin.
+func warm_text() -> void:
+	var all := "0123456789!?+−×%.,:"
+	for c in "ABCDĐGHKLMNPQRSTVXAÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬEÈÉẺẼẸÊỀẾỂỄỆIÌÍỈĨỊOÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢUÙÚỦŨỤƯỪỨỬỮỰYỲÝỶỸỴ":
+		all += c
+	var l := Label3D.new()
+	l.text = all
+	l.font_size = INK
+	l.outline_size = INK_EDGE
+	l.pixel_size = 0.00002
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	add_child(l)
+	l.global_position = camera.global_position - camera.global_basis.z * 6.0
+	create_tween().tween_callback(l.queue_free).set_delay(0.3)
+
+
 func popup(text: String, at: Vector3, color: Color, size := 150) -> void:
 	var now := Time.get_ticks_msec()
 	if now - int(_said.get(text, -9999)) < 450:
@@ -427,11 +450,11 @@ func popup(text: String, at: Vector3, color: Color, size := 150) -> void:
 	l.text = text
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
-	l.font_size = size
-	l.outline_size = 44
+	l.font_size = INK                     # mot co chu chung cho moi dong: chu nao cung da nap san, khong khung lan dau hien
+	l.outline_size = INK_EDGE
 	l.render_priority = 12                # chu luon nam tren hieu ung
 	l.outline_render_priority = 11
-	l.pixel_size = 0.0065
+	l.pixel_size = 0.0065 * size / INK
 	l.modulate = color
 	l.outline_modulate = Color(0.1, 0.07, 0.06)
 	l.position = at

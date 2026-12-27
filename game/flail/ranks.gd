@@ -81,15 +81,14 @@ static func foe(seed_by := -1) -> Dictionary:
 
 ## Do cua doi thu: suc bua bam theo suc cua nguoi choi, de ren manh thi van co loi nhung khong de nhu an.
 static func kit_of(f: Dictionary, mine: Dictionary) -> Dictionary:
-	var arm: Dictionary = Campaign.WEAPONS[f.arm]
-	var k := arm.duplicate()
-	var base: float = float(mine.get("power", 1.0)) / float(Campaign.WEAPONS[Campaign.weapon()].get("power", 1.0))
-	k.power = float(arm.get("power", 1.0)) * lerpf(1.0, base, 0.75) * lerpf(0.62, 1.0, f.skill)
-	k.life = roundi(float(mine.get("life", 0)) * 0.8)
+	var k: Dictionary = Campaign.WEAPONS[f.arm].duplicate()
+	var more := Crew.extra(f.hero, k, 0, {}, false)
+	var own: Dictionary = mine.get("more", {})
+	for id: String in ["life", "power", "spin", "run"]:
+		more[id] += roundi(0.75 * float(own.get(id, 0)))
+	Crew.fill(k, f.hero, more)
+	k.power *= lerpf(0.62, 1.0, f.skill)
 	k.cards = []
-	k.hero = f.hero
-	for id: String in Crew.HEROES[f.hero].kit:
-		Crew._add(k, id, Crew.HEROES[f.hero].kit[id])
 	return k
 
 
