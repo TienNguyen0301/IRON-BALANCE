@@ -97,7 +97,7 @@ func fight() -> void:
 	m._popup().add_child(UiKit.center(UiKit.label("Đang ra sân…", 60, UiKit.AMBER, true)))
 	for k in 2:
 		await m.get_tree().process_frame
-	m.get_tree().change_scene_to_file(DUEL)
+	m.Veil.go(DUEL)
 
 
 # --- bang xep hang

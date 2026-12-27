@@ -198,6 +198,11 @@ func spot(p: Vector2, up := 0.0) -> Vector3:
 
 
 ## San nam tron giua thanh tren va day man hinh.
+var _final := 0.0
+var _final_at := Vector2.ZERO
+var _zoom := 0.0
+
+
 func place_camera() -> void:
 	var size := get_viewport().get_visible_rect().size
 	var p := deg_to_rad(57.0)
@@ -841,6 +846,21 @@ func tick(delta: float, ahead: float, moving: bool) -> void:
 	_yard.follow(_look.z)
 	_punch *= exp(-11.0 * delta)
 	camera.position = _cam_home + _look + _flat(_punch) + camera.global_basis * Vector3(sin(_hum * 47.0) + 0.5 * sin(_hum * 81.0), sin(_hum * 59.0 + 1.0) + 0.5 * sin(_hum * 93.0), 0) * _shake * 0.4
+	_closer(delta)
+
+
+## Cu ha guc cuoi cung: may quay ap sat cho `at`, giu trong `time` giay roi tra ve. Lam cham thoi gian la viec cua canh choi.
+func finale(at: Vector2, time := 1.1) -> void:
+	_final_at = at
+	_final = time
+
+
+func _closer(delta: float) -> void:
+	_final = maxf(0.0, _final - delta)
+	_zoom = lerpf(_zoom, 1.0 if _final > 0.0 else 0.0, 1.0 - exp(-7.0 * delta))
+	if _zoom > 0.01:
+		var goal := spot(_final_at, 0.9) + camera.global_basis.z * 6.5
+		camera.position = camera.position.lerp(goal, _zoom * 0.72)
 
 
 ## Cho ve o giua hai nhip cua luat. Nhay xa (moi hien ra, bi keo ve) thi ve ngay cho moi.

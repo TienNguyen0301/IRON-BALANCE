@@ -8,6 +8,7 @@ const Campaign := preload("res://game/flail/campaign.gd")
 const Meta := preload("res://game/flail/meta.gd")
 const Modes := preload("res://game/flail/modes.gd")
 const Gfx := preload("res://game/flail/gfx.gd")
+const Veil := preload("res://game/core/veil.gd")
 const SELF := "res://game/flail/flail.tscn"
 const MENU := "res://game/menu/menu.tscn"
 const REACH := 1.15                      ## An di xa hon ngon tay chung nay lan, de vong tay nho cung du
@@ -389,12 +390,12 @@ func resume() -> void:
 
 
 func restart() -> void:
-	get_tree().change_scene_to_file(SELF)
+	Veil.go(SELF)
 
 
 func _to_menu() -> void:
 	Progress.open_screen = "chapter" if current > 0 else "modes"
-	get_tree().change_scene_to_file(MENU)
+	Veil.go(MENU)
 
 
 ## Con man ke de danh khong; o che do Kho thi vung ke phai mo Kho roi.
@@ -409,7 +410,7 @@ func _next() -> void:
 
 func _forge() -> void:
 	Progress.open_screen = "workshop"
-	get_tree().change_scene_to_file(MENU)
+	Veil.go(MENU)
 
 
 func _finish() -> void:

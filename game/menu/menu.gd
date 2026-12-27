@@ -12,6 +12,7 @@ const Arena := preload("res://game/menu/arena.gd")
 const Modes := preload("res://game/flail/modes.gd")
 const Shop := preload("res://game/flail/shop.gd")
 const Lobby := preload("res://game/menu/lobby.gd")
+const Veil := preload("res://game/core/veil.gd")
 const Profile := preload("res://game/menu/profile.gd")
 const Fly := preload("res://game/menu/fly.gd")
 const SPOTS := [Vector2(0.50, 0.83), Vector2(0.52, 0.66), Vector2(0.47, 0.51), Vector2(0.53, 0.37), Vector2(0.47, 0.235), Vector2(0.52, 0.10)]
@@ -359,7 +360,7 @@ func _play(n: int, mode := "") -> void:
 	if mode != "":
 		_take.clear()
 	flail.take = _take.duplicate()
-	get_tree().change_scene_to_file(FLAIL)
+	Veil.go(FLAIL)
 
 
 func _next_level() -> int:

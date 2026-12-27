@@ -12,6 +12,7 @@ const SELF := "res://game/flail/duel.tscn"
 const MENU := "res://game/menu/menu.tscn"
 const REACH := 1.15
 const Gfx := preload("res://game/flail/gfx.gd")
+const Veil := preload("res://game/core/veil.gd")
 
 static var auto := ""                    ## chi de thu may: kieu choi thay cho ngon tay
 static var fixed := -1                   ## chi de thu may: hat giong doi thu
@@ -212,11 +213,11 @@ func _quit() -> void:
 
 func _leave() -> void:
 	Progress.open_screen = "arena"
-	get_tree().change_scene_to_file(MENU)
+	Veil.go(MENU)
 
 
 func _again() -> void:
-	get_tree().change_scene_to_file(SELF)
+	Veil.go(SELF)
 
 
 func _finish(won: bool) -> void:
