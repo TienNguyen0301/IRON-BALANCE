@@ -10,6 +10,29 @@ const AMBER := Color(1.0, 0.70, 0.28)
 const TEAL := Color(0.25, 0.85, 0.88)
 const RED := Color(1.0, 0.36, 0.26)
 
+## Moi khung: moc cat ngang, moc cat doc, co mac dinh, le noi dung [trai, tren, phai, duoi], long trong.
+const KIT := {
+	"btn": [[0, 130, 180, 277, 327, 457], [0, 205, 265, 401], 1.0, [70, 100, 70, 44], Rect2(60, 92, 337, 268)],
+	"tab": [[0, 62, 268, 328], [0, 60, 78, 139], 0.72, [44, 22, 44, 22], Rect2(26, 22, 276, 94)],
+	"window": [[0, 100, 742, 842], [0, 100, 884, 984], 0.85, [84, 84, 84, 84], Rect2(60, 60, 722, 864)],
+	"speech": [[0, 380, 780, 886], [0, 130, 200, 322], 1.12, [100, 124, 100, 60], Rect2(80, 8, 282, 74)],
+	"hint": [[0, 70, 418, 488], [0, 70, 157, 227], 0.72, [52, 46, 52, 46], Rect2(36, 30, 416, 168)],
+	"slot": [[0, 60, 168, 228], [0, 60, 168, 229], 0.6, [22, 22, 22, 22], Rect2(34, 34, 160, 160)],
+	"pill": [[0, 85, 172, 247, 334, 419], [0, 50, 56, 108], 0.7, [66, 12, 66, 12], Rect2(66, 22, 286, 62)],
+	"row": [[0, 200, 1330, 1424], [0, 206], 0.92, [54, 12, 40, 12], Rect2(56, 48, 122, 116)],
+	"topbar": [[0, 125, 270, 340, 475, 548, 700, 752, 895, 1026], [112, 177], 0.55, [0, 0, 0, 0], Rect2()],
+	"console": [[210, 375, 520, 925, 1080, 1239], [0, 170, 360], 0.74, [0, 0, 0, 0], Rect2()],
+	"bar_gate": [[0, 250, 500, 925, 1270, 1379], [0, 182], 0.62, [0, 0, 0, 0], Rect2(212, 70, 1110, 72)],
+	"bar_boss": [[0, 350, 410, 985, 1060, 1405], [0, 196], 0.62, [0, 0, 0, 0], Rect2(212, 64, 1120, 80)],
+	"bar_balance": [[0, 190, 580, 815, 1210, 1396], [0, 139], 0.62, [0, 0, 0, 0], Rect2(100, 38, 1196, 62)],
+	"bar_chain": [[0, 215, 1175, 1388], [0, 79], 0.62, [0, 0, 0, 0], Rect2(200, 16, 990, 46)],
+	"fill": [[0, 26, 330, 356], [0, 47], 1.0, [0, 0, 0, 0], Rect2()],
+	"plate_win": [[0, 190, 740, 930], [0, 171], 0.86, [130, 30, 130, 30], Rect2()],
+	"plate_lose": [[0, 200, 740, 944], [0, 209], 0.86, [130, 30, 130, 44], Rect2()],
+	"sign": [[0, 140, 180, 485, 525, 669], [0, 250, 300, 363], 1.0, [90, 150, 90, 50], Rect2(90, 170, 490, 150)],
+}
+
+static var _kit := {}
 static var _bold: FontVariation
 static var _tex := {}                    ## giu tham chieu, neu khong tranh bi giai phong truoc khi ve
 
@@ -51,6 +74,157 @@ static func art(id: String, edge: int, pad := 34, tint := Color.WHITE) -> StyleB
 	return s
 
 
+static func sheet(id: String) -> Texture2D:
+	return tex("kit/" + id)
+
+
+## Khung tu UI kit. `id` la ten file; cach cat lay theo ten nhom (btn_teal -> btn).
+static func kit(id: String, scale := 0.0, tint := Color.WHITE, pad := -1.0) -> KitBox:
+	var key := "%s|%s|%s|%s" % [id, scale, tint, pad]
+	if _kit.has(key):
+		return _kit[key]
+	var d: Array = KIT[id] if KIT.has(id) else KIT[id.get_slice("_", 0)]
+	var b := KitBox.new()
+	b.texture = sheet(id)
+	b.xs = d[0]
+	b.ys = d[1]
+	b.scale = scale if scale > 0.0 else d[2]
+	b.inner = d[4]
+	b.tint = tint
+	b.content_margin_left = d[3][0]
+	b.content_margin_top = d[3][1]
+	b.content_margin_right = d[3][2]
+	b.content_margin_bottom = d[3][3]
+	if pad >= 0.0:
+		b.set_content_margin_all(pad)
+	_kit[key] = b
+	return b
+
+
+static func panel(id: String, scale := 0.0) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_theme_stylebox_override("panel", kit(id, scale))
+	return p
+
+
+## O vuong vien xanh chua mot hinh.
+static func slot(id: String, size: float, dim := false) -> PanelContainer:
+	var p := panel("slot", size / 228.0)
+	p.custom_minimum_size = Vector2(size, size)
+	var pic := icon("kit/" + id, size - 48.0)
+	pic.modulate = Color(0.45, 0.45, 0.5) if dim else Color.WHITE
+	p.add_child(pic)
+	return p
+
+
+static func _states(b: Button, id: String, scale := 0.0, pad := -1.0) -> void:
+	b.add_theme_stylebox_override("normal", kit(id, scale, Color.WHITE, pad))
+	b.add_theme_stylebox_override("hover", kit(id, scale, Color(1.08, 1.08, 1.08), pad))
+	b.add_theme_stylebox_override("pressed", kit(id, scale, Color(0.7, 0.7, 0.7), pad))
+	b.add_theme_stylebox_override("disabled", kit(id, scale, Color(0.55, 0.55, 0.55), pad))
+
+
+static func _ink(b: Button, ink: Color) -> void:
+	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		b.add_theme_color_override("icon_%s_color" % state, ink)
+	b.add_theme_color_override("icon_disabled_color", Color(MUTED, 0.7))
+
+
+## Nut vuong chi co ky hieu trang.
+static func round_button(sym: String, action: Callable, size := 116.0, ink := BONE) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(size, size)
+	b.size = Vector2(size, size)
+	b.icon = sheet("sym_" + sym)
+	b.expand_icon = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ink(b, ink)
+	_states(b, "slot", size / 228.0, size * 0.27)
+	b.pressed.connect(func() -> void:
+		Sfx.play("tap")
+		action.call())
+	return b
+
+
+## Nut khung co hinh mau o tren, chu nho o duoi.
+static func image_button(pic: String, text: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.text = text
+	b.icon = sheet(pic)
+	b.expand_icon = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.add_theme_font_override("font", bold())
+	b.add_theme_font_size_override("font_size", 25)
+	b.add_theme_color_override("font_color", BONE)
+	_states(b, "slot", 0.62, 24.0)
+	b.pressed.connect(func() -> void:
+		Sfx.play("tap")
+		action.call())
+	return b
+
+
+## Mot dong bat / tat: ky hieu, ten, cong tac.
+static func switch_row(sym: String, text: String, is_on: Callable, flip: Callable) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 124)
+	_states(b, "tab", 0.8)
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 52
+	row.offset_right = -44
+	row.add_theme_constant_override("separation", 26)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(row)
+	var pic := icon("kit/sym_" + sym, 56)
+	row.add_child(pic)
+	var l := label(text, 42, BONE, true)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.size_flags_vertical = Control.SIZE_FILL
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(l)
+	var knob := icon("kit/switch_on", 0)
+	knob.custom_minimum_size = Vector2(146, 70)
+	row.add_child(knob)
+	var show := func() -> void:
+		var on: bool = is_on.call()
+		knob.texture = sheet("switch_on" if on else "switch_off")
+		pic.self_modulate = TEAL if on else MUTED
+	show.call()
+	b.pressed.connect(func() -> void:
+		flip.call()
+		Sfx.play("tap")
+		show.call())
+	return b
+
+
+## Thanh do: nen toi, ruot mau, khung de len tren.
+static func bar(canvas: CanvasItem, id: String, rect: Rect2, value: float, fill := "") -> Rect2:
+	var frame := kit(id)
+	var r := frame.inside(rect)
+	canvas.draw_rect(r, Color(0.09, 0.075, 0.08))
+	if value > 0.004 and fill != "":
+		canvas.draw_style_box(kit("fill_" + fill, r.size.y / 47.0), Rect2(r.position, Vector2(maxf(r.size.x * value, r.size.y * 0.6), r.size.y)))
+	canvas.draw_style_box(frame, rect)
+	return r
+
+
+## Mui ten dong nhap nho, chi vao thu dang can bam.
+static func pointer(size := 78.0) -> TextureRect:
+	var p := icon("kit/mark_arrow", size)
+	p.size = Vector2(size, size)
+	p.ready.connect(func() -> void:
+		var y := p.position.y
+		var t := p.create_tween().set_loops()
+		t.tween_property(p, "position:y", y - 16.0, 0.45).set_trans(Tween.TRANS_SINE)
+		t.tween_property(p, "position:y", y, 0.45).set_trans(Tween.TRANS_SINE))
+	return p
+
+
 static func picture(id: String, dim := 0.0) -> Control:
 	var r := TextureRect.new()
 	r.texture = tex(id)
@@ -89,7 +263,7 @@ static func label(text: String, size: int, color := BONE, strong := false) -> La
 	return l
 
 
-static func button(text: String, action: Callable, primary := false) -> Button:
+static func button(text: String, action: Callable, primary := false, sym := "") -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
@@ -101,10 +275,18 @@ static func button(text: String, action: Callable, primary := false) -> Button:
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
 		b.add_theme_color_override(state, ink)
 	b.add_theme_color_override("font_disabled_color", Color(MUTED, 0.7))
+	if sym != "":
+		b.icon = sheet("sym_" + sym)
+		b.add_theme_constant_override("icon_max_width", 58)
+		b.add_theme_constant_override("h_separation", 24)
+		_ink(b, ink)
 	b.add_theme_stylebox_override("normal", art(id, 52, 30))
 	b.add_theme_stylebox_override("hover", art(id, 52, 30, Color(1.08, 1.08, 1.08)))
 	b.add_theme_stylebox_override("pressed", art(id, 52, 30, Color(0.75, 0.75, 0.75)))
 	b.add_theme_stylebox_override("disabled", art("button_iron", 52, 30, Color(0.6, 0.6, 0.6)))
+	if sym != "":
+		for state: String in ["normal", "hover", "pressed", "disabled"]:
+			b.get_theme_stylebox(state).content_margin_left = 72      # ky hieu nam ben trong goc dong
 	b.pressed.connect(func() -> void:
 		Sfx.play("tap")
 		action.call())

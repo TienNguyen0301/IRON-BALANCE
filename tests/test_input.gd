@@ -105,7 +105,10 @@ func _run() -> void:
 	ok(not sim.machine.braked, "tam dung bo het ngon tay cu")
 	make_ready(); touch(hammer, true); await frames(10); touch(hammer, false)
 	ok(sim.tick == t and sim.fires == 2, "tam dung thi dung mo phong va khong nhan lenh")
-	battle._toggle("shake"); battle._toggle("shake")
+	var rows: Array = battle.hud._modal.find_children("*", "Button", true, false)
+	var was: bool = progress.shake
+	rows[2].pressed.emit(); ok(progress.shake != was, "cong tac rung trong hop tam dung")
+	rows[2].pressed.emit(); ok(progress.shake == was, "bam lai thi tro ve nhu cu")
 	battle.resume(); await frames(5)
 	ok(sim.tick == t, "dem nguoc truoc khi choi tiep")
 	await create_timer(1.7).timeout

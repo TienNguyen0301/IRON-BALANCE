@@ -162,8 +162,8 @@ func _fit_camera() -> void:
 	var tall := tan(deg_to_rad(camera.fov * 0.5)) * size.y / size.x
 	var gate := Vector3(0, LANE_Y, z_of(sim.gate_at) + 0.4)
 	var far := Vector3(0, LANE_Y + 1.2, z_of(sim.machine.platform) - (2.8 if sim.machines.size() == 2 else 1.6))
-	var low := 1.0 - 2.0 * 0.605
-	var high := 1.0 - 2.0 * (UiKit.safe_top(self) + 180.0) / size.y
+	var low := 1.0 - 2.0 * 0.585
+	var high := 1.0 - 2.0 * (UiKit.safe_top(self) + 236.0) / size.y
 	# hai diem, hai vi tri tren man hinh: giai ra khoang lui va do nang cua camera
 	var away := ((gate.dot(up) - far.dot(up)) / tall + low * gate.dot(back) - high * far.dot(back)) / (low - high)
 	away = maxf(away, gate.dot(back) + 5.6 / tan(deg_to_rad(camera.fov * 0.5)))

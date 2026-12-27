@@ -35,38 +35,43 @@ def save(im, name, w=None, h=None):
     return im
 
 
-for f, n in (("ui/menu_background", "bg_menu"), ("ui/campaign_map", "bg_map"), ("ui/workshop_background", "bg_workshop"), ("ui/result_victory", "bg_win"), ("ui/result_defeat", "bg_lose"),
-             ("environment/chapter_1_stone_gate", "bg_chapter_1"), ("environment/chapter_2_chain_corridor", "bg_chapter_2"), ("environment/chapter_3_furnace", "bg_chapter_3")):
-    save(sheet(f"v02/{f}.png"), n)
-save(cut(sheet("v02/ui/logo.png"), 22, 700), "logo", 900)
-save(sheet("v02/ui/app_icon.png"), "app_icon", 512)
+def main():
+    for f, n in (("ui/menu_background", "bg_menu"), ("ui/campaign_map", "bg_map"), ("ui/workshop_background", "bg_workshop"), ("ui/result_victory", "bg_win"), ("ui/result_defeat", "bg_lose"),
+                 ("environment/chapter_1_stone_gate", "bg_chapter_1"), ("environment/chapter_2_chain_corridor", "bg_chapter_2"), ("environment/chapter_3_furnace", "bg_chapter_3")):
+        save(sheet(f"v02/{f}.png"), n)
+    save(cut(sheet("v02/ui/logo.png"), 22, 700), "logo", 900)
+    save(sheet("v02/ui/app_icon.png"), "app_icon", 512)
 
-I = sheet("v02/ui/resource_icons.png"); icons = {}
-for i, n in enumerate(("iron", "blueprint", "star", "star_empty", "chain", "brake", "gear", "gate")):
-    icons[n] = save(cut(I.crop((i % 4 * 384 + 2, i // 4 * 512 + 2, i % 4 * 384 + 382, i // 4 * 512 + 510)), 14), "icon_" + n, 220, 220)
+    I = sheet("v02/ui/resource_icons.png"); icons = {}
+    for i, n in enumerate(("iron", "blueprint", "star", "star_empty", "chain", "brake", "gear", "gate")):
+        icons[n] = save(cut(I.crop((i % 4 * 384 + 2, i // 4 * 512 + 2, i % 4 * 384 + 382, i // 4 * 512 + 510)), 14), "icon_" + n, 220, 220)
 
-S = sheet("v02/ui/upgrade_cards.png"); k = 1536 / 1200
-boxes = [(20, 238), (258, 476), (493, 711), (726, 944), (963, 1182)]
-cards = [cut(S.crop((int(a * k) - 6, int(112 * k), int(b * k) + 6, int(664 * k))), 14) for a, b in boxes]
-for n, c in zip(("chain", "ready", "area", "combo", "repair"), cards):
-    save(c, "card_" + n, 330)
-# ba the chua co tranh rieng: dung khung the + bieu tuong co san tren nen dem
-base = cards[0]; W, H = base.size; win = (int(W * .065), int(H * .222), int(W * .935), int(H * .695))
-fx = lambda n: Image.open(os.path.join(ROOT, "assets/textures/vfx", n + ".png"))
-for n, art, glow in (("damage", fx("impact"), "ring_teal"), ("gate", icons["gate"], "motes"), ("cool", icons["gear"], "motes")):
-    c = base.copy(); w, h = win[2] - win[0], win[3] - win[1]
-    y = np.linspace(0, 1, h)[:, None, None]; night = np.broadcast_to(np.array([16, 26, 48]) * (1 - y) + np.array([34, 44, 62]) * y, (h, w, 3)).astype("uint8")
-    p = Image.fromarray(night.copy()).convert("RGBA")
-    g = fx(glow).resize((w, w)); p.alpha_composite(g, (0, (h - w) // 2))
-    s = int(w * .86); q = art.resize((s, round(art.height * s / art.width)), Image.LANCZOS); p.alpha_composite(q, ((w - s) // 2, (h - q.height) // 2))
-    m = Image.new("L", (w, h), 255); c.paste(p, win[:2], m); save(c, "card_" + n, 330)
+    S = sheet("v02/ui/upgrade_cards.png"); k = 1536 / 1200
+    boxes = [(20, 238), (258, 476), (493, 711), (726, 944), (963, 1182)]
+    cards = [cut(S.crop((int(a * k) - 6, int(112 * k), int(b * k) + 6, int(664 * k))), 14) for a, b in boxes]
+    for n, c in zip(("chain", "ready", "area", "combo", "repair"), cards):
+        save(c, "card_" + n, 330)
+    # ba the chua co tranh rieng: dung khung the + bieu tuong co san tren nen dem
+    base = cards[0]; W, H = base.size; win = (int(W * .065), int(H * .222), int(W * .935), int(H * .695))
+    fx = lambda n: Image.open(os.path.join(ROOT, "assets/textures/vfx", n + ".png"))
+    for n, art, glow in (("damage", fx("impact"), "ring_teal"), ("gate", icons["gate"], "motes"), ("cool", icons["gear"], "motes")):
+        c = base.copy(); w, h = win[2] - win[0], win[3] - win[1]
+        y = np.linspace(0, 1, h)[:, None, None]; night = np.broadcast_to(np.array([16, 26, 48]) * (1 - y) + np.array([34, 44, 62]) * y, (h, w, 3)).astype("uint8")
+        p = Image.fromarray(night.copy()).convert("RGBA")
+        g = fx(glow).resize((w, w)); p.alpha_composite(g, (0, (h - w) // 2))
+        s = int(w * .86); q = art.resize((s, round(art.height * s / art.width)), Image.LANCZOS); p.alpha_composite(q, ((w - s) // 2, (h - q.height) // 2))
+        m = Image.new("L", (w, h), 255); c.paste(p, win[:2], m); save(c, "card_" + n, 330)
 
-K = sheet("v02/ui/interface_kit.png")
-for n, b in dict(panel=(48, 8, 702, 412), button_gold=(774, 30, 1134, 148), button_iron=(774, 162, 1134, 282), button_square=(876, 295, 1032, 448), bar=(48, 434, 620, 518), round=(105, 520, 358, 766)).items():
-    save(cut(K.crop([int(v * k) for v in b]), 26), n)
+    K = sheet("v02/ui/interface_kit.png")
+    for n, b in dict(panel=(48, 8, 702, 412), button_gold=(774, 30, 1134, 148), button_iron=(774, 162, 1134, 282), button_square=(876, 295, 1032, 448), bar=(48, 434, 620, 518), round=(105, 520, 358, 766)).items():
+        save(cut(K.crop([int(v * k) for v in b]), 26), n)
 
-for f, n, box in (("v01/models/characters/an", "an", (0, 0, 512, 512)), ("v01/models/characters/linh", "linh", (0, 0, 512, 512)), ("v03/models/characters/keeper", "keeper", (0, 0, 505, 512)),
-                  ("v03/models/characters/villager_elder", "elder", (0, 0, 505, 512)), ("v03/models/characters/villager_woman", "woman", (0, 0, 505, 512)), ("v03/models/bosses/armor_commander", "commander", (0, 0, 505, 512))):
-    im = cut(sheet(f + "_turnaround.png").crop(box).crop((6, 6, box[2] - 6, 500)), 24, 250 if n in ("commander", "elder") else 0); h = im.height
-    im = im.crop((0, 0, im.width, int(h * .62))); save(im, "face_" + n)
-M = sheet("v03/models/mechanisms/power_diverter_turnaround.png"); save(cut(M.crop((1030, 520, 1530, 1020)), 24), "icon_diverter", 220, 220)
+    for f, n, box in (("v01/models/characters/an", "an", (0, 0, 512, 512)), ("v01/models/characters/linh", "linh", (0, 0, 512, 512)), ("v03/models/characters/keeper", "keeper", (0, 0, 505, 512)),
+                      ("v03/models/characters/villager_elder", "elder", (0, 0, 505, 512)), ("v03/models/characters/villager_woman", "woman", (0, 0, 505, 512)), ("v03/models/bosses/armor_commander", "commander", (0, 0, 505, 512))):
+        im = cut(sheet(f + "_turnaround.png").crop(box).crop((6, 6, box[2] - 6, 500)), 24, 250 if n in ("commander", "elder") else 0); h = im.height
+        im = im.crop((0, 0, im.width, int(h * .62))); save(im, "face_" + n)
+    M = sheet("v03/models/mechanisms/power_diverter_turnaround.png"); save(cut(M.crop((1030, 520, 1530, 1020)), 24), "icon_diverter", 220, 220)
+
+
+if __name__ == "__main__":
+    main()

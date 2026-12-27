@@ -33,7 +33,9 @@ bash tools/godot.sh --path .
 | `game/menu/menu.gd` | Sảnh, bản đồ, chương, xưởng, tùy chọn |
 | `data/` | Địch, 30 màn, lời thoại: sửa số ở đây không cần sửa mã |
 | `tools/make_levels.gd` | Sinh màn 6–30 và cho người chơi giả lập thử độ khó. **Ghi đè** file màn nên đừng chạy lại sau khi sửa tay |
-| `tools/cut_ui.py`, `tools/make_sfx.py` | Cắt hình giao diện từ `concepts/`, tổng hợp tiếng và nhạc |
+| `game/core/ui_kit.gd`, `game/core/kit_box.gd` | Bộ khung, nút, thanh đo dùng chung. Bảng `KIT` ghi chỗ cắt của từng khung: đoạn giữ nguyên và đoạn kéo giãn xen kẽ |
+| `tools/cut_kit.py`, `tools/cut_ui.py` | Cắt [UI kit v0.4](../concepts/v04/MANIFEST.md), ảnh nền, thẻ và chân dung từ `concepts/` vào `assets/ui/` |
+| `tools/make_sfx.py` | Tổng hợp tiếng và nhạc |
 
 Tiến trình lưu ở `user://progress.json` (kèm một bản `.bak`).
 

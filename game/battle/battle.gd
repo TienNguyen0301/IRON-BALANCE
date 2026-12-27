@@ -319,20 +319,16 @@ func pause() -> void:
 
 
 func _show_pause() -> void:
-	hud.modal("TẠM DỪNG", UiKit.BONE, [BattleHud.goal_row(sim.level.goal.text, sim.goal_met())], [
-		["Tiếp tục", resume, true],
-		["Chơi lại", restart],
-		["Âm thanh: %s" % ("bật" if Progress.sound else "tắt"), _toggle.bind("sound")],
-		["Nhạc: %s" % ("bật" if Progress.music else "tắt"), _toggle.bind("music")],
-		["Rung: %s" % ("bật" if Progress.shake else "tắt"), _toggle.bind("shake")],
-		["Bản đồ", _to_menu]])
-
-
-func _toggle(option: String) -> void:
-	Progress.set(option, not Progress.get(option))
-	Progress.save()
-	Sfx.refresh_music()
-	_show_pause()
+	var body: Array[Control] = [BattleHud.goal_row(sim.level.goal.text, sim.goal_met())]
+	for o: Array in [["sound", "Âm thanh", "sound"], ["music", "Nhạc nền", "music"], ["vibrate", "Rung", "shake"]]:
+		body.append(UiKit.switch_row(o[0], o[1], func() -> bool: return Progress.get(o[2]), func() -> void:
+			Progress.set(o[2], not Progress.get(o[2]))
+			Progress.save()
+			Sfx.refresh_music()))
+	hud.modal("TẠM DỪNG", UiKit.BONE, body, [
+		["Tiếp tục", resume, true, "play"],
+		["Chơi lại", restart, false, "restart"],
+		["Bản đồ", _to_menu, false, "map"]])
 
 
 func resume() -> void:
@@ -382,13 +378,13 @@ func _finish() -> void:
 		var pay := HBoxContainer.new()
 		pay.alignment = BoxContainer.ALIGNMENT_CENTER
 		pay.add_theme_constant_override("separation", 16)
-		pay.add_child(UiKit.icon("icon_iron", 84))
-		pay.add_child(UiKit.label("+%d Sắt" % _reward, 52, UiKit.AMBER, true))
+		pay.add_child(UiKit.icon("icon_iron", 64))
+		pay.add_child(UiKit.label("+%d Sắt" % _reward, 46, UiKit.AMBER, true))
 		goals.append(pay)
 		Sfx.play("coin")
 	var buttons := []
 	if won and Progress.current_level < GameData.LEVEL_COUNT:
-		buttons.append(["Màn tiếp theo", _next, true])
-	buttons.append(["Chơi lại", restart, not won])
-	buttons.append(["Bản đồ", _to_menu])
+		buttons.append(["Màn tiếp theo", _next, true, "play"])
+	buttons.append(["Chơi lại", restart, not won, "restart"])
+	buttons.append(["Bản đồ", _to_menu, false, "map"])
 	hud.modal("GIỮ ĐƯỢC CỔNG!" if won else "CỔNG ĐÃ VỠ", UiKit.AMBER if won else UiKit.RED, goals, buttons, "bg_win" if won else "bg_lose")

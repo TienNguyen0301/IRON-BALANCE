@@ -4,7 +4,7 @@ class_name Workshop
 const UPGRADES := {
 	"chain":   {"name": "Dây xích", "text": "Tải tối đa +0,5 mỗi cấp", "icon": "chain"},
 	"brake":   {"name": "Má phanh", "text": "Xích căng chậm hơn 8% mỗi cấp", "icon": "brake"},
-	"machine": {"name": "Trục máy", "text": "Sàn nghiêng nhanh hơn 6% mỗi cấp", "icon": "gear"},
+	"machine": {"name": "Trục máy", "text": "Sàn nghiêng nhanh +6% mỗi cấp", "icon": "gear"},
 	"gate":    {"name": "Cánh cổng", "text": "Máu cổng +10 mỗi cấp", "icon": "gate"},
 }
 const PRICES := [120, 200, 320, 480]
