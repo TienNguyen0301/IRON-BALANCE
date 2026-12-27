@@ -4,6 +4,7 @@ extends SceneTree
 
 const Sim := preload("res://game/flail/flail_sim.gd")
 const Bot := preload("res://tests/flail_bot.gd")
+const Rope := preload("res://game/flail/rope.gd")
 var failed := 0
 var passed := 0
 var data: Dictionary
@@ -36,6 +37,7 @@ func _run() -> void:
 	if part in ["", "rules"]:
 		_rules()
 		_new_rules()
+		_physics()
 		_campaign(p)
 	if part == "" or part.begins_with("levels"):
 		var span := part.get_slice(":", 1).split("-") if ":" in part else PackedStringArray(["1", "30"])
@@ -312,6 +314,53 @@ func _levels(from: int, to: int) -> void:
 				ok(wins >= 2, "man %d: %s thang duoc (%d/3)" % [n, kind, wins])
 				ok(secs <= 220, "man %d khong qua dai (%ds)" % [n, secs])
 		print(line)
+
+
+## Va cham va day xich phai theo dung dinh luat.
+func _physics() -> void:
+	var s := field(); var b := s.balls[0]
+	for mass: float in [0.6, 1.0, 2.0, 4.0]:
+		b.vel = Vector2(20, 3); var before := b.vel * Sim.IRON
+		var got := s._collide(b, Vector2(0.8, 0.6), mass, 0.3)
+		ok((b.vel * Sim.IRON + got * mass).distance_to(before) < 0.01, "dong luong truoc va sau va cham bang nhau (nang %.1f)" % mass)
+		ok(b.vel.length_squared() * Sim.IRON + got.length_squared() * mass <= 20.0 * 20.0 * Sim.IRON + 9.0 * Sim.IRON + 0.01, "va cham khong tu sinh them nang luong (nang %.1f)" % mass)
+	var flown := {}
+	var lost := {}
+	for type: String in ["runner", "foot", "siege"]:
+		s = field(); var f := put(s, type, Vector2(0, -2)); f.hp = 1.0; f.shell = 0.0; f.bomb = false
+		s.an = Vector2(-1.4, 0); s.want = s.an; s.balls[0].at = Vector2(-1.9, -2); s.balls[0].vel = Vector2(18, 0)
+		var x := f.at.x
+		for i in 6:
+			s.step()
+			if f.doing == Sim.Do.FLY: break
+		lost[type] = 18.0 - s.balls[0].vel.length(); flown[type] = f.vel.length()
+		ok(f.vel.x > 0.0, "%s bi hat theo huong bua danh" % type)
+	ok(flown.runner > flown.foot and flown.foot > flown.siege, "nguoi nhe bay nhanh hon nguoi nang %s" % str(flown))
+	ok(lost.siege > lost.foot, "dap nguoi nang thi bua mat da nhieu hon %s" % str(lost))
+	# van vao tuong thi doi lai, roi xuong thi nay
+	s = field(); var g := put(s, "foot", Vector2(4.0, -2)); g.hp = 999.0; s._launch(g, Vector2(14, 0), 5.0); var seen: Array[String] = []
+	for i in 90:
+		s.step()
+		for e in s.events: seen.append(e.name)
+	ok(g.at.x < Sim.WALL and seen.count("bump") >= 2, "van vao tuong thi doi lai va nay tren san (x %.1f, %d lan)" % [g.at.x, seen.count("bump")])
+	# dut xich: bua bay tiep theo da dang co
+	s = field(); b = s.balls[0]; b.at = Vector2(0, 2.4); b.vel = Vector2(8, 0); s._cut(b, put(s, "breaker", Vector2(-3, -3)))
+	ok(b.loose and b.vel.normalized().dot(Vector2.RIGHT) > 0.99, "dut xich thi bua vang theo phuong tiep tuyen")
+	# day xich: cang thi thang, chung thi cham dat, khong gian qua do dai
+	var r := Rope.new(); r.reset(Vector3(0, 1.4, 0), Vector3(2.0, 0.5, 0))
+	for i in 120: r.pull(Vector3(0, 1.4, 0), Vector3(1.2, 0.5, 0), 2.4, 0.08, 1.0 / 60.0)
+	var low := 9.0; var long := 0.0
+	for i in Rope.N + 1: low = minf(low, r.points[i].y)
+	for i in Rope.N: long += r.points[i].distance_to(r.points[i + 1])
+	ok(low < 0.35 and long < 2.4 * 1.06, "xich chung thi vong xuong san, khong gian ra (thap %.2f, dai %.2f)" % [low, long])
+	var worst := 0.0
+	for i in 240:
+		var a := i / 60.0 * 9.0
+		var tip := Vector3(sin(a) * 2.2, 0.9, cos(a) * 2.2)
+		r.pull(Vector3(0, 1.4, 0), tip, 2.4, 0.08, 1.0 / 60.0)
+		if i > 60:
+			for k in Rope.N: worst = maxf(worst, r.points[k].distance_to(r.points[k + 1]))
+	ok(worst < 2.4 / Rope.N * 1.25, "quay nhanh xich khong gian (%.2f)" % worst)
 
 
 # --- choi that bang ngon tay

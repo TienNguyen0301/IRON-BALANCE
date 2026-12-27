@@ -16,6 +16,9 @@ const SMASH := 13.0                      ## tu day tro len la cu dap that su
 const FAST := 27.0
 const CROWD := 30                        ## nhieu nhat chung nay ten cung luc tren san
 const FALL := 24.0
+const IRON := 8.0                        ## khoi luong dau bua, linh thuong la 1
+const RUB := 0.4                         ## ma sat luc cham: keo nguoi bi quet theo chieu bua
+const WALL := HALF + 0.3
 const CALM := 0.6                        ## luc ve vong, An bot chay theo ngon tay chung nay phan
 
 enum Phase {PLAY, CARDS, WON, LOST}
@@ -33,6 +36,7 @@ class Foe extends BattleSim.Enemy:
 	var at := Vector2.ZERO
 	var was := Vector2.INF               ## cho dung o nhip truoc, de hinh ve noi muot giua hai nhip
 	var was_high := 0.0
+	var hops := 0                        ## da nay tren san may lan
 	var vel := Vector2.ZERO
 	var high := 0.0
 	var rise := 0.0
@@ -282,7 +286,7 @@ func slam() -> bool:
 			if not f.dead and f.doing != Do.LEAP:
 				_daze(f, 1.6)
 		else:
-			_damage(f, 95.0 * power(), d.normalized() * 13.0 / sqrt(f.weight), 8.0)
+			_damage(f, 95.0 * power(), d.normalized() * minf(17.0, 15.0 * (1.25 - 0.5 * d.length() / SLAM_R) / f.weight), 8.5 / sqrt(maxf(1.0, f.weight)))
 	_cause = "hit"
 	pools = pools.filter(func(o: Pool) -> bool: return o.at.distance_to(an) > SLAM_R)
 	return true
@@ -371,8 +375,14 @@ func _swing(b: Ball) -> void:
 		_tug_of_war(b)
 		return
 	if b.loose:
-		b.vel *= exp(-4.0 * DT)
-		b.at = (b.at + b.vel * DT).clamp(Vector2(-HALF, TOP + 0.6), Vector2(HALF, BOTTOM))
+		b.vel *= exp(-3.0 * DT)
+		b.at += b.vel * DT
+		if absf(b.at.x) > HALF:              # dung tuong thi doi lai
+			b.at.x = signf(b.at.x) * HALF
+			b.vel.x *= -0.45
+		if b.at.y < TOP + 0.6 or b.at.y > BOTTOM:
+			b.at.y = clampf(b.at.y, TOP + 0.6, BOTTOM)
+			b.vel.y *= -0.45
 		if an.distance_to(b.at) < head() + AN_R + 0.15:
 			b.loose = false
 			_emit("mended", {"at": b.at})
@@ -459,14 +469,42 @@ func _strike() -> void:
 		for o: Barrel in barrels:
 			if o.fuse < 0.0 and v > SOFT and o.at.distance_to(b.at) < r + 0.45:
 				o.fuse = 0.55
-				o.vel = b.vel * 0.75
+				o.vel = _collide(b, _normal(b, o.at, r + 0.45), 1.4, 0.3)
 				_emit("barrel_hit", {"barrel": o})
+
+
+## Phap tuyen o dung luc hai vat vua cham nhau, khong phai luc da lun vao nhau.
+func _normal(b: Ball, at: Vector2, reach_by: float) -> Vector2:
+	var end := b.at
+	if b.was.is_finite() and b.was.distance_to(b.at) < 1.5:
+		var d := b.at - b.was
+		var p := b.was - at
+		var aa := d.length_squared()
+		var bb := p.dot(d)
+		var cc := p.length_squared() - reach_by * reach_by
+		var root := bb * bb - aa * cc
+		if aa > 0.0001 and cc > 0.0 and root > 0.0:
+			end = b.was + d * clampf((-bb - sqrt(root)) / aa, 0.0, 1.0)
+	return (at - end).normalized() if at.distance_to(end) > 0.01 else b.vel.normalized()
+
+
+## Va cham dung dinh luat: dong luong bua mat di bang dong luong nguoi kia nhan duoc.
+## `mass` khoi luong ben kia, `spring` do nay (0 = dinh vao nhau, 1 = nay het). Tra ve van toc truyen cho ben kia.
+func _collide(b: Ball, n: Vector2, mass: float, spring: float) -> Vector2:
+	var iron := IRON / maxf(0.2, float(kit.get("keep", 1.0)))
+	var into := maxf(b.vel.dot(n), b.vel.length() * 0.3)
+	var push := (1.0 + spring) * into / (1.0 / iron + 1.0 / mass)
+	var slide := b.vel - n * b.vel.dot(n)
+	var drag_by := minf(RUB * push, slide.length() / (1.0 / iron + 1.0 / mass) * 0.5)
+	var whole := n * push + slide.normalized() * drag_by
+	b.vel -= whole / iron
+	return whole / mass
 
 
 func _blow(b: Ball, f: Foe, v: float, out: Vector2) -> void:
 	f.cool_hit = 0.22
-	var way := (b.vel.normalized() + out * 0.7).normalized()
-	var spot := b.at + out * head()
+	var n := _normal(b, f.at, head() + f.size)
+	var spot := f.at - n * f.size
 	if f.boss:
 		f.cool_hit = 0.38
 		var weak := f.doing == Do.DAZE
@@ -479,13 +517,13 @@ func _blow(b: Ball, f: Foe, v: float, out: Vector2) -> void:
 			if v >= PLATE or weak and v >= SMASH:
 				_break_plate(f)
 			else:
-				_emit("clang", {"foe": f, "v": v, "at": spot})
-			b.vel = b.vel.bounce(out) * 0.7 if b.vel.dot(out) > 0.0 else b.vel
+				_emit("clang", {"foe": f, "v": v, "at": spot, "way": n})
+			_collide(b, n, f.weight * 6.0, 0.65)
 			_damage(f, v * 0.4 * power(), Vector2.ZERO, 0.0)
 			return
 		if f.doing == Do.WHIRL and v < 21.0:
 			b.vel = out * -12.0
-			_emit("clang", {"foe": f, "v": v, "at": spot})
+			_emit("clang", {"foe": f, "v": v, "at": spot, "way": n})
 			return
 		if "grab" in traits and not weak and v < 15.0 and f.grip <= 0.0 and f.doing == Do.WALK:
 			b.held = f
@@ -494,21 +532,20 @@ func _blow(b: Ball, f: Foe, v: float, out: Vector2) -> void:
 			f.grip = 9.0
 			_emit("grabbed", {"foe": f})
 			return
-		b.vel = b.vel.bounce(out) * 0.75 if b.vel.dot(out) > 0.0 else b.vel
-		_emit("smash" if weak else "clang", {"foe": f, "v": v, "at": spot})
-		_damage(f, v * 3.6 * power() * (1.5 if weak else 0.35), way * v * 0.1, 0.0)
+		_collide(b, n, f.weight * 6.0, 0.65)      # trum dung tru vung: bua doi nguoc ra
+		_emit("smash" if weak else "clang", {"foe": f, "v": v, "at": spot, "way": n})
+		_damage(f, v * 3.6 * power() * (1.5 if weak else 0.35), Vector2.ZERO, 0.0)
 		return
 	if f.shell > 0.0 and v < f.shell - float(kit.get("crack", 0.0)):
-		b.vel = b.vel.bounce(out) * 0.6 if b.vel.dot(out) > 0.0 else b.vel * 0.7
-		f.vel = way * 3.0
-		_emit("clang", {"foe": f, "v": v, "at": spot})
+		f.vel = _collide(b, n, f.weight * 6.0, 0.7).limit_length(4.0)
+		_emit("clang", {"foe": f, "v": v, "at": spot, "way": n})
 		return
 	if f.shell > 0.0:
 		f.shell = 0.0
 		_emit("cracked", {"foe": f})
-	b.vel *= 1.0 - 0.09 * f.weight * float(kit.get("keep", 1.0))
-	_emit("smash", {"foe": f, "v": v, "at": spot})
-	_damage(f, v * 3.2 * power(), way * v * 0.95 / sqrt(f.weight), 3.5 + v * 0.2)
+	var gained := _collide(b, n, f.weight, 0.3)
+	_emit("smash", {"foe": f, "v": v, "at": spot, "way": gained.normalized()})
+	_damage(f, v * 3.2 * power(), gained, 2.8 + gained.length() * 0.25)
 	if taken.has("damage") and v >= SMASH:
 		_explode(spot, 1.5 + 0.4 * taken.damage, 22.0 * taken.damage, false)
 	elif kit.get("burn", 0.0) > 0.0 and v >= SMASH:
@@ -554,6 +591,7 @@ func _launch(f: Foe, vel: Vector2, rise: float) -> void:
 	f.rise = rise
 	f.high = maxf(f.high, 0.0)
 	f.doing = Do.FLY
+	f.hops = 0
 
 
 func _explode(at: Vector2, r: float, amount: float, big := true) -> void:
@@ -568,7 +606,7 @@ func _explode(at: Vector2, r: float, amount: float, big := true) -> void:
 			f.shell = 0.0
 			if f.plates > 0:
 				_break_plate(f)
-		_damage(f, amount * (0.5 if f.boss else 1.0), d.normalized() * 8.0 / sqrt(f.weight), 6.5)
+		_damage(f, amount * (0.5 if f.boss else 1.0), d.normalized() * minf(14.0, 9.5 * (1.3 - 0.6 * d.length() / r) / f.weight), 7.5 / sqrt(maxf(1.0, f.weight)))
 	if big:
 		for o: Barrel in barrels:
 			if o.fuse < 0.0 and o.at.distance_to(at) < r:
@@ -636,7 +674,13 @@ func _live(f: Foe) -> void:
 			return
 		Do.DOWN, Do.DAZE:
 			f.left -= DT
+			if f.doing == Do.DOWN:           # truot not tren san roi moi dung
+				f.vel *= exp(-7.0 * DT)
+				f.at.x = clampf(f.at.x + f.vel.x * DT, -WALL, WALL) if absf(f.at.x) <= WALL else f.at.x
+				f.at.y += f.vel.y * DT
 			if f.left <= 0.0:
+				if f.doing == Do.DOWN:
+					f.vel = Vector2.ZERO
 				f.doing = Do.WALK
 				f.wait = maxf(f.wait, float(f.def.get("rest", 2.2)))
 			return
@@ -849,7 +893,8 @@ func _slow_chain(f: Foe) -> Ball:
 
 func _cut(b: Ball, f: Foe) -> void:
 	b.loose = true
-	b.vel = (b.at - an).normalized() * 6.0
+	if b.vel.length() < 4.0:              # xich dut thi bua bay thang theo da dang co (tiep tuyen), dang dung thi bat nhe ra
+		b.vel += (b.at - an).normalized() * 4.0
 	_emit("snapped", {"foe": f, "at": b.at})
 
 
@@ -973,6 +1018,11 @@ func _fly(f: Foe) -> void:
 	f.at += f.vel * DT
 	f.high += f.rise * DT
 	f.rise -= FALL * DT
+	if absf(f.at.x) > WALL and f.high < 1.5 and f.was.is_finite() and absf(f.was.x) <= WALL and f.vel.x * f.at.x > 0.0:
+		f.at.x = signf(f.at.x) * WALL        # dap vao tuong thi doi lai
+		if absf(f.vel.x) > 5.0:
+			_emit("bump", {"foe": f, "v": absf(f.vel.x), "at": f.at, "way": Vector2(-signf(f.at.x), 0)})
+		f.vel.x *= -0.4
 	var v := f.vel.length()
 	if f.high < 1.5 and v > 4.0:         # van vao ai thi nguoi do cung bay
 		for o: Foe in foes.duplicate():
@@ -986,20 +1036,28 @@ func _fly(f: Foe) -> void:
 			_cause = "bowl"
 			if o.boss:
 				_damage(o, v * 1.5, Vector2.ZERO, 0.0)
-				f.vel = f.vel * -0.3
-			else:
-				_damage(o, v * 2.2 * sqrt(f.weight), f.vel * 0.75 * minf(1.3, sqrt(f.weight / o.weight)), 2.5 + v * 0.18)
-				f.vel *= 0.7
+			var way := (o.at - f.at).normalized() if o.at != f.at else f.vel.normalized()
+			var mass := o.weight * (6.0 if o.boss else 1.0)
+			var push := 1.35 * maxf(f.vel.dot(way), v * 0.3) / (1.0 / f.weight + 1.0 / mass)
+			f.vel -= way * push / f.weight
+			if not o.boss:
+				_damage(o, v * 2.2 * sqrt(f.weight), way * push / mass + f.vel * 0.25, 2.5 + push / mass * 0.22)
 			_cause = "hit"
 	if f.high > 0.0:
 		return
 	f.high = 0.0
+	if f.rise < -3.6 and f.hops < 2 and not (f.bomb and f.dead):      # roi manh thi nay len, moi lan nay mat bot da
+		f.hops += 1
+		f.rise *= -0.36
+		f.vel *= 0.62
+		_emit("bump", {"foe": f, "v": absf(f.rise) * 2.0, "at": f.at, "way": Vector2.ZERO})
+		return
 	if f.dead:
 		_bury(f)
 		return
-	f.vel = Vector2.ZERO
+	f.vel *= 0.6
 	f.doing = Do.DOWN
-	f.left = 0.55
+	f.left = 0.45
 	_emit("land", {"foe": f})
 
 

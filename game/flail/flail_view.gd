@@ -5,6 +5,7 @@ extends BattleView
 const Sim := preload("res://game/flail/flail_sim.gd")
 const Fx := preload("res://game/siege/fx.gd")
 const Trail := preload("res://game/flail/trail.gd")
+const Rope := preload("res://game/flail/rope.gd")
 const LINKS := 26
 const FIRE := Color(1.0, 0.45, 0.14)
 ## Linh dung lai hinh cua linh khac, them do cam tay
@@ -43,7 +44,11 @@ var _picks := {}
 var _find: Label3D                       ## "NHAT BUA!" tren qua bua bi dut xich
 var _find_ring: MeshInstance3D
 var _ahead := 0.0                        ## 0..1: khung nay nam o dau giua hai nhip cua luat
-var _sag: Array[float] = []
+var _ropes: Array[Rope] = []
+var _twist: Array[float] = []            ## toc do xoan cua dau bua quanh day xich
+var _kicks := {}                         ## id -> [do nghieng, toc do]: bat nguoi ra khi an don ma khong nga
+var _tumble := {}                        ## id -> [truc, goc]: lon vong theo huong bay
+var _punch := Vector2.ZERO               ## camera giat theo huong cu danh
 var _gait := 0.0
 var _hum := 0.0
 var _coal_quad: QuadMesh
@@ -273,7 +278,8 @@ func _add_ball() -> void:
 	add_child(n)
 	_chains.append(line)
 	_roll.append(0.0)
-	_sag.append(0.0)
+	_ropes.append(Rope.new())
+	_twist.append(0.0)
 
 
 func _say(id: String, pitch := 1.0, db := 0.0, every := 45) -> void:
@@ -332,8 +338,10 @@ func react(ev: Dictionary) -> void:
 		"clang":
 			var p := spot(ev.at, 1.0)
 			fx.play("clash", p, 2.6, 0.26, {"roll": randf() * TAU})
+			fx.burst("sparks", p, 0.8, -_flat(ev.way))        # tia lua bat nguoc ve phia bua
+			_kick(ev.foe, ev.way, ev.v * 0.35)
+			_jolt(-ev.way, 0.10)
 			_say("gate", randf_range(1.5, 1.8), -5.0, 90)
-			shake(0.1)
 		"cracked":
 			popup("VỠ GIÁP!", spot(ev.foe.at, 2.4), TEAL, 95)
 			fx.burst("chips", spot(ev.foe.at, 0.8), 1.2)
@@ -348,6 +356,13 @@ func react(ev: Dictionary) -> void:
 			_say("strike", randf_range(1.4, 1.7), -8.0, 70)
 		"kill":
 			_mark(ev.foe)
+		"bump":
+			var hard := clampf(ev.v / 12.0, 0.15, 1.0)
+			fx.burst("dust", spot(ev.at, 0.2), 0.35 + 0.5 * hard, _flat(ev.way))
+			if ev.way != Vector2.ZERO:
+				fx.burst("chips", spot(ev.at, 0.7), 0.6 + 0.5 * hard, _flat(ev.way))
+				_jolt(-ev.way, 0.08 * hard)
+			_say("strike", randf_range(1.45, 1.75), -16.0 + 7.0 * hard, 90)
 		"blast":
 			_blast(ev)
 		"land":
@@ -489,6 +504,22 @@ func _ground_hit(p: Vector2, size: float) -> void:
 	fx.burst("chips", spot(p), 1.0)
 
 
+func _flat(way: Vector2) -> Vector3:
+	return Vector3(way.x, 0, way.y)
+
+
+## Nguoi trung don bat nghieng theo huong luc roi tu bat lai nhu lo xo; cang nang cang it nghieng.
+func _kick(f: Sim.Foe, way: Vector2, force: float) -> void:
+	var k: Array = _kicks.get(f.id, [Vector2.ZERO, Vector2.ZERO])
+	k[1] = (k[1] + way * force * 2.2 / sqrt(maxf(1.0, f.weight * 0.5))).limit_length(9.0)
+	_kicks[f.id] = k
+
+
+func _jolt(way: Vector2, amount: float) -> void:
+	if Progress.shake:
+		_punch = (_punch + way * amount).limit_length(0.22)
+
+
 ## Bui xo ra thanh vong tu mep don giam.
 func _ring_of_dust(p: Vector2, r: float) -> void:
 	for i in 9:
@@ -504,9 +535,12 @@ func _smash(ev: Dictionary) -> void:
 	fx.play("clash", p, 1.6 + 1.8 * hard, 0.24, {"roll": randf() * TAU})
 	if v >= Sim.SMASH:
 		fx.play("shock", spot(ev.at, 0.08), 2.2 + 2.4 * hard, 0.32, {"way": Fx.FLAT, "start": 0.3})
-		fx.burst("chips", p, 0.7)
-	fx.burst("dust", spot(ev.at), 0.5 + 0.4 * hard)
-	shake(0.03 + 0.09 * hard)
+		fx.burst("chips", p, 0.5 + 0.4 * hard, _flat(ev.way))
+	fx.burst("sparks", p, 0.5 + 0.5 * hard, _flat(ev.way))
+	fx.burst("dust", spot(ev.at), 0.5 + 0.4 * hard, _flat(ev.way))
+	_kick(ev.foe, ev.way, v * 0.4)
+	_jolt(ev.way, 0.05 + 0.10 * hard)
+	_twist[0] += (8.0 + 10.0 * hard) * (1.0 if randf() < 0.5 else -1.0)      # dau bua xoan di sau cu va
 	_say("strike", randf_range(0.85, 1.05) + 0.25 * (1.0 - hard), -6.0 + 6.0 * hard, 55)
 	if v >= Sim.SMASH:                       # moi loai bua mot mau tieng them vao
 		match weapon:
@@ -540,7 +574,9 @@ func _gone(f: Sim.Foe) -> void:
 		return
 	_views.erase(f.id)
 	_spin.erase(f.id)
-	v.rotation = Vector3(0, randf() * TAU, 0)
+	_tumble.erase(f.id)
+	_kicks.erase(f.id)
+	v.basis = Basis(Vector3.UP, randf() * TAU)
 	v.position = spot(f.at)
 	fx.burst("dust", v.position, 0.5)
 	v.squash()
@@ -567,7 +603,8 @@ func tick(delta: float, ahead: float, moving: bool) -> void:
 	_hum += delta
 	_shake = move_toward(_shake, 0.0, delta * 0.9)
 	_look = _look.lerp(Vector3(war.an.x * 0.10, 0, (war.an.y + 2.0) * 0.05), 1.0 - exp(-4.0 * delta))
-	camera.position = _cam_home + _look + camera.global_basis * Vector3(sin(_hum * 47.0) + 0.5 * sin(_hum * 81.0), sin(_hum * 59.0 + 1.0) + 0.5 * sin(_hum * 93.0), 0) * _shake * 0.4
+	_punch *= exp(-11.0 * delta)
+	camera.position = _cam_home + _look + _flat(_punch) + camera.global_basis * Vector3(sin(_hum * 47.0) + 0.5 * sin(_hum * 81.0), sin(_hum * 59.0 + 1.0) + 0.5 * sin(_hum * 93.0), 0) * _shake * 0.4
 
 
 ## Cho ve o giua hai nhip cua luat. Nhay xa (moi hien ra, bi keo ve) thi ve ngay cho moi.
@@ -676,8 +713,11 @@ func _sweep(all: Dictionary, live: Dictionary) -> void:
 			all.erase(id)
 
 
+## Cho nam xich: dung long ban tay phai cua model.
 func hand() -> Vector3:
-	return an.position + Vector3(sin(_an_face) * 0.45, 1.25, cos(_an_face) * 0.45)
+	var bones := an._skeleton
+	var palm := bones.get_bone_global_pose(bones.find_bone("RightHand"))
+	return bones.global_transform * (palm.origin + palm.basis.y.normalized() * 0.06)
 
 
 func _show_an(delta: float, moving: bool) -> void:
@@ -709,25 +749,23 @@ func _show_ball(i: int, delta: float) -> void:
 	var v := b.vel.length()
 	var heat := clampf((v - 5.0) / (Sim.SMASH * 1.55 - 5.0), 0.0, 1.0)
 	var size := 1.28 * war.head() / Sim.HEAD
-	var at := spot(between(b.was, b.at), 0.35 * size + 0.55 * clampf(v / 14.0, 0.0, 1.0))
+	var at := spot(between(b.was, b.at), 0.35 * size + 0.55 * clampf(v / 14.0, 0.0, 1.0) + 1.2 * smoothstep(4.0, 4.9, absf(b.at.x)))
 	var grip := hand()
 	# dau xich cua bua luon quay ve phia tay An
 	var up := (grip - at).normalized()
 	up = up.lerp(Vector3.UP, 0.25).normalized()
-	_roll[i] += v * delta * 0.2
+	_twist[i] *= exp(-5.0 * delta)
+	_roll[i] += (v * 0.12 + _twist[i]) * delta
 	var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
 	h.global_transform = Transform3D(Basis(side, up, side.cross(up)).rotated(up, _roll[i]).scaled(Vector3.ONE * size), at)
 	_trails[i].wide = war.head() * 0.95
 	_trails[i].feed(at, heat, delta)
-	if b.loose:                          # dut xich: con lai mot doan ngan tren tay
-		_draw_chain(_chains[i], grip, grip + Vector3(0.3, -1.0, 0.2), 1.2, 0.0)
-	else:
-		var end := at + up * 0.62 * size
-		var gap := grip.distance_to(end)
-		# quay nhanh thi xich cang thang; do vong doi tu tu, khong rung theo tung khung
-		var want := sqrt(maxf(0.0, b.len * b.len - gap * gap)) * 0.45 * (1.0 - 0.85 * clampf(v / 12.0, 0.0, 1.0))
-		_sag[i] = lerpf(_sag[i], want, 1.0 - exp(-10.0 * delta))
-		_draw_chain(_chains[i], grip, end, b.len, _sag[i])
+	var rope := _ropes[i]
+	rope.cut = Rope.N / 2 if b.loose else -1
+	# do dai that cua xich: tu tay toi khoen bua khi bua vang het tam
+	var level := b.len - 0.45 - 0.56 * size
+	rope.pull(grip, at + up * 0.62 * size, sqrt(level * level + 0.36) * 1.03, LANE_Y + 0.08, delta)
+	_draw_chain(_chains[i], rope, b.len)
 	if i == 0:
 		_whoosh -= delta * v
 		if v > 11.0 and _whoosh <= 0.0:      # moi nua vong mot tieng gio
@@ -737,16 +775,17 @@ func _show_ball(i: int, delta: float) -> void:
 		fx.burst("dust", spot(b.at), 0.3)
 
 
-## Xich cang thi thang, chung thi vong xuong dat.
-func _draw_chain(line: MultiMesh, from: Vector3, to: Vector3, full: float, sag: float) -> void:
-	var link := 0.2 * 1.5 * 0.72
-	var n := clampi(ceili(full * 0.95 / link), 2, LINKS)      # so mat xich khong doi, xich khong nhap nhay
+## Cac mat xich noi theo day vat ly; cho dut thi bo trong.
+func _draw_chain(line: MultiMesh, rope: Rope, full: float) -> void:
+	var n := clampi(ceili(full * 0.95 / (0.2 * 1.5 * 0.72)), 2, LINKS)      # so mat xich khong doi, xich khong nhap nhay
 	line.visible_instance_count = n
-	var last := from
+	var last := rope.at(0.0)
 	for i in n:
-		var k := (i + 1.0) / n
-		var p := from.lerp(to, k) - Vector3(0, sag * 4.0 * k * (1.0 - k), 0)
-		p.y = maxf(p.y, LANE_Y + 0.08)
+		var p := rope.at((i + 1.0) / n)
+		if rope.cut >= 0 and int((i + 0.5) / n * Rope.N) == rope.cut:
+			line.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), p))
+			last = p
+			continue
 		var up := (last - p).normalized() if last.distance_to(p) > 0.001 else Vector3.UP
 		var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
 		var face := Basis(side, up, side.cross(up)) if i % 2 else Basis(side.cross(up), up, -side)
@@ -763,6 +802,8 @@ func _show_foe(f: Sim.Foe, delta: float, moving: bool) -> void:
 	(v.get_meta("disc") as Node3D).visible = f.high < 0.15 and f.doing != Sim.Do.FLY
 	var walk := moving and f.doing in [Sim.Do.WALK, Sim.Do.CHARGE]
 	v.animate(f.walked * 1.0 + f.id * 0.37, camera.global_basis, walk, delta)
+	if _tumble.has(f.id) or _kicks.has(f.id):      # khung truoc dang nghieng: dat lai cho thang roi moi tinh tiep
+		v.basis = Basis.IDENTITY
 	v.rotation.y = atan2(f.face.x, f.face.y)
 	if f.haste > 0.0 and moving and randf() < delta * 1.5:
 		fx.burst("dust", v.position, 0.25)
@@ -785,9 +826,13 @@ func _show_foe(f: Sim.Foe, delta: float, moving: bool) -> void:
 				if randf() < 0.35:
 					fx.burst("sparks", spot(bite, 1.0), 0.6)
 		Sim.Do.FLY:
-			_spin[f.id] = _spin.get(f.id, 0.0) + delta * (6.0 + f.vel.length() * 0.5) * (1.0 if f.dead or f.hp < f.max_hp else 0.0)
-			v.rotation.x = -_spin[f.id]
 			v._bar.visible = false
+			if f.dead or f.hp < f.max_hp:    # lon vong quanh truc vuong goc voi huong bay, dung nhu vat bi hat
+				var t: Array = _tumble.get(f.id, [Vector3.RIGHT, 0.0])
+				if f.vel.length() > 0.5 and t[1] == 0.0:
+					t[0] = Vector3.UP.cross(_flat(f.vel)).normalized()
+				t[1] += delta * (2.0 + f.vel.length() * 0.75)
+				_tumble[f.id] = t
 		Sim.Do.WIND:
 			v.rotation.x = -0.35 * (1.0 - f.left / f.full)
 		Sim.Do.TELL:
@@ -805,3 +850,29 @@ func _show_foe(f: Sim.Foe, delta: float, moving: bool) -> void:
 			_spin.erase(f.id)
 			v.rotation.x = lerp_angle(v.rotation.x, 0.0, 1.0 - exp(-12.0 * delta))
 			v.rotation.z = 0.0
+	_lean_back(v, f, delta)
+
+
+## Lon vong khi bay (quanh giua nguoi chu khong phai quanh ban chan) va bat nghieng khi an don.
+func _lean_back(v: EnemyView, f: Sim.Foe, delta: float) -> void:
+	var turn := Basis.IDENTITY
+	if _tumble.has(f.id):
+		var t: Array = _tumble[f.id]
+		if f.doing != Sim.Do.FLY:            # da roi xuong: lom com dung day
+			t[1] = lerp_angle(t[1], 0.0, 1.0 - exp(-9.0 * delta))
+			if absf(wrapf(t[1], -PI, PI)) < 0.03:
+				_tumble.erase(f.id)
+		turn = Basis(t[0], t[1])
+	if _kicks.has(f.id):
+		var k: Array = _kicks[f.id]
+		k[1] += (-150.0 * k[0] - 15.0 * k[1]) * minf(delta, 0.03)
+		k[0] = (k[0] + k[1] * minf(delta, 0.03)).limit_length(0.6)
+		if k[0].length() < 0.004 and k[1].length() < 0.05:
+			_kicks.erase(f.id)
+		elif f.doing != Sim.Do.FLY and k[0].length() > 0.001:
+			turn = Basis(Vector3.UP.cross(_flat(k[0])).normalized(), k[0].length()) * turn
+	if turn != Basis.IDENTITY:
+		var waist := v._height * (0.45 if f.doing == Sim.Do.FLY or _tumble.has(f.id) else 0.0)
+		v.basis = turn * Basis.from_euler(Vector3(0.0 if _tumble.has(f.id) else v.rotation.x, v.rotation.y, 0.0))
+		v.position += Vector3.UP * waist - v.basis.y * waist
+

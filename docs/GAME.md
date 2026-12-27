@@ -71,6 +71,7 @@ bash tools/godot.sh --path . res://game/battle/battle.tscn -- --level=20 --bot=g
 - Chữ từ cỡ 32 trở lên (khoảng 12sp), tương phản ít nhất 4,5. Riêng tên người nói trong cảnh truyện là 30.
 - Búa Xích phải mượt: không cho cả game đứng khung khi đập lính thường (quét đám đông sẽ thành giật cục), chỉ chậm lại một thoáng, cách nhau ít nhất 0,45 giây (`_soften` trong `flail.gd`).
 - Quãng ngón tay được chia đều cho từng nhịp của luật (`_feed`), hình vẽ nội suy giữa hai nhịp (`between` trong `flail_view.gd`). Vẽ vòng thì An đứng gần tâm (`CALM` trong `flail_sim.gd`).
+- Va chạm của Búa Xích theo động lượng: `_collide` trong `flail_sim.gd` (búa nặng `IRON` = 8, lính thường = 1). Muốn đổi cảm giác thì chỉnh khối lượng, độ nảy; đừng gán thẳng vận tốc. Dây xích là chuỗi điểm có quán tính trong `rope.gd`, chỉ để vẽ, không ảnh hưởng luật.
 - Bấm khi bẫy chưa đánh được thì phải có tiếng, rung và nút lắc (`_deny` trong `battle.gd`).
 - Nút PHANH tự báo GIỮ hoặc NHẢ kèm lý do, lấy từ `BattleSim.advice()`. Bài kiểm tra bắt buộc: làm theo lời báo thì đủ 3 sao ở cả 30 màn, và ở màn 2–5 không phanh phải thiệt rõ. Màn 1 không có phanh (`no_brake`).
 - Số tải trên sàn: xanh là đang kéo bẫy lên, đỏ là đang kéo bẫy tụt.

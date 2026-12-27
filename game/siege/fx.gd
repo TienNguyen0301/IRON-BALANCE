@@ -120,12 +120,16 @@ func _make(id: String, tex: Array, count: int, amount: int, life: float, speed: 
 
 
 ## Tung mot cum hat: bui, khoi, da vun, van go.
-func burst(id: String, at: Vector3, big := 1.0) -> void:
+## `way`: huong bi danh van di; de trong thi tung deu len tren.
+func burst(id: String, at: Vector3, big := 1.0, way := Vector3.ZERO) -> void:
 	var own: Array = _bursts[id]
 	var p: CPUParticles3D = own[0][own[1]]
 	own[1] = (own[1] + 1) % own[0].size()
 	p.position = at
 	p.scale = Vector3.ONE * big
+	var soft := id in ["dust", "smoke"]
+	p.direction = Vector3.UP if way == Vector3.ZERO else (way.normalized() + Vector3.UP * 0.45).normalized()
+	p.spread = (75.0 if soft else 48.0) if way == Vector3.ZERO else 30.0
 	p.restart()
 	p.emitting = true
 
