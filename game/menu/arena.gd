@@ -21,12 +21,12 @@ var table := "cups"                      ## bang xep hang dang mo
 # --- dau truong
 func duel() -> void:
 	m._root.add_child(UiKit.picture("bg_arena", 0.25))
-	m._header("Đấu trường", "home")
+	m._header("Xếp hạng", "home")
 	var d := Ranks.book()
 	var n := Ranks.cups()
 	var r := Ranks.of(n)
 	var tone: Color = Ranks.RANKS[r][2]
-	var v: VBoxContainer = m._scroll()
+	var v: VBoxContainer = m._scroll(_pages("arena"))
 	var badge := UiKit.icon("arena/rank_%d" % r, 380)
 	v.add_child(badge)
 	v.add_child(UiKit.center(UiKit.label("Hạng %s" % Ranks.RANKS[r][0], 64, tone, true)))
@@ -49,14 +49,12 @@ func duel() -> void:
 		t.add_child(UiKit.center(UiKit.label(str(o[1]), 52, o[2], true)))
 		t.add_child(UiKit.center(UiKit.label(o[0], 30, UiKit.MUTED)))
 		facts.add_child(p)
-	var go := UiKit.button("TÌM ĐỐI THỦ", fight, true)
+	var go := UiKit.button("TÌM ĐỐI THỦ" if Ranks.open() else "QUA MÀN %d ĐỂ MỞ" % Ranks.FROM, fight, true)
 	go.name = "Fight"
+	go.disabled = not Ranks.open()
 	go.custom_minimum_size.y = 180
 	go.add_theme_font_size_override("font_size", 56)
 	v.add_child(go)
-	var list := UiKit.button("Bảng xếp hạng", m.show_screen.bind("board"))
-	list.name = "Board"
-	v.add_child(list)
 	m.pages.title(v, "Các hạng")
 	for i in Ranks.RANKS.size():
 		var o: Array = Ranks.RANKS[i]
@@ -79,6 +77,22 @@ func duel() -> void:
 		v.add_child(p)
 
 
+## Hai the cua muc Xep hang: danh, va xem bang.
+func _pages(on: String) -> VBoxContainer:
+	var top := VBoxContainer.new()
+	top.add_theme_constant_override("separation", 14)
+	var r: HBoxContainer = m.pages.row()
+	top.add_child(r)
+	for o: Array in [["arena", "Đấu hạng"], ["board", "Bảng xếp hạng"]]:
+		var b := UiKit.button(o[1], m.show_screen.bind(o[0]), on == o[0])
+		b.name = "Page_" + o[0]
+		b.custom_minimum_size.y = 104
+		b.add_theme_font_size_override("font_size", 38)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.add_child(b)
+	return top
+
+
 func fight() -> void:
 	m._popup().add_child(UiKit.center(UiKit.label("Đang ra sân…", 60, UiKit.AMBER, true)))
 	for k in 2:
@@ -92,17 +106,16 @@ func board() -> void:
 	m._header("Xếp hạng", "home")
 	var list := Ranks.board(table)
 	var unit: String = {"cups": "", "endless": "đợt", "stars": "sao"}[table]
-	var top := VBoxContainer.new()
-	top.add_theme_constant_override("separation", 14)
+	var top := _pages("board")
 	var tabs: HBoxContainer = m.pages.row()
 	top.add_child(tabs)
-	for o: Array in [["cups", "Đấu trường"], ["endless", "Vô tận"], ["stars", "Sao"]]:
+	for o: Array in [["cups", "Đấu hạng"], ["endless", "Vô tận"], ["stars", "Sao"]]:
 		var b := UiKit.button(o[1], func() -> void:
 			table = o[0]
 			m.show_screen("board"), table == o[0])
 		b.name = "Table_" + o[0]
-		b.custom_minimum_size.y = 104
-		b.add_theme_font_size_override("font_size", 36)
+		b.custom_minimum_size.y = 88
+		b.add_theme_font_size_override("font_size", 32)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tabs.add_child(b)
 	# buc: nhi, nhat, ba

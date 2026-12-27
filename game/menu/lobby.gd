@@ -3,7 +3,6 @@ extends RefCounted
 
 const Meta := preload("res://game/flail/meta.gd")
 const Shop := preload("res://game/flail/shop.gd")
-const Ranks := preload("res://game/flail/ranks.gd")
 const Modes := preload("res://game/flail/modes.gd")
 const Campaign := preload("res://game/flail/campaign.gd")
 const Crew := preload("res://game/flail/crew.gd")
@@ -25,8 +24,8 @@ func home() -> void:
 	var logo := UiKit.icon("logo", 0)
 	logo.name = "Logo"
 	m._place(logo, Rect2(size.x * 0.5 - 300, top + 146, 600, 345))
-	var play_y := size.y - 478.0
-	var floor_y := play_y - 150.0            # chan nguoi dung khoang nay
+	var play_y := size.y - 262.0 - 52.0 - 168.0
+	var floor_y := play_y - 84.0            # chan nguoi dung khoang nay
 	var frame := SubViewportContainer.new()
 	frame.stretch = true
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -43,7 +42,7 @@ func home() -> void:
 	# trai: viec moi ngay
 	var y := top + 500.0
 	var i := 0
-	for o: Array in [["quests", "relic/quest", "Nhiệm vụ", dots.quests, "quests"], ["gift", "relic/chest", "Quà ngày", dots.market, "market"], ["board", "arena/podium", "Xếp hạng", 0, "board"]]:
+	for o: Array in [["quests", "relic/quest", "Nhiệm vụ", dots.quests, "quests"], ["gift", "relic/chest", "Quà ngày", dots.market, "market"], ["board", "arena/podium", "Xếp hạng", 0, "arena"]]:
 		var b := UiKit.image_button(o[1], o[2], m.show_screen.bind(o[4]))
 		b.name = "Side_" + o[0]
 		m._place(b, Rect2(20, y + i * 214, 190, 200))
@@ -54,25 +53,23 @@ func home() -> void:
 	for sku: String in _offers():
 		_banner(sku, Rect2(size.x - 256, y + i * 262, 236, 248))
 		i += 1
-	# ten nguoi dang dung
-	var who: Dictionary = Crew.HEROES[Crew.hero()]
-	var tag := UiKit.button("%s  ·  %s" % [who.name, Campaign.WEAPONS[Campaign.weapon()].name], m.show_screen.bind("crew"), false)
-	tag.name = "Crew"
-	tag.add_theme_font_size_override("font_size", 34)
-	m._place(tag, Rect2(size.x * 0.5 - 300, play_y - 112, 600, 98))
-	m.dot(tag, dots.crew)
-	# choi
-	var open := Ranks.open()
-	var duel := UiKit.button("ĐẤU\n%d điểm" % Ranks.cups() if open else "ĐẤU\nqua màn %d" % Ranks.FROM, m.show_screen.bind("arena"))
-	duel.name = "Duel"
-	duel.add_theme_font_size_override("font_size", 40)
-	duel.disabled = not open
-	m._place(duel, Rect2(20, play_y, 400, 196))
+	# cham vao nguoi thi mo trang Nhan vat
+	var body := Button.new()
+	body.name = "Crew"
+	body.flat = true
+	body.focus_mode = Control.FOCUS_NONE
+	for state: String in ["normal", "hover", "pressed"]:
+		body.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	body.pressed.connect(func() -> void:
+		Sfx.play("tap")
+		m.show_screen("crew"))
+	m._place(body, Rect2(230, floor_y - 640.0, 580, 640))
+	# mot nut choi duy nhat; dau hang nam trong muc Xep hang
 	var next: int = m._next_level()
-	var play := UiKit.button("MÀN %d\n%s" % [next, Campaign.levels()[next - 1].title], m._open_level.bind(next), true)
+	var play := UiKit.button("MÀN %d" % next, m._open_level.bind(next), true)
 	play.name = "Play"
-	play.add_theme_font_size_override("font_size", 46)
-	m._place(play, Rect2(434, play_y, size.x - 454, 196))
+	play.add_theme_font_size_override("font_size", 64)
+	m._place(play, Rect2(size.x * 0.5 - 310, play_y, 620, 168))
 	# nam the o day
 	var bar := ColorRect.new()
 	bar.color = Color(UiKit.INK, 0.92)
