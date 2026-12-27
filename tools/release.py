@@ -23,7 +23,7 @@ def godot(*a, env=None):
     r = subprocess.run(["bash", "tools/godot.sh", "--headless", "--path", ".", *a], capture_output=True, env=env)
     out = (r.stdout + r.stderr).decode(errors="replace"); bad = [l for l in out.splitlines() if re.search(r"ERROR|SCRIPT", l) and "Storing" not in l]
     if r.returncode or bad:
-        sys.exit("Godot loi:\n" + "\n".join(bad[:15] or out.splitlines()[-15:]))
+        sys.exit("Godot loi:\n" + "\n".join([l for l in out[out.find("ERROR"):].splitlines() if l.strip() and "Storing" not in l][:20]))
 
 
 def sha(b):
