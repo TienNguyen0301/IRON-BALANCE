@@ -2,6 +2,7 @@ class_name SimBot
 ## Nguoi choi gia lap de do do kho.
 ## idle: khong lam gi. basic: khong bao gio phanh, danh ngay khi co muc tieu.
 ## good: khoa san khi lech nguoc, cho dia dich dong nhat roi moi danh, trong moi cum cung luc.
+## guided: chi giu / nha phanh theo loi bao tren nut. nobrake: danh gioi nhu good nhung khong bao gio cham phanh.
 ## casual: nghi nhu good nhung moi 0,3 giay moi ngo toi mot cum, giong nguoi co mot ngon tay.
 
 
@@ -28,10 +29,10 @@ static func act(sim: BattleSim, kind: String) -> void:
 				if absf(e.s - m.strike) < 0.6 or m.kind == "ballista":
 					sim.fire(m.id)
 		else:
-			_run(sim, m)
+			_run(sim, m, kind)
 
 
-static func _run(sim: BattleSim, m: BattleSim.Machine) -> void:
+static func _run(sim: BattleSim, m: BattleSim.Machine, kind: String) -> void:
 	var dir := 1.0 if m.side == BattleSim.LEFT else -1.0
 	var push: float = (m.loads[0] - m.loads[1]) * dir
 	var x := m.x * dir
@@ -47,6 +48,11 @@ static func _run(sim: BattleSim, m: BattleSim.Machine) -> void:
 		_aim(sim, m)
 	if m.warned > 0.0 and m.warned < 0.7:
 		hold = true
+	if kind == "guided":
+		var say := sim.advice(m)[0]
+		hold = say == "hold" or say == "" and m.braked
+	elif kind == "nobrake":
+		hold = false
 	sim.set_brake(hold, m.id)
 
 

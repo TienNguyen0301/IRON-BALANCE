@@ -186,12 +186,21 @@ func test_restart_is_clean() -> void:
 func test_tutorial_script() -> void:
 	var s := BattleSim.new(GameData.level(1), types)
 	while not s.over() and s.wave == 0 and s.kills == 0:
-		var on: float = s.machine.loads[0]
-		s.set_brake(s.fires == 0 and s.machine.trap != BattleSim.Trap.READY and (on >= 1.0 and on < 2.0) and s.machine.x < 0.1)
 		if s.machine.trap == BattleSim.Trap.READY and s.targets() >= 3:
 			s.fire()
 		s.step()
 	ok(s.kills == 3 and s.gate_hp == s.gate_max, "huong dan man 1 dan toi combo 3 (duoc %d)" % s.kills)
+	s = BattleSim.new(GameData.level(2), types)
+	var said: Array[String] = []
+	while not s.over() and s.wave == 0 and s.kills == 0:
+		var say := s.advice()[0]
+		if say != "" and (said.is_empty() or said.back() != say):
+			said.append(say)
+		s.set_brake(say == "hold" or say == "" and s.machine.braked)
+		if s.machine.trap == BattleSim.Trap.READY and s.targets() >= 5:
+			s.fire()
+		s.step()
+	ok(said.slice(0, 2) == ["hold", "release"] and s.kills >= 5, "man 2 day giu roi nha, mot bua ha ca dam (duoc %d)" % s.kills)
 
 
 ## Tran nhieu cum dung bo cuc that, dich do tay vao.
@@ -327,7 +336,7 @@ func test_levels() -> void:
 		ok(level.id == n and level.waves.size() == 5, "man %d du 5 dot" % n)
 		var line := "man %2d" % n
 		var res := {}
-		for kind in ["idle", "basic", "casual", "good"]:
+		for kind in ["idle", "basic", "casual", "good", "guided", "nobrake"]:
 			var s := SimBot.play(level, types, kind)
 			res[kind] = s
 			line += " | %s: %s %3ds cong %3d combo %d dap %d/%d dut %d sao %d" % [kind, "THANG" if s.phase == BattleSim.Phase.WON else "thua ", s.tick * BattleSim.DT, s.gate_hp, s.best_combo, s.fires - s.misses, s.fires, s.breaks, s.stars().count(true)]
@@ -337,4 +346,6 @@ func test_levels() -> void:
 		ok(n > 1 or res.basic.phase == BattleSim.Phase.WON, "man 1: nguoi moi choi don gian van thang")
 		ok(res.casual.phase == BattleSim.Phase.WON, "man %d: nguoi choi thuong thang duoc khi chua nang cap" % n)
 		ok(res.good.stars().count(true) == 3, "man %d: choi tot phai duoc 3 sao" % n)
+		ok(res.guided.stars().count(true) == 3, "man %d: lam theo loi bao tren nut phanh thi du 3 sao" % n)
+		ok(n not in [2, 3, 4, 5] or res.nobrake.gate_hp <= res.guided.gate_hp - 40.0, "man %d: phanh phai co ich ro rang" % n)
 		ok(res.good.tick * BattleSim.DT > 90 and res.good.tick * BattleSim.DT < 285, "man %d dai 1,5-4,75 phut" % n)

@@ -1,14 +1,17 @@
 {
-  "id": 3, "title": "Bước chân lệch nhịp", "gate_hp": 100, "load_side": "L",
+  "id": 3,
+  "title": "Bước chân lệch nhịp",
+  "gate_hp": 200,
+  "load_side": "L",
   "goal": {"type": "gate", "value": 0.7, "text": "Cổng còn từ 70% máu"},
   "tutorial": [
     {"when": "enemy", "value": "runner", "wait": "tap", "text": "Lính nhanh vượt qua vòng đánh rất gấp và gần như không nạp được búa.\nĐể dành một lần đập cho chúng."}
   ],
   "waves": [
     [{"t": 0, "type": "foot", "lane": "L", "n": 3, "gap": 0.8}, {"t": 5.2, "type": "runner", "lane": "R", "n": 2, "gap": 0.5}],
-    [{"t": 0, "type": "armored", "lane": "L", "n": 1, "gap": 0.8}, {"t": 9.5, "type": "runner", "lane": "R", "n": 3, "gap": 0.5}],
+    [{"t": 0, "type": "armored", "lane": "R", "n": 1, "gap": 0.8}, {"t": 3.4, "type": "foot", "lane": "L", "n": 5, "gap": 0.7}, {"t": 11.2, "type": "runner", "lane": "L", "n": 3, "gap": 0.4}],
     [{"t": 0, "type": "foot", "lane": "L", "n": 3, "gap": 0.8}, {"t": 5.6, "type": "runner", "lane": "L", "n": 2, "gap": 0.5}, {"t": 11, "type": "foot", "lane": "L", "n": 3, "gap": 0.8}],
-    [{"t": 0, "type": "armored", "lane": "L", "n": 1, "gap": 0.8}, {"t": 3.5, "type": "foot", "lane": "R", "n": 2, "gap": 0.8}, {"t": 9.7, "type": "runner", "lane": "R", "n": 3, "gap": 0.4}],
+    [{"t": 0, "type": "armored", "lane": "R", "n": 1, "gap": 0.8}, {"t": 4.9, "type": "foot", "lane": "L", "n": 4, "gap": 0.7}, {"t": 10.7, "type": "runner", "lane": "R", "n": 3, "gap": 0.4}, {"t": 15.4, "type": "foot", "lane": "L", "n": 4, "gap": 0.7}],
     [{"t": 0, "type": "armored", "lane": "L", "n": 1, "gap": 0.8}, {"t": 3.5, "type": "foot", "lane": "L", "n": 3, "gap": 0.8}, {"t": 9.7, "type": "runner", "lane": "R", "n": 3, "gap": 0.4}, {"t": 16, "type": "foot", "lane": "L", "n": 4, "gap": 0.7}, {"t": 21.8, "type": "runner", "lane": "R", "n": 3, "gap": 0.4}]
   ]
 }

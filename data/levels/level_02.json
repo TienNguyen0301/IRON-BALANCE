@@ -1,14 +1,19 @@
 {
-  "id": 2, "title": "Nặng và nhẹ", "gate_hp": 100, "load_side": "L",
+  "id": 2,
+  "title": "Nặng và nhẹ",
+  "gate_hp": 200,
+  "load_side": "L",
   "goal": {"type": "combo", "value": 3, "text": "Hạ 3 địch trong một lần đập"},
   "tutorial": [
-    {"when": "load", "value": 1, "wait": "tap", "text": "So hai con số trên sàn: bên nào nặng hơn sẽ đi xuống.\nSàn phải nặng hơn thì GIỮ PHANH, đừng để búa tụt."}
+    {"when": "hold", "value": 0, "wait": "hold", "text": "Tên giáp nặng bên PHẢI sẽ kéo búa TỤT xuống.\nGIỮ PHANH để khóa sàn lại!"},
+    {"when": "release", "value": 0, "wait": "release", "text": "Lính đã lên sàn TRÁI, bên này nặng hơn rồi.\nNHẢ PHANH cho búa lên!"},
+    {"when": "ready", "value": 0, "wait": "tap", "text": "Khi cần, nút PHANH tự báo GIỮ hoặc NHẢ.\nKhông báo gì thì cứ để yên."}
   ],
   "waves": [
+    [{"t": 0, "type": "armored", "lane": "R", "n": 1, "gap": 0.8}, {"t": 3.5, "type": "foot", "lane": "L", "n": 5, "gap": 0.7}],
     [{"t": 0, "type": "armored", "lane": "L", "n": 1, "gap": 0.8}, {"t": 4, "type": "foot", "lane": "R", "n": 2, "gap": 0.8}],
-    [{"t": 0, "type": "foot", "lane": "R", "n": 2, "gap": 0.8}, {"t": 1.2, "type": "foot", "lane": "L", "n": 4, "gap": 0.7}],
-    [{"t": 0, "type": "armored", "lane": "L", "n": 1, "gap": 0.8}, {"t": 3.5, "type": "foot", "lane": "R", "n": 3, "gap": 0.8}],
+    [{"t": 0, "type": "armored", "lane": "R", "n": 1, "gap": 0.8}, {"t": 5.3, "type": "foot", "lane": "L", "n": 4, "gap": 0.7}, {"t": 13.1, "type": "foot", "lane": "L", "n": 4, "gap": 0.7}],
     [{"t": 0, "type": "foot", "lane": "L", "n": 4, "gap": 0.7}, {"t": 8, "type": "armored", "lane": "L", "n": 1, "gap": 0.8}, {"t": 12.8, "type": "foot", "lane": "R", "n": 3, "gap": 0.8}],
-    [{"t": 0, "type": "armored", "lane": "L", "n": 2, "gap": 1.8}, {"t": 4.5, "type": "foot", "lane": "R", "n": 3, "gap": 0.8}, {"t": 15, "type": "foot", "lane": "L", "n": 4, "gap": 0.7}, {"t": 16, "type": "foot", "lane": "R", "n": 2, "gap": 0.8}]
+    [{"t": 0, "type": "armored", "lane": "R", "n": 1, "gap": 0.8}, {"t": 4.4, "type": "foot", "lane": "L", "n": 5, "gap": 0.7}, {"t": 13.4, "type": "foot", "lane": "L", "n": 3, "gap": 0.7}]
   ]
 }

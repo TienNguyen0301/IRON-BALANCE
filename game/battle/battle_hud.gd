@@ -102,6 +102,9 @@ func layout() -> void:
 	var w := size.x - m0 * 2.0 - side - 14.0
 	brake_rect = Rect2(m0, y, w * 0.54, h)
 	fire_rect = Rect2(size.x - m0 - w * 0.46, y, w * 0.46, h)
+	if sim.level.get("no_brake", false):              # man dau chi hoc danh bua
+		brake_rect = Rect2()
+		fire_rect = Rect2(m0, y, size.x - m0 * 2.0, h)
 	_flip.position = Vector2(brake_rect.end.x + 6.0, y + h * 0.5 - 105.0)
 	_flip.size = Vector2(side + 2.0, 210.0)
 	_pause.position = Vector2(size.x - 124 - 16, top + 14)
@@ -353,6 +356,8 @@ func _draw_tabs() -> void:
 			state = "ĐỠ: %d" % ceili(k.warned)
 		elif ready_now:
 			state = "CHỐT"
+		elif _nags(k):
+			state = "NHẢ!" if k.braked else "GIỮ!"
 		_text(r.position + Vector2(156, 52), state, 34, UiKit.BONE if alarm else UiKit.TEAL if ready_now else UiKit.BONE, r.size.x - 180)
 		var bar := Rect2(r.position + Vector2(156, 64), Vector2(r.size.x - 196, 18))
 		_canvas.draw_style_box(UiKit.box(Color(0.09, 0.075, 0.08), 9), bar)
@@ -384,7 +389,7 @@ func _draw_gauge() -> void:
 	for lane in 2:
 		var heavy: bool = m.loads[lane] > m.loads[1 - lane]
 		var x := 26.0 if lane == 0 else panel_rect.size.x - 146.0
-		_text(Vector2(x, y + 64), String.num(m.loads[lane], 1).trim_suffix(".0"), 60, UiKit.AMBER if heavy else UiKit.MUTED, 120, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(x, y + 64), String.num(m.loads[lane], 1).trim_suffix(".0"), 60, UiKit.MUTED if not heavy else UiKit.TEAL if lane == m.side else UiKit.RED, 120, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_tension() -> void:
@@ -403,7 +408,7 @@ func _pulse(rect: Rect2) -> void:
 
 
 ## Nut lon: khung, muc nap dang len tu day, hinh va chu.
-func _draw_button(r: Rect2, frame: String, pic: String, text: String, amount := 0.0, tint := Color.WHITE, ink := UiKit.BONE, size := 44) -> void:
+func _draw_button(r: Rect2, frame: String, pic: String, text: String, amount := 0.0, tint := Color.WHITE, ink := UiKit.BONE, size := 44, note := "") -> void:
 	var k := UiKit.kit(frame)
 	_canvas.draw_style_box(k, r)
 	var face := k.inside(r)
@@ -411,17 +416,48 @@ func _draw_button(r: Rect2, frame: String, pic: String, text: String, amount := 
 		var h := face.size.y * amount
 		_canvas.draw_rect(Rect2(face.position.x, face.end.y - h, face.size.x, h), Color(UiKit.TEAL, 0.26))
 		_canvas.draw_rect(Rect2(face.position.x, face.end.y - h, face.size.x, 5), Color(UiKit.TEAL, 0.8))
-	var pic_size := minf(face.size.y - 84.0, 190.0)
-	_picture(pic, Vector2(face.get_center().x, face.position.y + 16.0 + (face.size.y - 80.0) * 0.5), pic_size, tint)
+	var words := 80.0 if note == "" else 122.0
+	var pic_size := minf(face.size.y - words - 4.0, 190.0)
+	_picture(pic, Vector2(face.get_center().x, face.position.y + 16.0 + (face.size.y - words) * 0.5), pic_size, tint)
+	if note != "":
+		_text(Vector2(face.position.x - 14, face.end.y - 70), note, 32, ink, face.size.x + 28, HORIZONTAL_ALIGNMENT_CENTER, 14)
 	_text(Vector2(face.position.x - 14, face.end.y - 18), text, size, ink, face.size.x + 28, HORIZONTAL_ALIGNMENT_CENTER, 16)
 
 
+## Nut tu bao khi nao nen giu, khi nao nen nha va vi sao; khong can thi mo di.
 func _draw_brake() -> void:
+	if not brake_rect.has_area():
+		return
 	var on := m.braked
-	var text := "BỊ CAI XÍCH KHÓA" if m.locked else "ĐANG KHÓA" if on else "GIỮ PHANH" if sim.machines.size() == 1 else "PHANH"
-	_draw_button(brake_rect, "btn_red" if m.locked else "btn_amber" if on else "btn_idle", "lock_closed" if on else "lock_open", text, 0.0, Color.WHITE, UiKit.BONE, 34 if m.locked else 44)
-	if hint == "hold" or hint == "release":
+	var say := sim.advice(m)
+	var blink := fmod(_time, 0.5) < 0.32
+	var frame := "btn_amber" if on else "btn_idle"
+	var text := "ĐANG GIỮ" if on else "PHANH"
+	var note := "SÀN ĐỨNG YÊN" if on else "CHƯA CẦN GIỮ"
+	var calm := not on
+	if m.locked:
+		frame = "btn_red"
+		text = "KẸT PHANH"
+		note = "CAI XÍCH KHÓA"
+		calm = false
+	elif say[0] == "hold" and not on:
+		frame = "btn_amber" if blink else "btn_idle"
+		text = "GIỮ!"
+		note = say[1]
+		calm = false
+	elif say[0] == "release" and on:
+		frame = "btn_red" if blink else "btn_amber"
+		text = "NHẢ RA!"
+		note = say[1]
+	_draw_button(brake_rect, frame, "lock_closed" if on else "lock_open", text, 0.0, Color(0.72, 0.72, 0.75) if calm else Color.WHITE, UiKit.MUTED if calm else UiKit.BONE, 44, note)
+	if hint == "hold" or hint == "release" or hint == "" and _nags(m) and Progress.current_level <= 10:
 		_pulse(brake_rect)
+
+
+## Phanh dang o sai trang thai so voi loi khuyen.
+func _nags(k: BattleSim.Machine) -> bool:
+	var say := sim.advice(k)[0]
+	return say == "hold" and not k.braked or say == "release" and k.braked
 
 
 func _draw_fire() -> void:

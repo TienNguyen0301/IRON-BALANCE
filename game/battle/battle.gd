@@ -183,6 +183,7 @@ func _check_tutorial() -> void:
 		"ready": hit = sim.machine.trap == BattleSim.Trap.READY
 		"targets": hit = sim.machine.trap == BattleSim.Trap.READY and sim.targets() >= int(s.value)
 		"enemy": hit = _seen.has(s.value)
+		"hold", "release": hit = sim.advice()[0] == s.when
 		_: hit = _seen.has(s.when)
 	if not hit:
 		return

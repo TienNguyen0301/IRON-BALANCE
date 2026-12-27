@@ -236,6 +236,33 @@ func damage(m: Machine = machine) -> float:
 	return lerpf(t.low, t.high, clampf((m.power - ready_at(m)) / (1.0 - ready_at(m)), 0.0, 1.0)) * damage_up
 
 
+## Luc nay phanh co ich khong: "hold" / "release" / "" va ly do, de nut PHANH tu bao cho nguoi choi.
+func advice(m: Machine = machine) -> Array[String]:
+	if m.broken or m.locked or phase != Phase.WAVE:
+		return ["", ""]
+	var dir := 1.0 if m.side == LEFT else -1.0
+	var push: float = (m.loads[LEFT] - m.loads[RIGHT]) * dir
+	var x := m.x * dir
+	if m.warned > 0.0 and m.warned < 1.2:
+		return ["hold", "ĐỠ ĐÒN"]
+	if m.overloaded and m.tension > 0.4:
+		return ["release", "XÍCH SẮP ĐỨT"]
+	match m.trap:
+		Trap.IDLE, Trap.CHARGING:
+			if push >= DEAD_ZONE:
+				return ["release", "BẪY ĐANG LÊN"]
+			if push <= -DEAD_ZONE:
+				return ["hold", "BẪY BỊ KÉO TỤT"]
+		Trap.COOLDOWN, Trap.RESET:
+			if push >= DEAD_ZONE and x >= 0.0:
+				return ["hold", "ĐỢI BẪY HỒI"]
+			return ["release", "CHO SÀN VỀ GIỮA"]
+		Trap.READY:
+			if push >= DEAD_ZONE and m.power < 0.97:
+				return ["release", "CÒN MẠNH THÊM"]
+	return ["", ""]
+
+
 func reach_back(m: Machine) -> float:
 	return spec(m).back * (area_up if m.kind == "hammer" else 1.0)
 

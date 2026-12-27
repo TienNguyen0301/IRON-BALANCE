@@ -700,7 +700,8 @@ func _render_balance(m: BattleSim.Machine, r: Rig, delta: float) -> void:
 			r.deck_chains[lane].span(Vector3(x * 0.62, r.top, pz) + rattle, Vector3(x, y + 1.25, pz))
 		var heavy: bool = m.loads[lane] > m.loads[1 - lane]
 		r.labels[lane].text = String.num(m.loads[lane], 1).trim_suffix(".0") + (" ▼" if heavy else "")
-		r.labels[lane].modulate = AMBER if heavy else Color(0.9, 0.88, 0.86)
+		# xanh: ben nay de xuong thi bay len; do: dang keo bay tut
+		r.labels[lane].modulate = (TEAL if lane == m.side else RED) if heavy else Color(0.9, 0.88, 0.86)
 		r.labels[lane].position = Vector3(x * 2.55, y + 0.5, pz + 1.0) if not many() else Vector3(x * 3.2, y + 0.9, pz + 0.9)
 	if r.pulley:
 		r.pulley.rotate_z((r.x - before) * 2.2)

@@ -70,7 +70,7 @@ func _run() -> void:
 	for i in range(1, 31):
 		progress.seen.append("before_%d" % i)
 		progress.seen.append("after_%d" % i)
-	await open(1)
+	await open(3)
 	var sim: BattleSim = battle.sim
 	var brake: Vector2 = battle.hud.brake_rect.get_center()
 	var hammer: Vector2 = battle.hud.fire_rect.get_center()
@@ -132,10 +132,12 @@ func _run() -> void:
 
 	progress.stars = {}
 	await open(1)
-	battle._check_tutorial()
-	ok(battle._steps.size() == 4, "nguoi moi co huong dan")
+	ok(battle._steps.size() == 3 and not battle.hud.brake_rect.has_area(), "man 1 chi day danh bua, khong co phanh")
+	progress.stars = {"1": 1}
+	await open(2)
+	ok(battle._steps.size() == 3, "nguoi moi co huong dan")
 	battle.sim.skip_prep(); battle.sim.step()
-	battle.sim._spawn("foot", 0); battle.sim.enemies.back().s = 7.0
+	battle.sim._spawn("armored", 1); battle.sim.enemies.back().s = 7.0
 	await frames(6)
 	ok(battle._step.get("wait") == "hold", "dung lai cho giu phanh")
 	t = battle.sim.tick; await frames(10); ok(battle.sim.tick == t, "huong dan dung thoi gian")

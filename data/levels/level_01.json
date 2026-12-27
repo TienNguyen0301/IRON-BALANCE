@@ -1,10 +1,13 @@
 {
-  "id": 1, "title": "Đêm mất cổng", "gate_hp": 200, "load_side": "L",
+  "id": 1,
+  "title": "Đêm mất cổng",
+  "gate_hp": 200,
+  "load_side": "L",
   "goal": {"type": "fires", "value": 3, "text": "Đập trúng 3 lần"},
+  "no_brake": true,
   "tutorial": [
-    {"when": "load", "value": 1, "wait": "hold", "text": "Lính đang đè sàn TRÁI.\nGIỮ nút PHANH để khóa sàn, chờ thêm lính."},
-    {"when": "load", "value": 2, "wait": "release", "text": "Đủ nặng rồi. NHẢ PHANH!\nSàn trái tụt xuống sẽ kéo búa lên."},
-    {"when": "ready", "value": 0, "wait": "tap", "text": "Búa đã CHỐT, sẵn sàng đánh.\nChờ địch đi vào vòng tròn."},
+    {"when": "load", "value": 1, "wait": "tap", "text": "Lính bước lên sàn TRÁI.\nSức nặng của chúng kéo búa LÊN."},
+    {"when": "ready", "value": 0, "wait": "tap", "text": "Búa đã lên tới nơi!\nChờ lính đi vào vòng tròn."},
     {"when": "targets", "value": 3, "wait": "fire", "text": "VUỐT XUỐNG để thả búa!"}
   ],
   "waves": [

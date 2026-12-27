@@ -68,6 +68,8 @@ bash tools/godot.sh --path . res://game/battle/battle.tscn -- --level=20 --bot=g
 - Màu xanh ngọc chỉ dùng cho "sẵn sàng" và nút bấm được. Khung trang trí được làm dịu trong `tools/cut_kit.py` (bảng `CALM`).
 - Chữ từ cỡ 32 trở lên (khoảng 12sp), tương phản ít nhất 4,5. Riêng tên người nói trong cảnh truyện là 30.
 - Bấm khi bẫy chưa đánh được thì phải có tiếng, rung và nút lắc (`_deny` trong `battle.gd`).
+- Nút PHANH tự báo GIỮ hoặc NHẢ kèm lý do, lấy từ `BattleSim.advice()`. Bài kiểm tra bắt buộc: làm theo lời báo thì đủ 3 sao ở cả 30 màn, và ở màn 2–5 không phanh phải thiệt rõ. Màn 1 không có phanh (`no_brake`).
+- Số tải trên sàn: xanh là đang kéo bẫy lên, đỏ là đang kéo bẫy tụt.
 - Khi địch còn xa và không bẫy nào đang nạp, thời gian trôi nhanh hơn (`QUIET_PACE` và `BattleSim.quiet()`), không đổi kết quả mô phỏng.
 
 ## Phát hành cho điện thoại
