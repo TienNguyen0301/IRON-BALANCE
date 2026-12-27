@@ -1,0 +1,96 @@
+{
+  "version": "0.4",
+  "generator": "ChatGPT image generation",
+  "planned": 8,
+  "completed": 8,
+  "assets": [
+    {
+      "id": "ui/battle_buttons",
+      "name_vi": "6 trạng thái nút phanh và nút đánh",
+      "path": "ui/battle_buttons.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "3fa8cb894cc6f992d023d986158b37658db9991e2bd34699ea7f538fd70880e3",
+      "bytes": 1638959
+    },
+    {
+      "id": "ui/battle_icons",
+      "name_vi": "8 biểu tượng trận đấu: 4 bẫy, khóa, sửa xích, đổi bên",
+      "path": "ui/battle_icons.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "eafdad774d73e1f06a4f4c55c1c817e20e88c162a60f7e4d5126377ca52928d0",
+      "bytes": 1825218
+    },
+    {
+      "id": "ui/tabs_and_panels",
+      "name_vi": "Thẻ A/B/C, khung thoại, khung gợi ý, công tắc, đèn cấp",
+      "path": "ui/tabs_and_panels.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "237f6926739c3f8443c8e9823356e85190b5d45353ccd60fe86a22d4c8197816",
+      "bytes": 1361238
+    },
+    {
+      "id": "ui/bars_and_gauges",
+      "name_vi": "Thanh máu cổng, máu trùm, cân, xích và kim",
+      "path": "ui/bars_and_gauges.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "38723cf217a0dd94c95a5e2cc2440d518e066076e9210329ad4ac0b984e47ec0",
+      "bytes": 1673328
+    },
+    {
+      "id": "ui/menu_symbols",
+      "name_vi": "15 ký hiệu trắng cho menu",
+      "path": "ui/menu_symbols.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "4e7a6176fcbe5c278f37ea4b71b88c55af5c287973094e4e6554a23f9ec4c827",
+      "bytes": 416016
+    },
+    {
+      "id": "ui/map_parts",
+      "name_vi": "5 kiểu nút màn và 2 biển chương",
+      "path": "ui/map_parts.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "77f3fdc5f2c2e0f649a08767d63a588030960edcac0e1e22b4d6f844b12cb42d",
+      "bytes": 1448356
+    },
+    {
+      "id": "ui/popup_window",
+      "name_vi": "Khung hộp thoại, bảng thắng, bảng thua",
+      "path": "ui/popup_window.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1024,
+      "height": 1536,
+      "sha256": "b1a781d31b5e19ead56f845dfed4131e0562ded95909a819ced920bafbc8a21c",
+      "bytes": 1654406
+    },
+    {
+      "id": "ui/console_and_rows",
+      "name_vi": "Mặt bàn điều khiển, hàng danh sách, thanh trên, ô biểu tượng",
+      "path": "ui/console_and_rows.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "f39079067da75c4a9afcb0539464f55a39336335751efac4890677246ab607bf",
+      "bytes": 1638942
+    }
+  ]
+}
