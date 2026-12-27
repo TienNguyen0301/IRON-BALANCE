@@ -40,9 +40,13 @@ var _traps: Array = []                   ## [bay, phan dong, vat lieu vong]
 var _coals := {}
 var _pools := {}
 var _picks := {}
-var _coal_mesh: SphereMesh
 var _find: Label3D                       ## "NHAT BUA!" tren qua bua bi dut xich
 var _find_ring: MeshInstance3D
+var _ahead := 0.0                        ## 0..1: khung nay nam o dau giua hai nhip cua luat
+var _sag: Array[float] = []
+var _gait := 0.0
+var _hum := 0.0
+var _coal_quad: QuadMesh
 
 
 func open(w: Sim, region := 0, arm := "hammer") -> void:
@@ -67,15 +71,17 @@ func open(w: Sim, region := 0, arm := "hammer") -> void:
 		_rings.append(_danger(Vector2(2, 2), 0.0))
 	for i in 4:
 		_lanes.append(_danger(Vector2(2.2, 11.0), 1.0))
-	_coal_mesh = SphereMesh.new()
-	_coal_mesh.radius = 0.32
-	_coal_mesh.height = 0.6
-	_coal_mesh.radial_segments = 10
-	_coal_mesh.rings = 5
-	var hot := StandardMaterial3D.new()
-	hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	hot.albedo_color = Color(1.0, 0.52, 0.16)
-	_coal_mesh.material = hot
+	_coal_quad = QuadMesh.new()              # than bay: qua cau lua keo duoi, dau o ben phai hinh
+	var flame: Texture2D = load(Fx.DIR % "comet")
+	_coal_quad.size = Vector2(3.0, 3.0 * flame.get_height() / flame.get_width())
+	_coal_quad.center_offset = Vector3(-1.1, 0, 0)
+	var hot := ShaderMaterial.new()
+	hot.shader = preload("res://game/siege/fx.gdshader")
+	hot.set_shader_parameter("tex", flame)
+	hot.set_shader_parameter("glow", 0.35)
+	hot.set_shader_parameter("power", 1.35)
+	hot.render_priority = 3
+	_coal_quad.material = hot
 	for o in war.traps:
 		_build_floor_trap(o)
 	_find = Label3D.new()
@@ -267,6 +273,7 @@ func _add_ball() -> void:
 	add_child(n)
 	_chains.append(line)
 	_roll.append(0.0)
+	_sag.append(0.0)
 
 
 func _say(id: String, pitch := 1.0, db := 0.0, every := 45) -> void:
@@ -289,6 +296,9 @@ func react(ev: Dictionary) -> void:
 				look = look.duplicate()
 				look.scale = f.def.get("scale", 1.5)
 			v.setup(f, look, _enemy_scenes[f.type])
+			for n in v.get_children():
+				if n is MeshInstance3D and (n as MeshInstance3D).mesh is CylinderMesh:
+					v.set_meta("disc", n)
 			_views[f.id] = v
 			if war.foes.size() > 16 and f.weight < 2.0:      # dong qua thi linh nho chi con vong duoi chan, may do nang
 				for m: MeshInstance3D in v._model.find_children("*", "MeshInstance3D", true, false):
@@ -350,49 +360,63 @@ func react(ev: Dictionary) -> void:
 			(_views[ev.foe.id] as EnemyView).say("!!", 0.85)
 			_say("warn", 1.0, -2.0, 0)
 		"charge":
-			_say("roar", 1.1, 0.0, 0)
-			fx.play("gust", spot(ev.foe.at, 0.9), 4.5, 0.45, {"way": Fx.ALONG, "dir": spot(ev.foe.face) - spot(Vector2.ZERO), "start": 0.4})
+			_say("roar", 1.1, 4.0, 0)
+			fx.play("gust", spot(ev.foe.at, 0.9), 6.0, 0.5, {"way": Fx.ALONG, "dir": spot(ev.foe.face) - spot(Vector2.ZERO), "start": 0.4})
+			_ground_hit(ev.foe.at, 3.0)
+			shake(0.25)
 		"leap":
-			_say("bolt", 0.5, 0.0, 0)
-			fx.burst("dust", spot(ev.foe.at), 1.4)
+			_say("leap", 1.0, 2.0, 0)
+			fx.burst("dust", spot(ev.foe.at), 1.6)
+			fx.play("shock", spot(ev.foe.at, 0.08), 5.0, 0.35, {"way": Fx.FLAT, "start": 0.3, "hold": 0.1})
 		"whirl":
-			_say("fling", 0.8, 0.0, 0)
 			(_views[ev.foe.id] as EnemyView).say("TRÁNH RA!", 1.6)
 		"pound":
-			_ground_hit(ev.foe.at, ev.r * 1.7)
-			fx.play("shock", spot(ev.foe.at, 0.1), ev.r * 2.3, 0.45, {"way": Fx.FLAT, "start": 0.2, "tint": Color(1.0, 0.7, 0.45)})
-			shake(0.5)
-			_say("strike", 0.55, 3.0, 0)
+			_ground_hit(ev.foe.at, maxf(5.2, ev.r * 1.7))
+			fx.play("shock", spot(ev.foe.at, 0.1), maxf(7.0, ev.r * 2.4), 0.5, {"way": Fx.FLAT, "start": 0.35, "hold": 0.3, "tint": Color(1.0, 0.7, 0.45)})
+			_ring_of_dust(ev.foe.at, ev.r)
+			fx.burst("chips", spot(ev.foe.at, 0.4), 1.8)
+			shake(0.55)
+			_say("quake", 1.0 if ev.r > 3.0 else 1.12, 4.0, 0)
 		"plate":
-			popup("VỠ GIÁP! CÒN %d" % ev.left if ev.left > 0 else "HẾT GIÁP! ĐẬP ĐI!", spot(ev.foe.at, 3.4), TEAL, 115)
-			fx.burst("chips", spot(ev.foe.at, 1.4), 2.0)
-			fx.play("clash", spot(ev.foe.at, 1.4), 4.0, 0.3, {"roll": randf() * TAU})
+			popup("VỠ GIÁP! CÒN %d" % ev.left if ev.left > 0 else "HẾT GIÁP! ĐẬP ĐI!", spot(ev.foe.at + Vector2(0, -2.2), 3.0), TEAL, 115)
+			fx.burst("armor", spot(ev.foe.at, 1.6), 1.0)
+			fx.burst("sparks", spot(ev.foe.at, 1.6), 1.5)
+			fx.play("clash", spot(ev.foe.at, 1.4), 6.0, 0.32, {"roll": randf() * TAU, "near": 3.0})
+			fx.play("hit_teal", spot(ev.foe.at, 1.4), 4.4, 0.26, {"roll": randf() * TAU, "near": 3.0})
+			fx.play("shock", spot(ev.foe.at, 0.1), 6.0, 0.4, {"way": Fx.FLAT, "start": 0.3})
 			_mark(ev.foe)
-			_say("snap", 0.9, 2.0, 0)
-			shake(0.35)
+			_say("plate", 1.0 if ev.left > 0 else 0.86, 1.0, 0)
+			shake(0.4)
 		"lob":
-			_say("fling", 1.2, -4.0, 80)
+			fx.play("boom", spot(ev.foe.at, 1.6), 1.6, 0.25, {"roll": randf() * TAU})
+			_say("throw", randf_range(0.92, 1.08), 0.0, 80)
 		"shot":
 			fx.play("boom", spot(ev.at, 0.4), ev.r * 1.9, 0.4, {"roll": randf() * TAU, "hold": 0.2})
 			fx.play("crack", spot(ev.at, 0.04), ev.r * 2.0, 0.8, {"way": Fx.FLAT, "roll": randf() * TAU, "hold": 0.4})
-			_say("strike", 1.1, -5.0, 90)
+			fx.burst("sparks", spot(ev.at, 0.3), 0.8)
+			_say("ember", randf_range(0.9, 1.1), 4.0, 70)
 			shake(0.12)
 		"trap":
 			var o: Sim.Trap = ev.trap
 			if o.kind == "spikes":
-				_say("stab", 0.9, -8.0, 200)
-				fx.burst("dust", spot(o.at), 0.6)
+				_say("spikes", randf_range(0.95, 1.05), 1.0, 200)
+				fx.burst("dust", spot(o.at), 0.7)
+				fx.burst("sparks", spot(o.at, 0.5), 0.7)
+				fx.play("shock", spot(o.at, 0.1), 3.4, 0.28, {"way": Fx.FLAT, "start": 0.4, "hold": 0.1})
 			else:
 				for k in 3:                  # cot lua: ba qua lua noi nhau boc len
 					fx.play("boom", spot(o.at, 0.5), 2.5 - k * 0.45, 0.5, {"roll": randf() * TAU, "hold": 0.35, "wait": k * 0.07, "to": spot(o.at, 1.0 + k * 1.1)})
-				_say("fling", 0.6, -9.0, 200)
+				fx.burst("sparks", spot(o.at, 0.6), 1.0)
+				_say("flame", randf_range(0.92, 1.06), -3.0, 200)
 		"sawing":
 			(_views[ev.foe.id] as EnemyView).say("CƯA XÍCH!", 0.9)
-			_say("creak", 1.3, -4.0, 150)
+			_say("saw", 1.0, 4.0, 150)
 		"snapped":
 			popup("ĐỨT XÍCH!", spot(war.an, 2.8), RED, 140)
-			fx.play("clash", spot(ev.at, 0.8), 2.6, 0.3, {"roll": randf() * TAU})
-			_say("snap", 0.8, 3.0, 0)
+			var cut := spot(war.an.lerp(ev.at, 0.5), 1.0)
+			fx.play("clash", cut, 4.0, 0.3, {"roll": randf() * TAU})
+			fx.burst("sparks", cut, 1.4)
+			_say("chain", 1.0, 4.0, 0)
 			shake(0.3)
 		"mended":
 			popup("NỐI LẠI RỒI!", spot(ev.at, 2.2), TEAL, 110)
@@ -400,7 +424,8 @@ func react(ev: Dictionary) -> void:
 		"picked":
 			if ev.kind == "heart":
 				popup("+1 TIM", spot(war.an, 2.8), Color(1.0, 0.5, 0.45), 120)
-				_say("repair", 1.3, 0.0, 0)
+				fx.play("beam", spot(war.an), 2.0, 0.6, {"way": Fx.STAND, "tint": Color(1.0, 0.55, 0.5)})
+				_say("heart", 1.0, 0.0, 0)
 			else:
 				_say("coin", 1.4, -9.0, 60)
 		"slam":
@@ -409,26 +434,27 @@ func react(ev: Dictionary) -> void:
 				fx.play("boom", c + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 6.0) * 2.4 + Vector3(0, 0.5, 0), 2.8, 0.45, {"roll": randf() * TAU, "wait": 0.03 * i})
 			_ground_hit(ev.at, Sim.SLAM_R * 1.9)
 			fx.play("shock", c + Vector3(0, 0.1, 0), Sim.SLAM_R * 2.5, 0.5, {"way": Fx.FLAT, "start": 0.15, "hold": 0.3})
-			popup("NỆN!", spot(ev.at, 3.4), AMBER, 190)
+			_ring_of_dust(ev.at, Sim.SLAM_R)
+			fx.burst("chips", c + Vector3(0, 0.4, 0), 2.2)
+			popup("NỆN!", spot(ev.at + Vector2(0, -2.6), 3.4), AMBER, 190)
 			shake(0.7)
-			_say("strike", 0.45, 5.0, 0)
-			_say("roar", 1.5, -6.0, 0)
+			_say("slam", 1.0, 2.0, 0)
 		"dazed":
 			(_views[ev.foe.id] as EnemyView).say("CHOÁNG", 2.2)
 			if ev.wall:
 				_ground_hit(ev.foe.at, 3.6)
 				shake(0.4)
-				_say("strike", 0.7, 2.0, 0)
+				_say("quake", 1.2, 0.0, 0)
 		"grabbed":
 			popup("GIÀNH BÚA! KÉO RA XA!", spot(war.an, 2.6), RED, 100)
 			fx.play("seal", spot(ev.foe.at, 0.1), 3.4, 0.8, {"way": Fx.FLAT, "spin": 3.0})
-			_say("snap", 0.8, 0.0, 0)
-			_say("creak", 0.8, 0.0, 0)
+			_say("chain", 0.8, 0.0, 0)
 		"tug_won":
-			popup("GIẬT ĐƯỢC RỒI!", spot(ev.foe.at, 3.2), TEAL, 120)
+			popup("GIẬT ĐƯỢC RỒI!", spot(ev.foe.at + Vector2(0, -2.4), 3.2), TEAL, 120)
 			(_views[ev.foe.id] as EnemyView).say("CHOÁNG", 2.6)
 			_ground_hit(ev.foe.at, 3.0)
-			_say("snap", 1.1, 2.0, 0)
+			fx.burst("sparks", spot(ev.foe.at, 1.0), 1.4)
+			_say("plate", 1.2, 0.0, 0)
 			shake(0.35)
 		"called":
 			popup("GỌI THÊM LÍNH!", spot(ev.foe.at, 3.4), RED, 105)
@@ -463,6 +489,13 @@ func _ground_hit(p: Vector2, size: float) -> void:
 	fx.burst("chips", spot(p), 1.0)
 
 
+## Bui xo ra thanh vong tu mep don giam.
+func _ring_of_dust(p: Vector2, r: float) -> void:
+	for i in 9:
+		var way := Vector2.from_angle(i * TAU / 9.0 + 0.2)
+		fx.play("puff_a", spot(p + way * r * 0.45, 0.3), r * 0.62, 0.6, {"to": spot(p + way * r * 1.15, 0.5), "roll": i * 1.3, "start": 0.5, "hold": 0.2, "near": 0.4})
+
+
 func _smash(ev: Dictionary) -> void:
 	var v: float = ev.v
 	var hard := clampf((v - Sim.SOFT) / 18.0, 0.15, 1.0)
@@ -473,8 +506,16 @@ func _smash(ev: Dictionary) -> void:
 		fx.play("shock", spot(ev.at, 0.08), 2.2 + 2.4 * hard, 0.32, {"way": Fx.FLAT, "start": 0.3})
 		fx.burst("chips", p, 0.7)
 	fx.burst("dust", spot(ev.at), 0.5 + 0.4 * hard)
-	shake(0.07 + 0.17 * hard)
+	shake(0.03 + 0.09 * hard)
 	_say("strike", randf_range(0.85, 1.05) + 0.25 * (1.0 - hard), -6.0 + 6.0 * hard, 55)
+	if v >= Sim.SMASH:                       # moi loai bua mot mau tieng them vao
+		match weapon:
+			"gear":
+				_say("blade", randf_range(0.92, 1.1), 0.0, 80)
+			"mace":
+				_say("gate", randf_range(1.15, 1.3), -7.0, 80)
+			"furnace":
+				_say("flame", 1.25, -9.0, 160)
 
 
 func _blast(ev: Dictionary) -> void:
@@ -487,9 +528,10 @@ func _blast(ev: Dictionary) -> void:
 		fx.burst("wood", p + Vector3(0, 0.5, 0), 1.2)
 		fx.burst("smoke", p + Vector3(0, 0.5, 0), 1.2)
 		shake(0.42)
-		_say("strike", 0.6, 3.0, 60)
+		fx.burst("sparks", p + Vector3(0, 0.7, 0), 1.6)
+		_say("boom", randf_range(0.94, 1.05), 2.0, 60)
 	else:
-		_say("strike", 0.9, -5.0, 80)
+		_say("boom", randf_range(1.25, 1.45), -8.0, 80)
 
 
 func _gone(f: Sim.Foe) -> void:
@@ -506,30 +548,39 @@ func _gone(f: Sim.Foe) -> void:
 
 # --- moi khung hinh
 func tick(delta: float, ahead: float, moving: bool) -> void:
-	var on := ahead * Sim.DT if moving else 0.0
-	_show_an(delta, on, moving)
+	_ahead = ahead
+	_show_an(delta, moving)
 	while _heads.size() < war.balls.size():
 		_add_ball()
 	for i in war.balls.size():
-		_show_ball(i, delta, on)
+		_show_ball(i, delta)
 	for f in war.foes:
-		_show_foe(f, delta, on, moving)
+		_show_foe(f, delta, moving)
 	for o in war.barrels:
 		if _barrels.has(o.id):
 			var n: Node3D = _barrels[o.id]
-			n.position = spot(o.at + (o.vel * on if o.fuse >= 0.0 else Vector2.ZERO), o.high)
+			n.position = spot(between(o.was, o.at), o.high)
 			if o.fuse >= 0.0:
 				n.rotation += Vector3(9.0, 0, 6.0) * delta
 	_show_dangers(delta)
 	_show_things(delta)
+	_hum += delta
 	_shake = move_toward(_shake, 0.0, delta * 0.9)
 	_look = _look.lerp(Vector3(war.an.x * 0.10, 0, (war.an.y + 2.0) * 0.05), 1.0 - exp(-4.0 * delta))
-	camera.position = _cam_home + _look + camera.global_basis * Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake * 0.55
+	camera.position = _cam_home + _look + camera.global_basis * Vector3(sin(_hum * 47.0) + 0.5 * sin(_hum * 81.0), sin(_hum * 59.0 + 1.0) + 0.5 * sin(_hum * 93.0), 0) * _shake * 0.4
+
+
+## Cho ve o giua hai nhip cua luat. Nhay xa (moi hien ra, bi keo ve) thi ve ngay cho moi.
+func between(was: Vector2, now: Vector2) -> Vector2:
+	return was.lerp(now, _ahead) if was.is_finite() and was.distance_squared_to(now) < 2.0 else now
 
 
 ## Vong do va duong huc: ve lai theo luat moi khung.
 func _show_dangers(delta: float) -> void:
 	var list := war.warnings()
+	for f in war.foes:
+		if f.doing == Sim.Do.WHIRL:
+			list.append([between(f.was, f.at), f.size + Sim.AN_R + 0.35, 1.0])
 	for i in _rings.size():
 		var n := _rings[i]
 		n.visible = i < list.size()
@@ -566,11 +617,16 @@ func _show_things(delta: float) -> void:
 		live[s.id] = true
 		if not _coals.has(s.id):
 			var m := MeshInstance3D.new()
-			m.mesh = _coal_mesh
+			m.mesh = _coal_quad
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(m)
 			_coals[s.id] = m
-		var k := 1.0 - s.left / s.full
-		_coals[s.id].position = spot(s.from.lerp(s.at, k), 1.2 * (1.0 - k) + sin(k * PI) * 5.0)
+		var k := clampf(1.0 - (s.left + (1.0 - _ahead) * Sim.DT) / s.full, 0.0, 1.0)
+		var here := _arc(s, k)
+		var x := (_arc(s, k + 0.02) - _arc(s, k - 0.02)).normalized()
+		var z := camera.global_basis.z
+		z = (z - x * x.dot(z)).normalized()
+		_coals[s.id].transform = Transform3D(Basis(x, z.cross(x), z), here)
 	_sweep(_coals, live)
 	live = {}
 	for p in war.pools:
@@ -609,6 +665,10 @@ func _show_things(delta: float) -> void:
 		_find_ring.position = spot(lost.at, 0.08)
 
 
+func _arc(s: Sim.Shot, k: float) -> Vector3:
+	return spot(s.from.lerp(s.at, k), 1.2 * (1.0 - k) + sin(k * PI) * 5.0)
+
+
 func _sweep(all: Dictionary, live: Dictionary) -> void:
 	for id: int in all.keys():
 		if not live.has(id):
@@ -620,9 +680,11 @@ func hand() -> Vector3:
 	return an.position + Vector3(sin(_an_face) * 0.45, 1.25, cos(_an_face) * 0.45)
 
 
-func _show_an(delta: float, on: float, moving: bool) -> void:
+func _show_an(delta: float, moving: bool) -> void:
 	var speed := war.an_vel.length()
-	an.position = spot(war.an + war.an_vel * on)
+	an.position = spot(between(war.an_was, war.an))
+	_gait = lerpf(_gait, clampf(speed / 5.0, 0.0, 1.0) if moving else 0.0, 1.0 - exp(-12.0 * delta))
+	an.gait = _gait
 	_an_walk += speed * delta * 0.45
 	# mat nhin theo bua, nguoi nga nguoc lai cho can voi suc keo
 	var arm := war.balls[0].at - war.an
@@ -641,26 +703,31 @@ func _show_an(delta: float, on: float, moving: bool) -> void:
 			fx.burst("dust", an.position, 0.28)
 
 
-func _show_ball(i: int, delta: float, on: float) -> void:
+func _show_ball(i: int, delta: float) -> void:
 	var b := war.balls[i]
 	var h := _heads[i]
 	var v := b.vel.length()
 	var heat := clampf((v - 5.0) / (Sim.SMASH * 1.55 - 5.0), 0.0, 1.0)
 	var size := 1.28 * war.head() / Sim.HEAD
-	var at := spot(b.at + b.vel * on, 0.35 * size + 0.55 * clampf(v / 14.0, 0.0, 1.0))
+	var at := spot(between(b.was, b.at), 0.35 * size + 0.55 * clampf(v / 14.0, 0.0, 1.0))
 	var grip := hand()
 	# dau xich cua bua luon quay ve phia tay An
 	var up := (grip - at).normalized()
 	up = up.lerp(Vector3.UP, 0.25).normalized()
-	_roll[i] += v * delta * 0.5
+	_roll[i] += v * delta * 0.2
 	var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
 	h.global_transform = Transform3D(Basis(side, up, side.cross(up)).rotated(up, _roll[i]).scaled(Vector3.ONE * size), at)
 	_trails[i].wide = war.head() * 0.95
 	_trails[i].feed(at, heat, delta)
 	if b.loose:                          # dut xich: con lai mot doan ngan tren tay
-		_draw_chain(_chains[i], grip, grip + Vector3(0.3, -1.0, 0.2), 1.2)
+		_draw_chain(_chains[i], grip, grip + Vector3(0.3, -1.0, 0.2), 1.2, 0.0)
 	else:
-		_draw_chain(_chains[i], grip, at + up * 0.62 * size, b.len)
+		var end := at + up * 0.62 * size
+		var gap := grip.distance_to(end)
+		# quay nhanh thi xich cang thang; do vong doi tu tu, khong rung theo tung khung
+		var want := sqrt(maxf(0.0, b.len * b.len - gap * gap)) * 0.45 * (1.0 - 0.85 * clampf(v / 12.0, 0.0, 1.0))
+		_sag[i] = lerpf(_sag[i], want, 1.0 - exp(-10.0 * delta))
+		_draw_chain(_chains[i], grip, end, b.len, _sag[i])
 	if i == 0:
 		_whoosh -= delta * v
 		if v > 11.0 and _whoosh <= 0.0:      # moi nua vong mot tieng gio
@@ -671,11 +738,9 @@ func _show_ball(i: int, delta: float, on: float) -> void:
 
 
 ## Xich cang thi thang, chung thi vong xuong dat.
-func _draw_chain(line: MultiMesh, from: Vector3, to: Vector3, full: float) -> void:
-	var gap := from.distance_to(to)
-	var sag := sqrt(maxf(0.0, full * full - gap * gap)) * 0.45
+func _draw_chain(line: MultiMesh, from: Vector3, to: Vector3, full: float, sag: float) -> void:
 	var link := 0.2 * 1.5 * 0.72
-	var n := clampi(int((gap + sag * 0.6) / link), 2, LINKS)
+	var n := clampi(ceili(full * 0.95 / link), 2, LINKS)      # so mat xich khong doi, xich khong nhap nhay
 	line.visible_instance_count = n
 	var last := from
 	for i in n:
@@ -689,12 +754,13 @@ func _draw_chain(line: MultiMesh, from: Vector3, to: Vector3, full: float) -> vo
 		last = p
 
 
-func _show_foe(f: Sim.Foe, delta: float, on: float, moving: bool) -> void:
+func _show_foe(f: Sim.Foe, delta: float, moving: bool) -> void:
 	var v: EnemyView = _views.get(f.id)
 	if v == null:
 		return
-	var glide := f.vel * on if f.doing in [Sim.Do.FLY, Sim.Do.CHARGE] else Vector2.ZERO
-	v.position = spot(f.at + glide, maxf(0.0, f.high))
+	var here := between(f.was, f.at)
+	v.position = spot(here, maxf(0.0, lerpf(f.was_high, f.high, _ahead)))
+	(v.get_meta("disc") as Node3D).visible = f.high < 0.15 and f.doing != Sim.Do.FLY
 	var walk := moving and f.doing in [Sim.Do.WALK, Sim.Do.CHARGE]
 	v.animate(f.walked * 1.0 + f.id * 0.37, camera.global_basis, walk, delta)
 	v.rotation.y = atan2(f.face.x, f.face.y)
@@ -704,12 +770,20 @@ func _show_foe(f: Sim.Foe, delta: float, on: float, moving: bool) -> void:
 		Sim.Do.WHIRL:
 			_spin[f.id] = _spin.get(f.id, 0.0) + delta * 17.0
 			v.rotation.y = _spin[f.id]
-			if randf() < delta * 9.0:
-				fx.play("slash", spot(f.at, 1.1), 3.6, 0.2, {"way": Fx.FLAT, "roll": _spin[f.id]})
+			_say("whirl", 1.0, 2.0, 700)
+			if randf() < delta * 18.0:
+				fx.play("slash", spot(here, 1.1), 5.2, 0.2, {"way": Fx.FLAT, "roll": _spin[f.id] + PI * (randi() % 2), "start": 0.8})
+			if randf() < delta * 8.0:
+				fx.play("puff_a", spot(here + Vector2.from_angle(randf() * TAU) * f.size, 0.3), 1.6, 0.45, {"roll": randf() * TAU})
 		Sim.Do.LEAP:
 			v.rotation.x = 0.3
 		Sim.Do.CUT:
 			v.rotation.x = 0.3 + sin(Time.get_ticks_msec() * 0.04) * 0.12
+			if randf() < delta * 20.0:       # tia lua o cho cua cham xich
+				var bite := Geometry2D.get_closest_point_to_segment(f.at, war.an, war.balls[0].at)
+				fx.play("clash", spot(bite, 1.0), randf_range(1.2, 2.2), 0.13, {"roll": randf() * TAU, "near": 2.4})
+				if randf() < 0.35:
+					fx.burst("sparks", spot(bite, 1.0), 0.6)
 		Sim.Do.FLY:
 			_spin[f.id] = _spin.get(f.id, 0.0) + delta * (6.0 + f.vel.length() * 0.5) * (1.0 if f.dead or f.hp < f.max_hp else 0.0)
 			v.rotation.x = -_spin[f.id]
@@ -721,6 +795,9 @@ func _show_foe(f: Sim.Foe, delta: float, on: float, moving: bool) -> void:
 			v.position += Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 0.05
 		Sim.Do.CHARGE:
 			v.rotation.x = 0.35
+			if randf() < delta * 26.0:       # bui cuon sau lung
+				var side := f.face.orthogonal() * randf_range(-0.9, 0.9) * f.size
+				fx.play("puff_a", spot(here - f.face * f.size + side, 0.4), randf_range(1.6, 2.6), 0.55, {"roll": randf() * TAU, "to": spot(here - f.face * (f.size + 1.2) + side, 1.0)})
 		Sim.Do.DAZE:
 			v.rotation.z = sin(Time.get_ticks_msec() * 0.006) * 0.12
 			v.rotation.x = 0.0

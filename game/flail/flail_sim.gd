@@ -16,6 +16,7 @@ const SMASH := 13.0                      ## tu day tro len la cu dap that su
 const FAST := 27.0
 const CROWD := 30                        ## nhieu nhat chung nay ten cung luc tren san
 const FALL := 24.0
+const CALM := 0.6                        ## luc ve vong, An bot chay theo ngon tay chung nay phan
 
 enum Phase {PLAY, CARDS, WON, LOST}
 enum Do {WALK, WIND, FLY, DOWN, TELL, CHARGE, DAZE, LEAP, WHIRL, CUT}
@@ -30,6 +31,8 @@ const HEART_EVERY := 40                  ## ha chung nay ten thi roi mot trai ti
 
 class Foe extends BattleSim.Enemy:
 	var at := Vector2.ZERO
+	var was := Vector2.INF               ## cho dung o nhip truoc, de hinh ve noi muot giua hai nhip
+	var was_high := 0.0
 	var vel := Vector2.ZERO
 	var high := 0.0
 	var rise := 0.0
@@ -58,6 +61,7 @@ class Foe extends BattleSim.Enemy:
 
 class Ball:
 	var at := Vector2.ZERO
+	var was := Vector2.INF
 	var vel := Vector2.ZERO
 	var len := LEN
 	var held: Foe = null                 ## dang bi trum giu
@@ -66,6 +70,7 @@ class Ball:
 
 class Barrel:
 	var at := Vector2.ZERO
+	var was := Vector2.INF
 	var vel := Vector2.ZERO
 	var high := 0.0
 	var fuse := -1.0                     ## >= 0: dang bay, het gio thi no
@@ -128,6 +133,8 @@ var want := Vector2(0, -0.5)
 var finger := Vector2.ZERO               ## toc do ngon tay (da lam muot), ke ca khi An da sat tuong
 var curl := 0.0                          ## ngon tay dang xoay chieu nao, nhanh the nao (rad/giay)
 var _moved := Vector2.ZERO
+var _calm := 0.0                        ## 0..1: ngon tay dang ve vong deu tay
+var an_was := Vector2.INF
 var balls: Array[Ball] = []
 var foes: Array[Foe] = []
 var barrels: Array[Barrel] = []
@@ -217,12 +224,13 @@ func _emit(id: String, more := {}) -> void:
 
 
 # --- dieu khien
-## Ngon tay vua di them `by` (don vi san).
-func drag(by: Vector2) -> void:
+## Ngon tay vua di them `by` (don vi san). `pace`: doi quang duong do ra toc do that cua ngon tay
+## khi game dang cham lai mot nhip, de bua khong bi giat manh luc chay lai.
+func drag(by: Vector2, pace := 1.0) -> void:
 	for b in balls:                      # dang gianh bua: dem quang keo ra xa trum, dung sat mep san van keo duoc
 		if b.held:
 			tug += maxf(0.0, by.dot((an - b.held.at).normalized()))
-	_moved += by
+	_moved += by * pace
 	want += by
 	want = Vector2(clampf(want.x, -HALF, HALF), clampf(want.y, TOP + 0.6, BOTTOM))
 	if want.distance_to(an) > 3.0:       # ngon tay di truoc qua xa thi khong nho no nua
@@ -296,6 +304,14 @@ func step() -> void:
 	if phase != Phase.PLAY:
 		return
 	tick += 1
+	an_was = an
+	for b in balls:
+		b.was = b.at
+	for f in foes:
+		f.was = f.at
+		f.was_high = f.high
+	for o in barrels:
+		o.was = o.at
 	safe = maxf(0.0, safe - DT)
 	_move_an()
 	for b in balls:
@@ -338,7 +354,13 @@ func _move_an() -> void:
 	var turn := was.angle_to(finger) / DT if was.length() > 1.0 and finger.length() > 1.0 else 0.0
 	curl = lerpf(curl, clampf(turn, -25.0, 25.0), 1.0 - exp(-9.0 * DT))
 	var top := 17.0 * (1.2 if taken.has("cool") else 1.0)
-	var to := (want - an) * minf(1.0, 26.0 * DT)
+	# dang ve vong: An dung gan tam vong va dua nguoi theo, khong chay long vong; nho vay bua quet thanh vong tron deu
+	_calm = lerpf(_calm, smoothstep(4.0, 7.5, absf(curl)), 1.0 - exp(-6.0 * DT))
+	var aim := want
+	if absf(curl) > 1.0:
+		aim += (Vector2(-finger.y, finger.x) / curl).limit_length(2.2) * _calm * CALM
+		aim = aim.clamp(Vector2(-HALF, TOP + 0.6), Vector2(HALF, BOTTOM))
+	var to := (aim - an) * minf(1.0, 26.0 * DT)
 	an_vel = to.limit_length(top * DT) / DT
 	an += an_vel * DT
 
@@ -555,21 +577,30 @@ func _explode(at: Vector2, r: float, amount: float, big := true) -> void:
 	_cause = was
 
 
+## Xich dang cang va quay nhanh thi quat linh nhe dang ap sat An vang ra ngoai, dung vao duong bua:
+## khong co no thi ten nao lot vao trong vong quay se khong bao gio trung don. The "Xich gai" lam xich dau that.
 func _chain_hurts() -> void:
-	if not taken.has("ready"):
-		return
+	var spiked: int = taken.get("ready", 0)
 	for b in balls:
-		if b.held or b.loose or b.vel.length() < 5.0:
+		if b.held or b.loose or b.vel.length() < (5.0 if spiked else SMASH):
 			continue
 		for f: Foe in foes.duplicate():
 			if f.dead or f.cool_hit > 0.0 or f.doing == Do.FLY:
 				continue
+			if not spiked and (f.weight >= 2.0 or f.boss or f.at.distance_to(an) > b.len - head() - f.size):
+				continue
 			var near := Geometry2D.get_closest_point_to_segment(f.at, an, b.at)
 			if near.distance_to(f.at) < f.size + 0.1 and near.distance_to(an) > 0.5:
 				f.cool_hit = 0.3
+				if not spiked:
+					_emit("whip", {"foe": f})
+					_cause = "whip"
+					_damage(f, 5.0 * power(), (f.at - an).normalized() * 6.5 + b.vel.normalized() * 2.0, 2.5)
+					_cause = "hit"
+					continue
 				_emit("whip", {"foe": f})
 				_cause = "whip"
-				_damage(f, 14.0 * taken.ready, b.vel.normalized() * 4.0 / sqrt(f.weight), 0.0 if f.boss else 2.5)
+				_damage(f, 14.0 * spiked, b.vel.normalized() * 4.0 / sqrt(f.weight), 0.0 if f.boss else 2.5)
 				_cause = "hit"
 
 

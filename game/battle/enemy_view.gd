@@ -26,6 +26,7 @@ var _beast := false
 var _say: Label3D
 var _say_left := 0.0
 var _lean := 0.0
+var gait := -1.0                         ## >= 0: bien do buoc chan, de chan khong bat dau / dung dot ngot
 
 
 func setup(e: BattleSim.Enemy, def: Dictionary, scene: PackedScene) -> void:
@@ -127,6 +128,8 @@ func _quad(size: Vector2, color: Color, order: int) -> MeshInstance3D:
 func animate(s: float, cam: Basis, moving: bool, delta: float) -> void:
 	var p := s * TAU / (1.5 if data.speed < 1.5 else 2.1)
 	var a := sin(p) if moving else 0.0
+	if gait >= 0.0:
+		a = sin(p) * gait
 	if _beast:
 		_bend("LeftFrontLeg", a * 0.42)
 		_bend("RightBackLeg", a * 0.42)
@@ -148,8 +151,8 @@ func animate(s: float, cam: Basis, moving: bool, delta: float) -> void:
 func _walk(p: float, a: float) -> void:
 	_bend("LeftUpperLeg", a * LEG)
 	_bend("RightUpperLeg", -a * LEG)
-	_bend("LeftLowerLeg", maxf(0.0, cos(p)) * KNEE)
-	_bend("RightLowerLeg", maxf(0.0, -cos(p)) * KNEE)
+	_bend("LeftLowerLeg", maxf(0.0, cos(p)) * KNEE * (gait if gait >= 0.0 else 1.0))
+	_bend("RightLowerLeg", maxf(0.0, -cos(p)) * KNEE * (gait if gait >= 0.0 else 1.0))
 	_bend("LeftUpperArm", -a * ARM)
 	_bend("RightUpperArm", a * ARM)
 	_bend("Spine", 0.22 if data.speed > 1.5 else 0.05)

@@ -59,10 +59,12 @@ func setup(cam: Camera3D) -> void:
 	_make("dust", ["puff_a", "puff_b"], 6, 12, 0.75, 3.4, -1.0, Vector2(0.45, 1.0), true)
 	_make("smoke", ["puff_dark"], 2, 10, 0.9, 2.6, 1.5, Vector2(0.6, 1.2), true)
 	_make("chips", ["chip_a", "chip_b"], 6, 9, 0.75, 7.0, -17.0, Vector2(0.18, 0.42), false)
+	_make("armor", ["chip_a", "chip_b"], 2, 16, 1.0, 9.5, -17.0, Vector2(0.35, 0.8), false, Color(1.0, 0.72, 0.32))
+	_make("sparks", ["star"], 5, 14, 0.45, 9.0, -14.0, Vector2(0.14, 0.4), false)
 	_make("wood", ["wood"], 2, 7, 0.75, 6.5, -16.0, Vector2(0.3, 0.55), false)
 
 
-func _make(id: String, tex: Array, count: int, amount: int, life: float, speed: float, fall: float, size: Vector2, soft: bool) -> void:
+func _make(id: String, tex: Array, count: int, amount: int, life: float, speed: float, fall: float, size: Vector2, soft: bool, tone := Color.WHITE) -> void:
 	var list: Array[CPUParticles3D] = []
 	for i in count:
 		var p := CPUParticles3D.new()
@@ -110,6 +112,7 @@ func _make(id: String, tex: Array, count: int, amount: int, life: float, speed: 
 		ramp.set_color(1, Color(1, 1, 1, 0.0 if soft else 1.0))
 		ramp.add_point(0.35, Color(1, 1, 1, 0.85 if soft else 1.0))
 		p.color_ramp = ramp
+		p.color = tone
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(p)
 		list.append(p)

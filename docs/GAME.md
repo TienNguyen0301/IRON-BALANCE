@@ -13,7 +13,7 @@ bash tools/godot.sh --path .
 - 3 chương, 30 màn, mỗi màn 5 đợt, 3 sao mỗi màn. Trùm ở màn 5, 10, 15, 20, 25, 30.
 - 4 bẫy: búa đối trọng, bẫy chông, cầu rút, nỏ công thành. Từ 1 đến 3 cụm sàn cân cùng lúc.
 - 6 loại lính và 6 trùm, mỗi trùm một kỹ năng riêng.
-- Thẻ nâng cấp sau đợt 1–4 (từ màn 6), xưởng nâng cấp bằng Sắt, bản đồ, cốt truyện, 3 bản nhạc, 21 tiếng động.
+- Thẻ nâng cấp sau đợt 1–4 (từ màn 6), xưởng nâng cấp bằng Sắt, bản đồ, cốt truyện, 3 bản nhạc, 35 tiếng động (mỗi đòn lớn của Búa Xích một tiếng riêng).
 
 ## Điều khiển
 
@@ -69,6 +69,8 @@ bash tools/godot.sh --path . res://game/battle/battle.tscn -- --level=20 --bot=g
 
 - Màu xanh ngọc chỉ dùng cho "sẵn sàng" và nút bấm được. Khung trang trí được làm dịu trong `tools/cut_kit.py` (bảng `CALM`).
 - Chữ từ cỡ 32 trở lên (khoảng 12sp), tương phản ít nhất 4,5. Riêng tên người nói trong cảnh truyện là 30.
+- Búa Xích phải mượt: không cho cả game đứng khung khi đập lính thường (quét đám đông sẽ thành giật cục), chỉ chậm lại một thoáng, cách nhau ít nhất 0,45 giây (`_soften` trong `flail.gd`).
+- Quãng ngón tay được chia đều cho từng nhịp của luật (`_feed`), hình vẽ nội suy giữa hai nhịp (`between` trong `flail_view.gd`). Vẽ vòng thì An đứng gần tâm (`CALM` trong `flail_sim.gd`).
 - Bấm khi bẫy chưa đánh được thì phải có tiếng, rung và nút lắc (`_deny` trong `battle.gd`).
 - Nút PHANH tự báo GIỮ hoặc NHẢ kèm lý do, lấy từ `BattleSim.advice()`. Bài kiểm tra bắt buộc: làm theo lời báo thì đủ 3 sao ở cả 30 màn, và ở màn 2–5 không phanh phải thiệt rõ. Màn 1 không có phanh (`no_brake`).
 - Số tải trên sàn: xanh là đang kéo bẫy lên, đỏ là đang kéo bẫy tụt.

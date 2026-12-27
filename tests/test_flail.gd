@@ -99,6 +99,21 @@ func _rules() -> void:
 	for i in 20:
 		s.step(); top = maxf(top, s.balls[0].vel.length())
 	ok(top > Sim.SOFT, "vuot mot cai la bua van di (%.1f)" % top)
+	# ve vong deu tay: bua quay deu quanh An, An khong chay long vong theo ngon tay
+	s = field(); s.balls[0].at = Vector2(0, 2.4); var spin: Array[float] = []; var far_off := 0.0; var mid := Vector2.ZERO
+	for i in 240:
+		var a := i * Sim.DT * TAU * 1.4
+		s.drag(Vector2(-sin(a), cos(a)) * 1.6 * TAU * 1.4 * Sim.DT)
+		var old := s.balls[0].at - s.an
+		s.step()
+		if i >= 120:
+			spin.append(absf(old.angle_to(s.balls[0].at - s.an)) / Sim.DT)
+			mid += s.an / 120.0
+	for i in 60:
+		var a := (240 + i) * Sim.DT * TAU * 1.4
+		s.drag(Vector2(-sin(a), cos(a)) * 1.6 * TAU * 1.4 * Sim.DT); s.step(); far_off = maxf(far_off, s.an.distance_to(mid))
+	ok(spin.max() < spin.min() * 1.25, "ve vong thi bua quay deu (%.1f..%.1f rad/giay)" % [spin.min(), spin.max()])
+	ok(far_off < 1.2, "ve vong thi An dung gan tam (%.2f)" % far_off)
 	# cham thi chi day, nhanh thi ha va hat bay
 	s = field(); var f := put(s, "foot", Vector2(1, -2)); hit(s, f, 3.0)
 	ok(f.hp == f.max_hp, "bua cham thi khong dau")
@@ -123,6 +138,13 @@ func _rules() -> void:
 	f = put(s, "foot", Vector2(0, -1.0)); g = put(s, "foot", Vector2(1.0, 0))
 	for i in 40: s.step()
 	ok(s.hearts == s.hearts_max - 1 and s.safe > 0.0, "bi danh thi mat dung mot tim (%d)" % s.hearts)
+	# lot vao trong vong quay: xich quat van ra, khong nam yen trong do mai
+	s = field(); f = put(s, "runner", Vector2(1.0, 0)); f.hp = 999.0; f.max_hp = 999.0; s.balls[0].at = Vector2(2.5, 0); s.balls[0].len = 3.6; s.balls[0].at = Vector2(0, 3.6)
+	var out_by := 0.0
+	for i in 90:
+		var a := i * Sim.DT * TAU * 1.4
+		s.safe = 1.0; s.drag(Vector2(-sin(a), cos(a)) * 12.0 * Sim.DT); s.step(); out_by = maxf(out_by, f.at.distance_to(s.an))
+	ok(out_by > 2.0, "xich quat linh trong vong ra ngoai (%.1f)" % out_by)
 	# trum: gianh bua thi keo ra xa moi lay lai duoc
 	s = field(); f = put(s, "warden", Vector2(1, -2)); f.wait = 99.0; seen = hit(s, f, 9.0)
 	ok("grabbed" in seen and s.balls[0].held == f, "danh nhe vao trum thi bi gianh bua")

@@ -33,7 +33,13 @@ var sim: Sim
 var view: View
 var hud: Hud
 var _acc := 0.0
-var _stop := 0.0                         ## khung lai mot nhip khi dap manh
+var _stop := 0.0                         ## khung lai mot nhip, chi cho don lon va hiem
+var _dip := 0.0                          ## cham lai mot thoang khi dap vo giap hay trung trum
+var _dip_gap := 0.0
+var _pending := Vector2.ZERO             ## quang ngon tay da di ma luat chua nhan
+var _lag := 0.0                          ## quang do di trong bao lau
+static var _sharp := 1.0                 ## do net canh 3D, tu ha neu may khong kip
+var _heavy := 0.0
 var _slow := 0.0                         ## cham lai sau cu ket lieu trum
 var _paused := false
 var _resume := 0.0
@@ -61,6 +67,7 @@ func _ready() -> void:
 	sim = Sim.new(Campaign.level(current) if current > 0 else Campaign.endless(), 0 if demo else randi() % 1000, gear)
 	view = View.new()
 	add_child(view)
+	get_viewport().scaling_3d_scale = _sharp
 	view.open(sim, GameData.chapter(current) if current > 0 else randi() % 3, arm)
 	hud = Hud.new()
 	add_child(hud)
@@ -126,11 +133,20 @@ func _process(delta: float) -> void:
 				_bot_card()
 	var running := not _busy()
 	_slow = maxf(0.0, _slow - delta)
+	_dip = maxf(0.0, _dip - delta)
+	_dip_gap = maxf(0.0, _dip_gap - delta)
+	if running:
+		_lag += delta
+		_ease_load(delta)
+	else:
+		_pending = Vector2.ZERO
+		_lag = 0.0
 	if _stop > 0.0:
 		_stop -= delta
 	elif running:
-		_acc += delta * (0.35 if _slow > 0.0 else 1.0)
+		_acc += delta * (0.35 if _slow > 0.0 or _dip > 0.0 else 1.0)
 		while _acc >= Sim.DT and not _busy() and _stop <= 0.0:
+			_feed(minf(1.0, Sim.DT / _acc))
 			_acc -= Sim.DT
 			if _bot:
 				_bot.act(sim, BattleDemo.arg("bot"))
@@ -139,13 +155,33 @@ func _process(delta: float) -> void:
 			else:
 				sim.step()
 			_flush()
-	view.tick(delta, clampf(_acc / Sim.DT, 0.0, 1.0) if running else 0.0, running)
+	view.tick(delta, clampf(_acc / Sim.DT, 0.0, 1.0), running)
 	var at := view.camera.unproject_position(view.an.position)
 	hud.shy = move_toward(hud.shy, 1.0 if at.distance_to(hud.slam_at) < 210.0 else 0.0, delta * 5.0)
 	hud.update(delta)
 	if _bot and not _shots.is_empty() and sim.tick * Sim.DT >= _shots[0]:
 		_shot("%05.1f" % _shots[0])
 		_shots.remove_at(0)
+
+
+## Chia deu quang ngon tay vua di cho tung nhip cua luat. Man hinh va luat khong chay cung nhip,
+## don het vao mot nhip thi An luc vot luc khung.
+func _feed(share: float) -> void:
+	var by := _pending * share
+	var time := _lag * share
+	_pending -= by
+	_lag -= time
+	if by != Vector2.ZERO:
+		sim.drag(by, minf(1.6, Sim.DT / maxf(time, 0.001)))
+
+
+## May yeu: khung hinh cham keo dai thi ha do net canh 3D tung nac (chu va nut giu nguyen).
+func _ease_load(delta: float) -> void:
+	_heavy = lerpf(_heavy, 1.0 if delta > 0.0215 else 0.0, 1.0 - exp(-0.8 * delta))
+	if _heavy > 0.55 and _sharp > 0.65 and not _bot:
+		_heavy = 0.0
+		_sharp -= 0.15
+		get_viewport().scaling_3d_scale = _sharp
 
 
 ## Quay bua du nhanh trong mot giay la hieu, linh moi ra.
@@ -169,17 +205,18 @@ func _flush() -> void:
 			"smash":
 				hud.bump()
 				if ev.v >= Sim.SMASH:
-					_stop = maxf(_stop, 0.035 if not ev.foe.boss else 0.06)
+					if ev.foe.boss or ev.foe.weight >= 3.0:
+						_soften(0.07)
 					_buzz(12)
 			"clang":
 				_buzz(25)
 			"blast":
 				if ev.big:
-					_stop = maxf(_stop, 0.05)
+					_soften(0.09)
 					_buzz(45)
 			"hurt":
 				hud.hurt()
-				_stop = 0.09
+				_stop = 0.06
 				_buzz(130)
 			"tug_won":
 				_stop = 0.08
@@ -211,6 +248,13 @@ func _flush() -> void:
 			"won", "lost":
 				_finish()
 	sim.events.clear()
+
+
+## Nhan luc bang cach cham lai mot thoang, va cach nhau du xa: dap lien tuc khong thanh giat cuc.
+func _soften(time: float) -> void:
+	if _dip_gap <= 0.0:
+		_dip = time
+		_dip_gap = 0.45
 
 
 func _buzz(ms: int) -> void:
@@ -245,7 +289,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif not event.pressed and event.index == _finger:
 			_finger = -1
 	elif event is InputEventScreenDrag and event.index == _finger and not _busy():
-		sim.drag(event.relative * _scale)
+		_pending += event.relative * _scale
 
 
 func slam() -> void:

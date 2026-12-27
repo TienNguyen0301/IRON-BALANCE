@@ -88,4 +88,34 @@ Am, F, G, Dm, E_ = (0, 3), (-4, 4), (-2, 4), (5, 3), (7, 4)
 music("music_menu", 76, 8, [Am, F, G, Am, Dm, Am, E_, Am], [(0, "k"), (2, "a")], [[(0, 0), (1.5, 3), (3, 7)], [(0, 12), (2, 7)], [(1, 4), (2.5, 7)], [(0, 7), (2, 3)]], 1.7)
 music("music_battle", 112, 12, [Am, Am, F, G, Am, Am, Dm, E_], [(0, "k"), (1, "s"), (1.5, "k"), (2, "k"), (3, "s"), (3.5, "a"), (.5, "h"), (2.5, "h")], [[(0, 0), (.75, 3), (1.5, 7), (3, 3)], [(0, 7), (1.5, 5), (2.5, 3)], [], [(0, 4), (1, 7), (2, 12)]], 1.4)
 music("music_boss", 132, 12, [Am, (1, 4), Am, G, Am, (1, 4), Dm, E_], [(0, "k"), (.5, "k"), (1, "s"), (1.75, "k"), (2, "k"), (2.5, "a"), (3, "s"), (3.5, "s"), (.25, "h"), (1.25, "h"), (2.25, "h"), (3.25, "h")], [[(0, 0), (.5, 1), (1, 0), (2, 7)], [(0, 7), (1, 4), (2, 0), (3, 4)], [(0, 12), (1.5, 8), (3, 7)], [(0, 7), (.5, 5), (1, 3), (1.5, 1)]], 1.1)
+# --- don danh cua Bua Xich: moi don mot tieng rieng. Bo ngau nhien rieng de cac tep o tren khong doi khi sua phan nay.
+rng = np.random.default_rng(19)
+def band(d, lo, hi):
+    """On trang chi con dai tan lo..hi (Hz)."""
+    x = noise(d); S = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / R)
+    y = np.fft.irfft(S * (1 / (1 + (lo / np.maximum(f, 1)) ** 4)) * (1 / (1 + (f / hi) ** 4)), len(x)); return y / np.abs(y).max()
+fall = lambda d, k: np.exp(-t(d) * k)
+swell = lambda d, p=1.0: np.sin(np.pi * (t(d) / d) ** p) ** 2
+def rubble(d, n, a=.5):
+    return mix(d, *[(rng.uniform(.08, .75) * d, a * rng.uniform(.3, 1) * band(.05, 700, 3000) * fall(.05, 60)) for _ in range(n)])
+def blaze(d, dec):
+    """Lua gam: on tram trung, phap phong."""
+    x = t(d); return band(d, 260, 1500) * (.7 + .3 * np.sin(2 * np.pi * 13 * x + 2 * np.sin(2 * np.pi * 5 * x))) * np.minimum(1, x * 28) * np.exp(-x * dec)
+save("slam", body(mix(1.4, (0, 1.3 * thump(1.4, 210, 44, 3.6)), (0, 1.2 * thump(.35, 760, 300, 11)), (0, 1.5 * band(.5, 350, 3200) * fall(.5, 9)), (.02, .5 * metal(1.1, 330, 4)), (.1, .9 * rubble(1.2, 16))), 2.0), .9)
+save("boom", body(mix(1.1, (0, thump(1.0, 170, 42, 5)), (0, 1.6 * band(1.0, 300, 2200) * fall(1.0, 6.5)), (0, .9 * thump(.2, 620, 240, 16)), (.1, .6 * blaze(.8, 5))), 2.2), .85)
+save("quake", body(mix(1.1, (0, 1.2 * thump(1.0, 135, 40, 5)), (0, 1.1 * thump(.3, 480, 210, 12)), (0, 1.0 * band(.4, 250, 1500) * fall(.4, 12)), (.06, 1.0 * rubble(1.0, 18))), 2.0), .85)
+save("ember", mix(.5, (0, .9 * thump(.2, 420, 160, 20)), (0, band(.25, 500, 3000) * fall(.25, 18)), (.04, .45 * band(.45, 2200, 6000) * fall(.45, 8))), .7)
+save("throw", band(.4, 500, 1800) * swell(.4, .7), .6)
+save("flame", mix(.75, (0, blaze(.75, 4.2)), (0, .5 * band(.12, 900, 4000) * fall(.12, 26))), .8)
+save("spikes", mix(.5, (0, .8 * band(.06, 900, 5000) * fall(.06, 50)), (0, .7 * metal(.45, 1240, 9)), (.012, .6 * metal(.45, 1730, 11)), (0, .8 * thump(.18, 520, 230, 18))), .75)
+stroke = lambda d, f: (band(d, 1100, 4200) + .5 * np.sign(np.sin(2 * np.pi * f * t(d))) * band(d, 800, 3000)) * swell(d, .8)
+save("saw", mix(.9, *[(i * .15, stroke(.14, 95 if i % 2 else 120)) for i in range(6)], (0, .12 * metal(.9, 880, 3))), .62)
+save("chain", mix(1.0, (0, 1.2 * band(.05, 600, 5000) * fall(.05, 40)), (.004, .9 * metal(.6, 700, 8)), (0, .8 * thump(.4, 380, 120, 10)), *[(.13 + .075 * i + rng.uniform(0, .03), (.6 - .06 * i) * metal(.14, 900 + rng.uniform(-150, 350), 30)) for i in range(8)]), .85)
+save("plate", body(mix(1.2, (0, 1.2 * metal(1.1, 290, 4)), (0, .9 * metal(.8, 437, 6)), (0, 1.3 * band(.18, 500, 4500) * fall(.18, 20)), (0, .9 * thump(.4, 260, 90, 9)), *[(.2 + .1 * i, (.5 - .08 * i) * metal(.3, 620 + 140 * (i % 3), 14)) for i in range(5)]), 1.5), .85)
+save("whirl", mix(.74, (0, band(.37, 350, 1500) * swell(.37)), (.37, .85 * band(.37, 450, 1900) * swell(.37))), .7)
+lift = t(.65) / .65
+save("leap", (band(.65, 300, 900) * (1 - lift) + band(.65, 900, 2600) * lift) * swell(.65, .6) + .25 * np.sin(2 * np.pi * np.cumsum(180 + 330 * lift) / R) * swell(.65, .6), .7)
+bell = lambda f, d: (np.sin(2 * np.pi * f * t(d)) + .35 * np.sin(2 * np.pi * 2 * f * t(d))) * np.minimum(1, t(d) * 200) * fall(d, 7)
+save("heart", mix(.7, (0, bell(587, .5)), (.09, bell(740, .5)), (.18, bell(880, .52))), .5)
+save("blade", mix(.45, (0, .8 * metal(.42, 1050, 9)), (.03, .55 * metal(.4, 1420, 12)), (0, .5 * band(.08, 1500, 6000) * fall(.08, 40))), .55)
 print(len([f for f in os.listdir(OUT) if f.endswith(".wav")]), "tep")
