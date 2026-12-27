@@ -144,7 +144,7 @@ func _rules() -> void:
 	s = field(); s.an = Vector2.ZERO; s.balls[0].at = Vector2(0, 2)
 	f = put(s, "foot", Vector2(0, -1.0)); g = put(s, "foot", Vector2(1.0, 0))
 	for i in 40: s.step()
-	ok(s.hearts == s.hearts_max - 1 and s.safe > 0.0, "bi danh thi mat dung mot tim (%d)" % s.hearts)
+	ok(s.life == s.life_max - int(data.foes.foot.hit) and s.safe > 0.0, "bi danh thi mat dung so mau cua don (%d)" % s.life)
 	# lot vao trong vong quay: xich quat van ra, khong nam yen trong do mai
 	s = field(); f = put(s, "runner", Vector2(1.0, 0)); f.hp = 999.0; f.max_hp = 999.0; s.balls[0].at = Vector2(2.5, 0); s.balls[0].len = 3.6; s.balls[0].at = Vector2(0, 3.6)
 	var out_by := 0.0
@@ -158,23 +158,23 @@ func _rules() -> void:
 	for i in 90:
 		if s.balls[0].held: s.drag((s.an - f.at).normalized() * 0.12)
 		s.step()
-	ok(s.balls[0].held == null and f.doing == Sim.Do.DAZE and s.hearts == s.hearts_max, "giat lai duoc thi trum choang")
+	ok(s.balls[0].held == null and f.doing == Sim.Do.DAZE and s.life == s.life_max, "giat lai duoc thi trum choang")
 	var hp := f.hp; hit(s, f, 20.0); ok(hp - f.hp > 80.0, "trum choang thi an du don (%d)" % (hp - f.hp))
 	s = field(); f = put(s, "warden", Vector2(1, -2)); f.wait = 99.0; hit(s, f, 9.0)
 	for i in 230: s.step()
-	ok(s.hearts < s.hearts_max and s.balls[0].held == null, "khong giat thi an don roi duoc tra bua")
+	ok(s.life < s.life_max and s.balls[0].held == null, "khong giat thi an don roi duoc tra bua")
 	# trum huc vao tuong thi choang
 	s = field(); f = put(s, "warden", Vector2(0, -5)); f.wait = 0.01; s.an = Vector2(3.5, -5); s.want = s.an; s.step()
 	ok(f.doing == Sim.Do.TELL, "trum bao truoc khi huc")
 	s.want = Vector2(3.5, -1); s.an = s.want
 	for i in 80: s.step()
-	ok(f.doing == Sim.Do.DAZE and s.hearts == s.hearts_max, "ne duoc thi trum dam tuong va choang")
+	ok(f.doing == Sim.Do.DAZE and s.life == s.life_max, "ne duoc thi trum dam tuong va choang")
 	# the
 	for id: String in data.cards:
-		s = field(); s.phase = Sim.Phase.CARDS; s.cards.assign([id]); s.hearts = 2; s.pick(0)
+		s = field(); s.phase = Sim.Phase.CARDS; s.cards.assign([id]); s.life = 200; s.pick(0)
 		ok(s.taken[id] == 1 and s.phase == Sim.Phase.PLAY, "the " + id)
 		if id == "combo": ok(s.balls.size() == 2, "bua doi")
-		if id == "gate": ok(s.hearts == 4, "hoi 2 tim")
+		if id == "gate": ok(s.life == 400, "hoi 2 tim")
 		if id == "area": ok(s.head() > Sim.HEAD, "bua to")
 		if id == "chain": ok(s.balls[0].len > Sim.LEN, "xich dai")
 		ok(FileAccess.file_exists("res://assets/ui/card_%s.png" % id) or ResourceLoader.exists("res://assets/ui/card_%s.png" % id), "co hinh the " + id)
@@ -246,9 +246,9 @@ func _new_rules() -> void:
 	ok(not s.slam(), "chua day no thi khong nen duoc"); s.fury = 1.0
 	ok(s.slam() and s.kills == 6 and s.fury == 0.0 and s.tally.slam == 6, "nen ha ca vong quanh An")
 	# roi do
-	s = field(); s.hearts = 2; s.kills = Sim.HEART_EVERY - 1; f = put(s, "foot", Vector2(1, -2)); hit(s, f, 20.0); ok(s.picks.size() == 1 or s.hearts == 3, "ha du so thi roi tim")
+	s = field(); s.life = 200; s.kills = Sim.HEART_EVERY - 1; f = put(s, "foot", Vector2(1, -2)); hit(s, f, 20.0); ok(s.picks.size() == 1 or s.life == 300, "ha du so thi roi tim")
 	for i in 120: s.drag((Vector2(1, -2) - s.an).limit_length(0.1)); s.step()
-	ok(s.hearts == 3, "nhat tim thi hoi mau")
+	ok(s.life == 300, "nhat tim thi hoi mau")
 	# bon loai bua
 	for id: String in Campaign.WEAPONS:
 		s = Sim.new(data, 1, Campaign.WEAPONS[id]); s._clock = -1e9
@@ -297,7 +297,7 @@ func _campaign(p: Node) -> void:
 ## Do cua mot nguoi choi binh thuong mua duoc khi toi man n.
 func gear(n: int) -> Dictionary:
 	var u := clampi(n / 5, 0, 4)
-	return {"power": 1.0 + 0.08 * u, "len": 1.0 + 0.05 * mini(u, 3), "hearts": mini(3, (n + 5) / 10), "fury": 1.0 + 0.12 * mini(u, 3)}
+	return {"power": 1.0 + 0.08 * u, "len": 1.0 + 0.05 * mini(u, 3), "life": 100 * mini(3, (n + 5) / 10), "fury": 1.0 + 0.12 * mini(u, 3)}
 
 
 func _levels(from: int, to: int) -> void:
@@ -347,7 +347,7 @@ func _physics() -> void:
 	for i in 90:
 		s.step()
 		for e in s.events: seen.append(e.name)
-	ok(g.at.x < Sim.WALL and seen.count("bump") >= 2, "van vao tuong thi doi lai va nay tren san (x %.1f, %d lan)" % [g.at.x, seen.count("bump")])
+	ok(not s.land.wall(g.at) and seen.count("bump") >= 2, "van vao tuong thi doi lai va nay tren san (x %.1f, %d lan)" % [g.at.x, seen.count("bump")])
 	# dut xich: bua bay tiep theo da dang co
 	s = field(); b = s.balls[0]; b.at = Vector2(0, 2.4); b.vel = Vector2(8, 0); s._cut(b, put(s, "breaker", Vector2(-3, -3)))
 	ok(b.loose and b.vel.normalized().dot(Vector2.RIGHT) > 0.99, "dut xich thi bua vang theo phuong tiep tuyen")
@@ -427,7 +427,7 @@ func _lands() -> void:
 	go_on(s, 200)
 	ok(s.ward() == null or s.ward().hp < s.ward().max_hp, "linh dap lo ren")
 	s._harm(s.ward(), 9999.0) if s.ward() else null
-	ok(s.phase == Sim.Phase.LOST and s.hearts > 0, "lo vo thi thua du con tim")
+	ok(s.phase == Sim.Phase.LOST and s.life > 0, "lo vo thi thua du con tim")
 	s = place(8)
 	var cart: Variant = s.ward()
 	s.an = Vector2(-4, -8); s.want = s.an
@@ -454,13 +454,13 @@ func _lands() -> void:
 	# di vat va do dung mot lan
 	s = place(7, ["boots"]); s.land.gust = Vector2(4, 0); s.an = Vector2.ZERO; s.want = Vector2.ZERO; s._move_an()
 	ok(s.an.length() < 0.01, "giay dinh: gio khong day duoc An")
-	s = place(1, ["stone"]); var hp := s.hearts
+	s = place(1, ["stone"]); var hp := s.life
 	s._hurt_an(Sim.Foe.new()); s.safe = 0.0
-	ok(s.hearts == hp, "tim da do don dau")
-	s._hurt_an(Sim.Foe.new()); ok(s.hearts == hp - 1, "don sau van dau")
-	s = Sim.new(data, 1, {"revive": 1}); s.hearts = 1; s._hurt_an(Sim.Foe.new())
-	ok(s.hearts == 2 and s.phase == Sim.Phase.PLAY, "thuoc hoi suc dung day mot lan")
-	s.hearts = 1; s.safe = 0.0; s._hurt_an(Sim.Foe.new()); ok(s.phase == Sim.Phase.LOST, "lan sau thi thua")
+	ok(s.life == hp, "bua da do don dau")
+	s._hurt_an(Sim.Foe.new()); ok(s.life < hp, "don sau van dau")
+	s = Sim.new(data, 1, {"revive": 1}); s.life = 100; s._hurt_an(Sim.Foe.new())
+	ok(s.life == 200 and s.phase == Sim.Phase.PLAY, "thuoc hoi suc dung day mot lan")
+	s.life = 100; s.safe = 0.0; s._hurt_an(Sim.Foe.new()); ok(s.phase == Sim.Phase.LOST, "lan sau thi thua")
 
 
 # --- di vat, nhiem vu ngay, cho, lo trinh
@@ -563,8 +563,8 @@ func _trade(p: Node) -> void:
 	p.war.stars = {}; for i in 15: p.war.stars[str(i + 1)] = 3
 	ok(Crew.has_hero("linh") and Shop.refuse("linh") != "", "du 45 sao thi co Linh mien phi, khong moi mua nua")
 	p.war.gems = 420 + 80; ok(Meta.hero_buy("thiet") and Crew.hero() == "thiet" and Meta.outfit_buy("forest") and Meta.gems() == 0 and not Meta.outfit_buy("royal"), "mua nhan vat va ao bang Pha Le")
-	var kit: Dictionary = Campaign.kit(); ok(kit.hearts == 2 and kit.burst == 1 and is_equal_approx(kit.fast, 0.94), "Thiet them 2 tim")
-	p.war.hero = "linh"; kit = Campaign.kit(); ok(kit.hearts == -1 and is_equal_approx(kit.len, 1.12), "Linh xich dai, it tim hon")
+	var kit: Dictionary = Campaign.kit(); ok(kit.life == 200 and kit.burst == 1 and is_equal_approx(kit.fast, 0.94), "Thiet them 2 tim")
+	p.war.hero = "linh"; kit = Campaign.kit(); ok(kit.life == -100 and is_equal_approx(kit.len, 1.12), "Linh xich dai, it tim hon")
 	var s := field(); s.kit = {"slam_frost": 1}; var f := put(s, "siege", Vector2(1.5, 0)); f.hp = 900.0; s.fury = 1.0; s.slam()
 	ok(f.frost > 2.0 and s.tally.freeze == 1, "Linh nen thi dong bang")
 	# ren
@@ -589,7 +589,7 @@ func _trade(p: Node) -> void:
 			if s.over(): break
 			s.step()
 		ok(s.phase == Sim.Phase.LOST, "dung im thi thua man %d" % n); s.rise()
-		ok(s.phase == Sim.Phase.PLAY and s.hearts >= 3 and (s.ward() == null or s.ward().hp >= s.ward().max_hp * 0.5), "danh tiep duoc man %d" % n)
+		ok(s.phase == Sim.Phase.PLAY and s.life >= 300 and (s.ward() == null or s.ward().hp >= s.ward().max_hp * 0.5), "danh tiep duoc man %d" % n)
 		for i in 120: s.step()
 		ok(s.phase != Sim.Phase.LOST, "danh tiep xong khong thua ngay man %d" % n)
 	blank.call()
@@ -599,7 +599,7 @@ func _skills(p: Node) -> void:
 	var Meta: GDScript = load("res://game/flail/meta.gd"); var Crew: GDScript = Meta.Crew
 	p.war = {"stars": {}, "up": {}, "weapon": "hammer", "best": 0, "seen": []}; Meta.w()
 	ok(Crew.tiers("an") == 0 and not Crew.choose("an", 0, 0) and Crew.train("an", 70) == 1 and Crew.unspent("an") == 1, "choi du thi mo bac ky nang")
-	ok(Crew.choose("an", 0, 1) and Campaign.kit().hearts == 1 and Crew.choose("an", 0, 0) and Campaign.kit().relics == ["spring"] and Campaign.kit().hearts == 0, "doi nhanh ky nang")
+	ok(Crew.choose("an", 0, 1) and Campaign.kit().life == 100 and Crew.choose("an", 0, 0) and Campaign.kit().relics == ["spring"] and Campaign.kit().life == 0, "doi nhanh ky nang")
 	for id: String in Crew.SKILLS:
 		for tier: Array in Crew.SKILLS[id]:
 			for o: Array in tier:
@@ -610,8 +610,8 @@ func _skills(p: Node) -> void:
 	var s := field(); s.kit = {"gale": 1}; var f := put(s, "foot", Vector2(3.2, 0)); f.hp = 500.0; f.max_hp = 500.0
 	s.balls[0].vel = Vector2(0, 20); s._spun = TAU * 4.0; s._gale(); ok(f.vel.x > 3.0 and s._spun == 0.0, "vong gio day linh ra")
 	# Lay lai suc, Bao tuyet
-	s = field(); s.kit = {"mend_slam": 1, "wide_slam": 1}; s.hearts = 2; f = put(s, "foot", Vector2(5.6, 0)); s.fury = 1.0; s.slam()
-	ok(s.hearts == 3 and f.hp < f.max_hp, "nen hoi tim va nen rong hon")
+	s = field(); s.kit = {"mend_slam": 1, "wide_slam": 1}; s.life = 200; f = put(s, "foot", Vector2(5.6, 0)); s.fury = 1.0; s.slam()
+	ok(s.life == 300 and f.hp < f.max_hp, "nen hoi tim va nen rong hon")
 	# Bang vo
 	s = field(); s.kit = {"shatter": 1}; f = put(s, "foot", Vector2(3, 0)); var g := put(s, "siege", Vector2(4, 0)); f.frost = 2.0; s._damage(f, 9999.0, Vector2.ZERO, 0.0)
 	ok(g.frost > 1.0 and g.hp < g.max_hp, "bang vo lan sang ten ben canh")
@@ -619,8 +619,8 @@ func _skills(p: Node) -> void:
 	s = field(); s.kit = {"whirl": 1}; s.fury = 1.0; s.slam(); for i in 120: s.step()
 	ok(s.balls[0].vel.length() > Sim.SMASH, "con loc: khong cam tay bua van quay (%.1f)" % s.balls[0].vel.length())
 	# Phan don, Khong guc
-	s = field(); s.kit = {"burst": 2, "revive": 1}; s.hearts = 1; f = put(s, "foot", Vector2(1, 0)); s._hurt_an(f)
-	ok(s.phase == Sim.Phase.PLAY and s.hearts == 2 and s.fury >= 0.5 and s.kit.revive == 0, "khong guc thi dung day mot lan")
+	s = field(); s.kit = {"burst": 2, "revive": 1}; s.life = 100; f = put(s, "foot", Vector2(1, 0)); s._hurt_an(f)
+	ok(s.phase == Sim.Phase.PLAY and s.life == 200 and s.fury >= 0.5 and s.kit.revive == 0, "khong guc thi dung day mot lan")
 
 
 func _modes(p: Node) -> void:
@@ -636,7 +636,7 @@ func _modes(p: Node) -> void:
 		var wins := 0; var line := ""
 		for k in 3:
 			var kit := gear(20); Modes.daily_kit(kit, d + 40)
-			var s := Bot.play(Modes.daily_data(d + 40), "good", k, kit); wins += int(s.won()); line += " %ds/%d tim" % [s.tick / 60, s.hearts]
+			var s := Bot.play(Modes.daily_data(d + 40), "good", k, kit); wins += int(s.won()); line += " %ds/%d tim" % [s.tick / 60, s.life]
 			ok(s.over(), "thu thach khong bi ket")
 		print("thu thach %s san %d: %d/3%s" % [Modes.daily(d + 40)[0], Modes.daily(d + 40)[1], wins, line])
 		ok(wins >= 1, "thu thach %s thang duoc" % Modes.daily(d + 40)[0])
@@ -731,9 +731,9 @@ func _hands(p: Node) -> void:
 	g._pick(0)
 	for i in 3: await process_frame
 	ok(s.wave == 1 and g.hud._modal == null, "lay the thi sang dot 2")
-	s.hearts = 1; s.safe = 0.0; s._hurt_an(Sim.Foe.new()); g._flush()
-	ok(s.hearts == 2 and not g._ended, "thuoc mang theo cuu mot lan")
-	s.hearts = 1; s.safe = 0.0; s._hurt_an(Sim.Foe.new()); g._flush()
+	s.life = 100; s.safe = 0.0; s._hurt_an(Sim.Foe.new()); g._flush()
+	ok(s.life == 200 and not g._ended, "thuoc mang theo cuu mot lan")
+	s.life = 100; s.safe = 0.0; s._hurt_an(Sim.Foe.new()); g._flush()
 	await create_timer(1.6).timeout
 	ok(g._ended and g.hud._modal != null, "het tim thi ket thuc")
 	await shot("thua")
@@ -766,12 +766,12 @@ func _hands(p: Node) -> void:
 	ok(g.sim.endless() and g.story == null, "vao vo tan")
 	for i in 30:
 		Bot.act(g.sim, "good"); await process_frame
-	g.sim.hearts = 1; g.sim.safe = 0.0; g.sim._hurt_an(null); g._flush()
+	g.sim.life = 100; g.sim.safe = 0.0; g.sim._hurt_an(null); g._flush()
 	await create_timer(1.6).timeout
 	ok(int(p.war.best) == 0 and g.hud._modal != null, "thua thi hoi danh tiep truoc khi tinh ket qua")
 	p.war.gems = 20; g._rise()
 	ok(int(p.war.gems) == 5 and g.sim.phase == g.Sim.Phase.PLAY and g.hud._modal == null, "tra 15 Pha Le thi danh tiep")
-	g._resume = 0.0; g.sim.hearts = 1; g.sim.safe = 0.0; g.sim._hurt_an(null); g._flush()
+	g._resume = 0.0; g.sim.life = 100; g.sim.safe = 0.0; g.sim._hurt_an(null); g._flush()
 	await create_timer(1.6).timeout
 	ok(p.war.best == 1 and g.hud._modal != null, "vo tan ghi ky luc, khong hoi lan hai")
 	flail.current = 1

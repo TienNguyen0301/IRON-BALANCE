@@ -87,7 +87,9 @@ static func level(n: int, hard := false) -> Dictionary:
 		w.append({"groups": groups(l.waves[i]), "barrels": l.barrels[i], "camps": l.camps[i] if l.has("camps") else []})
 	d.waves = w
 	d.id = n
-	d.bold = clampf((n - 1) / 20.0, 0.0, 1.0) * (0.5 if l.mission.type == "boss" else 1.0) if not hard else 1.0      # man trum da co trum lo roi
+	d.bold = clampf((n - 1) / 14.0, 0.0, 1.0) * (0.5 if l.mission.type == "boss" else 1.0) if not hard else 1.0      # man trum da co trum lo roi
+	if l.mission.type not in ["boss", "core"] and n > 3:      # cang ve sau linh cang dong
+		crowd(d, 1.0 + minf(0.25, 0.02 * (n - 3)))
 	if hard:
 		d.tough = float(d.tough) * HARD.tough
 		d.pace = float(d.pace) * HARD.pace

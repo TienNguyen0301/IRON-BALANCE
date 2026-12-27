@@ -31,7 +31,7 @@ const STOMP_R := 3.4
 const SLAM_R := 4.4
 const PLATE := 19.0                      ## toc do bua du de lam rot mot lop giap cua trum
 const HEAL := 100                        ## nhat binh mau hoi chung nay
-const HEART_EVERY := 70                  ## ha chung nay ten thi roi mot trai tim
+const HEART_EVERY := 90                  ## ha chung nay ten thi roi mot trai tim
 
 
 class Foe extends BattleSim.Enemy:
@@ -778,7 +778,7 @@ func step() -> void:
 			_gather()
 			_emit("won")
 		else:
-			life = maxi(life, mini(life_max, life + 60))      # qua chang thi lai suc mot chut
+			life = maxi(life, mini(life_max, life + 40))      # qua chang thi lai suc mot chut
 			_deal()
 			shots.clear()
 			pools.clear()
@@ -1362,7 +1362,7 @@ func _live(f: Foe) -> void:
 	f.walked += speed * DT
 	if far < f.size + body + 0.35 and (safe <= 0.0 or prey):
 		f.doing = Do.WIND
-		f.full = 0.9 if f.boss else (0.62 - 0.12 * bold) / sqrt(float(data.get("pace", 1.0)))
+		f.full = 0.9 if f.boss else (0.60 - 0.18 * bold) / sqrt(float(data.get("pace", 1.0)))
 		f.left = f.full
 		_emit("wind", {"foe": f})
 
@@ -1715,14 +1715,14 @@ func _hurt_an(f: Foe, hit := 0) -> void:
 		safe = 0.9
 		_emit("dodge")
 		return
-	safe = 1.9 if f and f.moves.size() > 0 else 1.25      # linh thuong khong cho nghi lau, trum thi du de chay ra
+	safe = 1.9 if f and f.moves.size() > 0 else 1.0      # linh thuong khong cho nghi lau, trum thi du de chay ra
 	if shield:                           # di vat Tim da do don dau tien
 		shield = false
 		_emit("shield", {"foe": f})
 	else:
 		if hit <= 0:
 			hit = int(f.def.get("hit", 100)) if f else 100
-		hit = roundi(hit * (1.0 + 0.35 * bold))
+		hit = roundi(hit * (1.0 + 0.6 * bold))
 		life = maxi(0, life - hit)
 		hurts += 1
 		_emit("hurt", {"foe": f, "n": hit})
