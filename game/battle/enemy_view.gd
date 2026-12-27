@@ -47,7 +47,7 @@ func setup(e: BattleSim.Enemy, def: Dictionary, scene: PackedScene) -> void:
 		var arm: Node3D = (load("res://assets/models/%s.glb" % def.weapon) as PackedScene).instantiate()
 		var rest := _skeleton.get_bone_global_rest(_skeleton.find_bone("RightHand"))
 		# cam ngang tam tay, dau vu khi chuc len va nga ra ngoai de nhin tu tren van thay, tinh theo huong cua ca model
-		arm.basis = rest.basis.inverse().orthonormalized() * Basis.from_euler(Vector3(-0.1, 0, 0.42))
+		arm.basis = rest.basis.inverse().orthonormalized() * Basis.from_euler(Vector3(-0.1, 0, 0.42)) * Basis.from_scale(Vector3.ONE * float(def.get("hold", 1.0)))
 		arm.position = rest.basis.inverse() * Vector3(0, -0.12, 0.10)
 		grip.add_child(arm)
 	for b: String in (["LeftFrontLeg", "RightFrontLeg", "LeftBackLeg", "RightBackLeg", "Neck", "Tail"] if _beast else ["LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftUpperArm", "RightUpperArm", "Spine"]):

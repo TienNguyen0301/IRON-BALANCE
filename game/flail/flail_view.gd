@@ -11,7 +11,7 @@ const Wielder := preload("res://game/flail/wielder.gd")
 const LandView := preload("res://game/flail/land_view.gd")
 const FIRE := Color(1.0, 0.45, 0.14)
 ## Linh dung lai hinh cua linh khac, them do cam tay
-const LOOKS := {"bomber": {"like": "runner", "name": "Lính ôm thùng"}, "slinger": {"like": "foot", "name": "Lính ném đá", "weapon": "props/rock_spire"}, "lancer": {"like": "armored", "name": "Lính húc", "weapon": "props/captain_mace"}, "stoker": {"like": "foot", "name": "Lính ném than", "weapon": "props/overseer_shovel"}}
+const LOOKS := {"bomber": {"like": "runner", "name": "Lính ôm thùng"}, "slinger": {"like": "foot", "name": "Lính ném đá", "weapon": "props/rock_spire", "hold": 0.24}, "lancer": {"like": "armored", "name": "Lính húc", "weapon": "props/captain_mace"}, "stoker": {"like": "foot", "name": "Lính ném than", "weapon": "props/overseer_shovel"}}
 var war: Sim
 var fx: Fx
 var region := 0
