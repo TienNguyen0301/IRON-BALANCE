@@ -1,0 +1,239 @@
+{
+ "hearts": 5,
+ "foes": {
+  "foot": {
+   "hp": 30,
+   "speed": 2.2,
+   "weight": 1.0,
+   "size": 0.5
+  },
+  "runner": {
+   "hp": 18,
+   "speed": 3.6,
+   "weight": 0.6,
+   "size": 0.45
+  },
+  "armored": {
+   "hp": 55,
+   "speed": 1.3,
+   "weight": 2.0,
+   "size": 0.6,
+   "shell": 16.0
+  },
+  "siege": {
+   "hp": 260,
+   "speed": 1.5,
+   "weight": 4.0,
+   "size": 0.9,
+   "shell": 12.0
+  },
+  "warden": {
+   "hp": 2200,
+   "speed": 1.5,
+   "weight": 9.0,
+   "size": 0.95,
+   "boss": true
+  }
+ },
+ "waves": [
+  {
+   "tip": "Kéo ngón tay để quăng búa",
+   "groups": [
+    {
+     "t": 0.0,
+     "type": "foot",
+     "n": 6,
+     "gap": 0.3,
+     "side": "top"
+    },
+    {
+     "t": 4.0,
+     "type": "foot",
+     "n": 9,
+     "gap": 0.2,
+     "side": "top"
+    },
+    {
+     "t": 9.0,
+     "type": "foot",
+     "n": 14,
+     "gap": 0.15,
+     "side": "any"
+    }
+   ]
+  },
+  {
+   "tip": "Đập thùng than để nổ cả đám",
+   "barrels": 2,
+   "groups": [
+    {
+     "t": 0.0,
+     "type": "foot",
+     "n": 14,
+     "gap": 0.15,
+     "side": "any"
+    },
+    {
+     "t": 4.5,
+     "type": "runner",
+     "n": 8,
+     "gap": 0.2,
+     "side": "left"
+    },
+    {
+     "t": 8.0,
+     "type": "runner",
+     "n": 8,
+     "gap": 0.2,
+     "side": "right"
+    },
+    {
+     "t": 10.0,
+     "type": "foot",
+     "n": 16,
+     "gap": 0.12,
+     "side": "top"
+    }
+   ]
+  },
+  {
+   "tip": "Lính giáp: xoay búa thật nhanh mới vỡ",
+   "barrels": 2,
+   "groups": [
+    {
+     "t": 0.0,
+     "type": "armored",
+     "n": 4,
+     "gap": 0.5,
+     "side": "top"
+    },
+    {
+     "t": 3.0,
+     "type": "foot",
+     "n": 18,
+     "gap": 0.12,
+     "side": "any"
+    },
+    {
+     "t": 8.0,
+     "type": "armored",
+     "n": 6,
+     "gap": 0.35,
+     "side": "any"
+    },
+    {
+     "t": 11.0,
+     "type": "runner",
+     "n": 16,
+     "gap": 0.12,
+     "side": "any"
+    }
+   ]
+  },
+  {
+   "tip": "Thú công thành tới!",
+   "barrels": 3,
+   "groups": [
+    {
+     "t": 0.0,
+     "type": "siege",
+     "n": 1,
+     "gap": 1.0,
+     "side": "top"
+    },
+    {
+     "t": 1.0,
+     "type": "foot",
+     "n": 20,
+     "gap": 0.12,
+     "side": "any"
+    },
+    {
+     "t": 7.0,
+     "type": "armored",
+     "n": 6,
+     "gap": 0.3,
+     "side": "any"
+    },
+    {
+     "t": 10.0,
+     "type": "siege",
+     "n": 2,
+     "gap": 1.0,
+     "side": "any"
+    },
+    {
+     "t": 11.0,
+     "type": "runner",
+     "n": 22,
+     "gap": 0.1,
+     "side": "any"
+    }
+   ]
+  },
+  {
+   "tip": "CAI XÍCH: nhử nó húc hụt rồi đập",
+   "barrels": 2,
+   "groups": [
+    {
+     "t": 0.0,
+     "type": "warden",
+     "n": 1,
+     "gap": 1.0,
+     "side": "top"
+    },
+    {
+     "t": 5.0,
+     "type": "foot",
+     "n": 10,
+     "gap": 0.2,
+     "side": "any"
+    },
+    {
+     "t": 12.0,
+     "type": "armored",
+     "n": 3,
+     "gap": 0.5,
+     "side": "any"
+    }
+   ]
+  }
+ ],
+ "cards": {
+  "area": {
+   "name": "Búa to",
+   "text": "Đầu búa to thêm 30%",
+   "max": 2
+  },
+  "combo": {
+   "name": "Búa đôi",
+   "text": "Thêm một quả búa nữa",
+   "max": 1
+  },
+  "chain": {
+   "name": "Xích dài",
+   "text": "Xích dài thêm 25%",
+   "max": 2
+  },
+  "damage": {
+   "name": "Búa lửa",
+   "text": "Đập mạnh thì nổ lan",
+   "max": 2
+  },
+  "ready": {
+   "name": "Xích gai",
+   "text": "Dây xích quét cũng đau",
+   "max": 2
+  },
+  "cool": {
+   "name": "Dầu máy",
+   "text": "Búa giữ đà lâu, An chạy nhanh hơn",
+   "max": 1
+  },
+  "gate": {
+   "name": "Băng bó",
+   "text": "Hồi 2 tim",
+   "max": 9
+  }
+ }
+}

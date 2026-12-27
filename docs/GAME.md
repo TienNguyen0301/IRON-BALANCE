@@ -79,6 +79,15 @@ bash tools/godot.sh --path . res://game/battle/battle.tscn -- --level=20 --bot=g
 - `python tools/release.py apk "ghi chú"`: chỉ cần khi thêm lớp `class_name` mới, đổi `project.godot`, đổi `updater.gd` hoặc nâng bản Godot; công cụ tự báo. Tăng `BUILD` và `version/code` trước. Cài đè được, miễn là ký cùng một khóa.
 - `build/` không đưa lên git: khóa ký, `android.json` và gói gốc `base_N.pck` (cần để làm gói cập nhật cho APK số N). Phải giữ bản sao của thư mục này.
 
+## Búa Xích (bản nháp chơi thử)
+
+An chạy theo ngón tay và kéo theo quả búa trên xích. Xoay ngón tay thì búa quay, quét càng nhanh đập càng đau và hất càng xa; lính bị hất văng vào nhau cũng ngã. 5 đợt, mỗi đợt xong chọn một nâng cấp, cuối cùng là trùm Cai Xích. Mỗi ván khoảng 2 phút. Vào từ nút "CHƠI THỬ: BÚA XÍCH" ở sảnh.
+
+- `game/flail/flail_sim.gd`: luật và vật lý (60 nhịp/giây). `_swing()` là xích và đà búa, `_blow()` là một cú đập, `_fly()` là lính bay xô lính khác, `_scheme()` và `_tug_of_war()` là trùm.
+- `game/flail/flail_view.gd`, `flail_hud.gd`, `trail.gd`: hình. Dùng lại mẫu lính, búa, kho hiệu ứng `game/siege/fx.gd`.
+- `data/flail.json`: máu, tốc độ, từng đợt, thẻ nâng cấp.
+- `tests/test_flail.gd`: luật, độ khó bằng ba kiểu bot, và chơi thật bằng ngón tay giả.
+
 ## Thủ Thành (bản chơi thử)
 
 Lối chơi thay thế cho phanh và cân: kéo bẫy lên 10 bệ hai bên đường, kéo hai bẫy cùng loại cùng cấp chồng lên nhau để ghép (tối đa cấp 4), và khi sàn giữa đường đầy sức nặng thì kéo nút HẤT như kéo ná để ném lính trên sàn vào đám phía sau. Vào từ nút "CHƠI THỬ" ở sảnh, có 3 màn, không ghi vào sao hay Sắt của chiến dịch.

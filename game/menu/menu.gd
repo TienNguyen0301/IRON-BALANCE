@@ -158,17 +158,25 @@ func _home() -> void:
 	_root.add_child(UiKit.picture("bg_menu"))
 	var v := _column(70)
 	var logo := UiKit.icon("logo", 0)
-	logo.custom_minimum_size = Vector2(0, 560)
+	logo.custom_minimum_size = Vector2(0, 500)
 	v.add_child(logo)
 	_space(v)
 	var next := _next_level()
-	v.add_child(UiKit.button("CHƠI THỬ: THỦ THÀNH", _trial, true, "play"))
+	v.add_child(UiKit.button("CHƠI THỬ: BÚA XÍCH", _flail, true, "play"))
 	(v.get_child(-1) as Button).custom_minimum_size.y = 160
+	v.add_child(UiKit.button("Thử: Thủ thành", _trial, false, "play"))
 	v.add_child(UiKit.button("Bản cũ  ·  Màn %d" % next, _open_level.bind(next), false, "play"))
 	v.add_child(UiKit.button("Bản đồ chiến dịch", show_screen.bind("map"), false, "map"))
 	v.add_child(UiKit.button("Xưởng của An", show_screen.bind("workshop"), false, "tools"))
 	v.add_child(UiKit.button("Tùy chọn", show_screen.bind("settings"), false, "gear"))
 	v.add_child(UiKit.center(UiKit.label("Mượn sức nặng của địch để đánh chính chúng", 36, UiKit.MUTED)))
+
+
+func _flail() -> void:
+	_popup().add_child(UiKit.center(UiKit.label("Đang ra sân…", 60, UiKit.AMBER, true)))
+	for k in 2:                          # cho chu hien len roi moi tai canh
+		await get_tree().process_frame
+	get_tree().change_scene_to_file("res://game/flail/flail.tscn")
 
 
 ## Ba man choi thu cua che do Thu Thanh, chon man nao cung duoc.
