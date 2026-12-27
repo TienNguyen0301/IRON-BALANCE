@@ -124,4 +124,17 @@ save("crystal", body(mix(1.1, (0, .9 * thump(.5, 420, 120, 9)), (0, .7 * band(.3
 save("boing", mix(.6, (0, np.sin(2 * np.pi * np.cumsum(230 + 210 * np.exp(-t(.55) * 7) + 60 * np.sin(2 * np.pi * 15 * t(.55)) * np.exp(-t(.55) * 5)) / R) * np.exp(-t(.55) * 6.5)), (0, .6 * thump(.15, 620, 260, 20))), .8)
 save("wind", band(1.9, 250, 1300) * np.sin(np.pi * t(1.9) / 1.9) ** 1.4 * (1 + .35 * np.sin(2 * np.pi * 2.6 * t(1.9))) + .5 * band(1.9, 1300, 3200) * np.sin(np.pi * t(1.9) / 1.9) ** 3, .6)
 save("fall", mix(.8, (0, np.sin(2 * np.pi * np.cumsum(980 * np.exp(-t(.75) * 1.9) + 90) / R) * np.minimum(1, t(.75) * 25) * np.exp(-t(.75) * 2.6)), (0, .3 * band(.75, 500, 1800) * swell(.75, .5))), .45)
+# chuyen canh, ha guc, qua lon, len hang, dung day. Bo ngau nhien rieng nhu tren.
+rng = np.random.default_rng(41)
+def ring(d, f, dec):
+    """Chuong dong day: hoa am lech, co phan 400-2500 Hz de loa nho phat duoc."""
+    return sum(a * np.sin(2 * np.pi * f * m * t(d) + m) * fall(d, dec * (.7 + .3 * m)) for m, a in ((1, 1), (2.01, .7), (2.99, .45), (4.17, .3), (5.43, .18)))
+scrape = lambda d, p: band(d, 380, 1700) * swell(d, p) * (.72 + .28 * np.sin(2 * np.pi * 31 * t(d)))
+save("gate_shut", body(mix(1.15, (0, .8 * scrape(.30, 1.7)), (.255, 1.2 * thump(.8, 190, 52, 6)), (.255, 1.2 * thump(.25, 720, 330, 14)), (.255, 1.3 * band(.3, 400, 3000) * fall(.3, 15)), (.26, .7 * ring(.85, 262, 5)), (.37, .5 * metal(.2, 900, 24))), 1.6), .78)
+save("gate_open", mix(.6, (0, .4 * metal(.12, 760, 34)), (.02, .3 * band(.05, 800, 4000) * fall(.05, 50)), (.05, 1.3 * scrape(.5, .75)), (.05, .35 * thump(.4, 300, 150, 8))), .6)
+save("ko", body(mix(1.9, (0, 1.3 * thump(1.6, 200, 40, 3)), (0, 1.3 * thump(.4, 820, 300, 9)), (0, 1.6 * band(.7, 350, 2600) * fall(.7, 7)), (.01, .9 * ring(1.85, 175, 2.2)), (.05, .5 * ring(1.8, 415, 2.6))), 1.8), .88)
+save("reward", mix(1.7, *[(.075 * i, (.55 + .05 * i) * bell(523 * 2 ** (k / 12), .9)) for i, k in enumerate((0, 4, 7, 12, 16, 19, 24))], (.52, .55 * ring(1.15, 523, 4)), (.5, .22 * band(1.1, 2500, 6500) * fall(1.1, 4))), .55)
+save("rankup", mix(2.3, (0, .8 * horn(262, .2)), (.17, .8 * horn(330, .2)), (.34, .8 * horn(392, .24)), (.56, horn(523, 1.5)), (.56, .7 * horn(392, 1.5)), (.56, .6 * horn(330, 1.5)), (.56, 1.3 * thump(.5, 420, 150, 9)), (.56, .5 * band(1.2, 1800, 6000) * fall(1.2, 4)), *[(.75 + .09 * i, .5 * bell(1046 * 2 ** (k / 12), .6)) for i, k in enumerate((0, 4, 7, 12, 7, 12))]), .6)
+up = t(.8) / .8
+save("rise", mix(1.6, (0, (band(.8, 350, 1200) * (1 - up) + band(.8, 900, 3000) * up) * swell(.8, 1.5)), (.55, .9 * thump(.5, 460, 170, 9)), *[(.55 + .06 * i, .7 * bell(440 * 2 ** (k / 12), .9)) for i, k in enumerate((0, 7, 12, 16))]), .65)
 print(len([f for f in os.listdir(OUT) if f.endswith(".wav")]), "tep")

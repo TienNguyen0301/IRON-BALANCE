@@ -14,14 +14,14 @@ const HUNT_PAY := {"iron": 60, "gems": 4, "core": 1}      ## moi trum ha lan dau
 const GROUNDS := [2, 7, 9, 11, 12, 16, 17, 21, 22]
 ## Luat la: [ten, mo ta, kit nhan / cong, thay doi tran]
 const TWISTS := {
-	"giant": ["Búa khổng lồ", "Đầu búa to gấp đôi, lính đông gấp rưỡi", {"head": 1.9, "spin": 0.92}, {"crowd": 1.5}],
-	"glass": ["Mỏng manh", "Chỉ có 250 máu, bù lại búa mạnh gấp ba và lính chậm hơn", {"power": 3.0}, {"life": 250, "crowd": 0.7, "pace": 0.85}],
-	"kegs":  ["Sân thuốc nổ", "Thùng nổ rải khắp sân, búa thì yếu một nửa", {"power": 0.5, "kegs": 6}, {}],
-	"rush":  ["Chạy nước rút", "Lính yếu nhưng chạy nhanh gấp rưỡi và đông hơn", {}, {"crowd": 1.35, "pace": 1.5, "tough": 0.6}],
-	"three": ["Ba quả búa", "Quay một lúc ba quả búa, lính trâu hơn", {"cards": ["combo", "combo"]}, {"tough": 1.5}],
-	"rage":  ["Nộ không dứt", "Nộ đầy rất nhanh, NỆN liên tục, búa yếu đi", {"fury": 5.0, "power": 0.55}, {"crowd": 1.25}],
-	"ice":   ["Ngày giá rét", "Sàn trơn như băng, đập mạnh là lính đông cứng", {"traits": ["cold"]}, {"slick": true, "crowd": 1.2}],
-	"long":  ["Xích dài", "Xích dài gần gấp rưỡi, búa quay chậm hơn", {"len": 1.45, "spin": 0.9}, {"crowd": 1.4}],
+	"giant": ["Búa Khổng Lồ", "Đầu búa to gấp đôi, lính đông gấp rưỡi", {"head": 1.9, "spin": 0.92}, {"crowd": 1.5}],
+	"glass": ["Một Mất Một Còn", "Chỉ 250 máu, búa mạnh gấp ba", {"power": 3.0}, {"life": 250, "crowd": 0.7, "pace": 0.85}],
+	"kegs":  ["Sân Thuốc Nổ", "Thùng nổ khắp sân, búa yếu một nửa", {"power": 0.5, "kegs": 6}, {}],
+	"rush":  ["Tràn Lên", "Lính đông và nhanh gấp rưỡi nhưng ít máu", {}, {"crowd": 1.35, "pace": 1.5, "tough": 0.6}],
+	"three": ["Ba Quả Búa", "Quay ba quả búa cùng lúc, lính nhiều máu hơn", {"cards": ["combo", "combo"]}, {"tough": 1.5}],
+	"rage":  ["Cuồng Nộ", "Nộ đầy rất nhanh, búa yếu một nửa", {"fury": 5.0, "power": 0.55}, {"crowd": 1.25}],
+	"ice":   ["Ngày Giá Rét", "Sàn trơn, đập mạnh làm lính đóng băng", {"traits": ["cold"]}, {"slick": true, "crowd": 1.2}],
+	"long":  ["Xích Dài", "Xích dài gần gấp rưỡi, búa quay chậm hơn", {"len": 1.45, "spin": 0.9}, {"crowd": 1.4}],
 }
 
 
@@ -126,13 +126,13 @@ static func hunt_data() -> Dictionary:
 static func finish(mode: String, sim: RefCounted) -> Dictionary:
 	if mode == "daily":
 		if not sim.won():
-			return {"what": {}, "note": "Thử lại bao nhiêu lần cũng được"}
+			return {"what": {}, "note": "Đánh lại không giới hạn"}
 		if daily_done():
-			return {"what": {}, "note": "Hôm nay bạn đã nhận thưởng rồi"}
+			return {"what": {}, "note": "Đã nhận thưởng hôm nay"}
 		Meta.day().got.append("daily")
 		w().stats.daily = int(w().stats.get("daily", 0)) + 1
 		Meta.give(DAILY_PAY)
-		return {"what": DAILY_PAY, "note": "Mai có luật mới"}
+		return {"what": DAILY_PAY, "note": "Ngày mai có thử thách mới"}
 	var h := hunt_log()
 	var down: int = sim.wave + int(sim.won())
 	var more := maxi(0, down - int(h.down))
@@ -143,14 +143,14 @@ static func finish(mode: String, sim: RefCounted) -> Dictionary:
 		if more > 0:
 			what[k] = int(HUNT_PAY[k]) * more
 	Meta.give(what)
-	var note := "Hạ %d trên 6 trùm" % down
+	var note := "Cao nhất tuần này: %d trùm" % int(h.down)
 	if sim.won():
 		var secs: int = sim.tick / 60
 		var best := int(h.get("best", 0))
-		note = "Xong cả sáu trong %s" % clock(secs)
+		note = "Hạ cả sáu trùm trong %s" % clock(secs)
 		if best == 0 or secs < best:
 			h.best = secs
-			note += ": KỶ LỤC MỚI!"
+			note += ", KỶ LỤC MỚI!"
 	Progress.save()
 	return {"what": what, "note": note}
 

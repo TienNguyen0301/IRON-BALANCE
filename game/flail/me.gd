@@ -7,14 +7,14 @@ const LONGEST := 14                      ## ten dai nhat
 const FRAMES := {
 	"iron":    ["Sắt", Color(0.52, 0.54, 0.60), 0, "", 0, ""],
 	"copper":  ["Đồng", Color(0.80, 0.50, 0.32), 4, "stars", 12, "Đủ 12 sao"],
-	"leaf":    ["Lá rừng", Color(0.42, 0.78, 0.30), 4, "stars", 40, "Đủ 40 sao"],
-	"star":    ["Ngôi sao", Color(1.0, 0.84, 0.36), 8, "stars", 80, "Đủ 80 sao"],
+	"leaf":    ["Lá Rừng", Color(0.42, 0.78, 0.30), 4, "stars", 40, "Đủ 40 sao"],
+	"star":    ["Ngôi Sao", Color(1.0, 0.84, 0.36), 8, "stars", 80, "Đủ 80 sao"],
 	"silver":  ["Bạc", Color(0.78, 0.80, 0.92), 4, "cups", 300, "Hạng Bạc"],
 	"gold":    ["Vàng", Color(1.0, 0.72, 0.18), 6, "cups", 700, "Hạng Vàng"],
 	"jade":    ["Bạch Kim", Color(0.30, 0.92, 0.82), 6, "cups", 1200, "Hạng Bạch Kim"],
 	"gem":     ["Kim Cương", Color(0.42, 0.62, 1.0), 8, "cups", 1800, "Hạng Kim Cương"],
 	"legend":  ["Huyền Thoại", Color(1.0, 0.32, 0.40), 12, "cups", 2600, "Hạng Huyền Thoại"],
-	"endless": ["Bền bỉ", Color(0.72, 0.48, 1.0), 8, "best", 15, "Tới đợt 15 ở Vô tận"],
+	"endless": ["Bền Bỉ", Color(0.72, 0.48, 1.0), 8, "best", 15, "Tới đợt 15 ở Vô tận"],
 }
 ## Anh ngoai nhan vat va trang phuc: [hinh, qua man may thi mo]
 const FACES := {

@@ -4,7 +4,8 @@ extends CanvasLayer
 
 signal finished
 
-const NAMES := {"an": "An", "linh": "Linh", "keeper": "Người Giữ Thành", "commander": "Chỉ Huy Giáp Sắt", "elder": "Cụ Bền", "woman": "Cô Mận", "": ""}
+const Crew := preload("res://game/flail/crew.gd")
+const NAMES := {"keeper": "Thợ Rèn Già", "commander": "Chỉ Huy", "elder": "Già Làng", "woman": "Dân Làng", "": ""}      ## hai nhan vat choi duoc thi lay ten trong Crew
 
 var _lines: Array
 var _at := -1
@@ -87,11 +88,12 @@ func next() -> void:
 	_face.visible = l[0] != ""
 	if l[0] != "":
 		_face.texture = UiKit.tex("face_" + l[0])
-	_name.text = NAMES[l[0]]
+	_name.text = NAMES[l[0]] if NAMES.has(l[0]) else String(Crew.HEROES[l[0]].name)
 	_box.add_theme_stylebox_override("panel", UiKit.kit("speech" if l[0] != "" else "window", 0.0 if l[0] != "" else 0.7))
 	var plate := UiKit.kit("speech").inside(Rect2(16, get_viewport().get_visible_rect().size.y - 620, get_viewport().get_visible_rect().size.x - 32, 430))
 	_name.position = plate.position
 	_name.size = plate.size
+	_name.add_theme_font_size_override("font_size", UiKit.fit(_name.text, 30, plate.size.x - 24.0, UiKit.bold()))
 	_text.text = l[1]
 	_shown = 0.0
 

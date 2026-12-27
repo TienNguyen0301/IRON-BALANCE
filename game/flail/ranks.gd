@@ -18,9 +18,10 @@ const RANKS := [
 	["Huyền Thoại", 2600, Color(1.0, 0.40, 0.46), 100],
 ]
 const YARDS := ["oval", "keep", "horn", "nest", "cliff"]
-const HEAD := ["Mèo", "Cọp", "Trâu", "Rồng", "Gấu", "Cú", "Ếch", "Vịt", "Sói", "Nghé", "Cua", "Bọ", "Rùa", "Chuột", "Khỉ", "Ong", "Tôm", "Gà", "Cáo", "Ốc"]
-const TAIL := ["Lì Đòn", "Xoay Tròn", "Ngủ Gật", "Đại Ca", "Tí Hon", "Mê Búa", "Phá Làng", "Hay Quên", "Bất Bại", "Không Phanh", "Ăn Vụng", "Thần Tốc", "Thép Gai", "Lửa Rơm", "Gió Bấc"]
-const SPLITS := ["", "", "", " 88", " 2k", " Pro", "_x", " 07", " VN"]
+## Biet danh cua may: ngan (toi da 14 ky tu nhu ten nguoi choi), kieu nguoi choi game hay dat. Ten la-tin thi viet lien duoi, ten Viet thi cach ra.
+const VIET := ["Hắc Long", "Bạch Hổ", "Sói Xám", "Bão Đêm", "Tia Chớp", "Lãng Khách", "Ưng Đen", "Hỏa Phụng", "Thiên Lang", "Vô Ảnh", "Phong Vân", "Lửa Xanh", "Gió Đông", "Nhật Thực", "Ngân Hà", "Thép Lạnh", "Kiếm Khách", "Sao Khuya", "Mưa Đêm", "Đá Tảng", "Bóng Trăng", "Cuồng Phong", "Hàn Băng", "Lôi Vũ", "Sa Mạc", "Rồng Lửa", "Tuyết Sơn", "Độc Hành"]
+const LATIN := ["Kuro", "Shiro", "Nova", "Zeno", "Kaito", "Axel", "Onyx", "Rex", "Drake", "Ryu", "Orion", "Vega", "Zephyr", "Hunter", "Shadow", "Raven", "Titan", "Storm", "Falcon", "Neo"]
+const MARKS := ["VN", "99", "07", "2k", "TV", "11", "98", "24", "Z", "X"]
 
 
 ## So dau truong cua nguoi choi.
@@ -55,7 +56,12 @@ static func toward(n: int) -> float:
 
 
 static func nick(rng: RandomNumberGenerator) -> String:
-	return HEAD[rng.randi() % HEAD.size()] + " " + TAIL[rng.randi() % TAIL.size()] + SPLITS[rng.randi() % SPLITS.size()]
+	var viet := rng.randf() < 0.6
+	var name_of: String = VIET[rng.randi() % VIET.size()] if viet else LATIN[rng.randi() % LATIN.size()]
+	var mark: String = MARKS[rng.randi() % MARKS.size()]
+	if rng.randf() < (0.62 if viet else 0.35):
+		return name_of
+	return name_of + (" " if viet else "") + mark
 
 
 ## Doi thu vua suc: cup gan bang minh, thua lien thi de hon mot chut.
@@ -77,6 +83,13 @@ static func foe(seed_by := -1) -> Dictionary:
 	var closet := Crew.OUTFITS.keys().filter(func(id: String) -> bool: return Crew.fits(who, id))
 	if not closet.is_empty() and rng.randf() < 0.5:
 		wear = closet[rng.randi() % closet.size()]
+	if who == Crew.hero() and wear == Crew.outfit():      # hai nguoi giong het nhau thi kho nhin: doi do, khong co do thi doi nguoi
+		var spare := closet.filter(func(id: String) -> bool: return id != "" and id != wear)
+		if spare.is_empty():
+			who = folk[(folk.find(who) + 1) % 3]
+			wear = ""
+		else:
+			wear = spare[rng.randi() % spare.size()]
 	return {"name": nick(rng), "cups": n, "hero": who, "outfit": wear, "arm": arm, "skill": skill, "strong": strong, "yard": YARDS[rng.randi() % YARDS.size()], "region": rng.randi() % 6}
 
 
@@ -120,6 +133,12 @@ static func finish(won: bool, f: Dictionary) -> Dictionary:
 	return out
 
 
+## Giu diem sau tran thua: tra lai dung so vua mat.
+static func give_back(n: int) -> void:
+	book().cups = cups() + maxi(0, n)
+	Progress.save()
+
+
 ## Bang xep hang: 99 nguoi may tao, moi ngay nhich len mot chut, cong them ban. kind: cups / endless / stars.
 static func board(kind: String) -> Array:
 	var mine: int = {"cups": cups(), "endless": int(Progress.war.best), "stars": Progress.war_total() + Progress.war_total(true)}[kind]
@@ -127,13 +146,18 @@ static func board(kind: String) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("chainfall")
 	var out := []
+	var used := {}
+	var faces := ["loi", "aodai", "an", "da", "linh_frost", "thiet", "an_forest", "linh", "dongson", "an_night", "linh_night", "an_frost"]
 	for i in 99:
 		var name_of := nick(rng)
-		var who: String = Crew.HEROES.keys()[rng.randi() % 5]
+		while used.has(name_of):
+			name_of = nick(rng)
+		used[name_of] = true
+		var pic: String = faces[i % faces.size()] if i < 24 else faces[rng.randi() % faces.size()]
 		var k := fposmod(rng.randf() + 0.13 * {"cups": 0, "endless": 1, "stars": 2}[kind] * (i % 7), 1.0)
 		var drift := sin((Meta.today() + i * 3) * 0.7) * 0.015
 		var v := roundi(top * clampf(pow(1.0 - (i + k) / 100.0, 1.7) + drift, 0.005, 1.0))
-		out.append({"name": name_of, "hero": who, "value": v, "me": false})
+		out.append({"name": name_of, "pic": "hero/" + pic, "hero": "an", "value": v, "me": false})
 	out.append({"name": Me.title(), "pic": Me.pic(), "hero": Crew.hero(), "value": mine, "me": true})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.value > b.value or a.value == b.value and a.me and not b.me)
 	for i in out.size():

@@ -28,6 +28,12 @@ static func face(size: float, picture := "", frame := "") -> Control:
 	c.draw.connect(func() -> void:
 		c.draw_style_box(UiKit.box(tone.darkened(0.72), int(size * 0.2), int(edge), tone), Rect2(Vector2.ZERO, Vector2.ONE * size)))
 	var pic := UiKit.icon(picture if picture != "" else Me.pic(), 0)
+	var whole := pic.texture
+	if whole.get_height() > whole.get_width() * 1.05:      # chan dung nua nguoi cao hon rong: lay khuc dau vai cho day o vuong
+		var top := AtlasTexture.new()
+		top.atlas = whole
+		top.region = Rect2(0, 0, whole.get_width(), whole.get_width())
+		pic.texture = top
 	pic.position = Vector2.ONE * edge
 	pic.size = Vector2.ONE * (size - edge * 2.0)
 	c.add_child(pic)
@@ -56,6 +62,7 @@ func box(r: Rect2) -> void:
 	b.focus_mode = Control.FOCUS_NONE
 	for state: String in ["normal", "hover", "pressed"]:
 		b.add_theme_stylebox_override(state, UiKit.box(Color(UiKit.INK, 0.9 if state != "pressed" else 1.0), 26, 4, Color(UiKit.TEAL, 0.8)))
+	UiKit.springy(b)
 	b.pressed.connect(func() -> void:
 		Sfx.play("tap")
 		card())
@@ -77,7 +84,8 @@ func _fill() -> void:
 	var wide := _box.size.x - side - 34.0
 	var name_of := UiKit.label(Me.title(), 32, UiKit.BONE, true)
 	name_of.position = Vector2(side + 22, 6)
-	name_of.size = Vector2(wide, 40)
+	name_of.size = Vector2(wide - (22.0 if Meta.road_ready() > 0 else 0.0), 40)      # chua cho cho cham do
+	UiKit.snug(name_of, name_of.size.x - 2.0)                    # ten dai thi nho chu truoc, qua dai nua moi rut bang ba cham
 	name_of.clip_text = true
 	name_of.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_box.add_child(name_of)
@@ -102,7 +110,8 @@ func card() -> void:
 	left.add_theme_constant_override("separation", 12)
 	top.add_child(left)
 	left.add_child(face(250))
-	var swap: Button = m.pages.small("Đổi ảnh", look, true)
+	var swap: Button = m.pages.small("Đổi ảnh", look, false)
+	swap.disabled = false
 	swap.name = "Me_look"
 	left.add_child(swap)
 	var right := VBoxContainer.new()
@@ -114,7 +123,9 @@ func card() -> void:
 	var name_of := UiKit.label(Me.title(), 50, UiKit.AMBER, true)
 	name_of.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_of.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	UiKit.snug(name_of, 316.0)
 	name_of.clip_text = true
+	name_of.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	head.add_child(name_of)
 	var pen: Button = m.pages.small("Đổi tên", rename, false)
 	pen.disabled = false
@@ -132,14 +143,13 @@ func card() -> void:
 	var r := Ranks.of(d.cups)
 	var rank: HBoxContainer = m.pages.row()
 	right.add_child(rank)
-	rank.add_child(UiKit.icon("arena/rank_%d" % r, 84))
-	var rt := UiKit.label("Hạng %s" % Ranks.RANKS[r][0], 38, Ranks.RANKS[r][2], true)
-	rt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	rank.add_child(rt)
-	var pts := UiKit.label("%d điểm" % d.cups, 36, UiKit.BONE, true)
-	pts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	rank.add_child(pts)
+	rank.add_child(UiKit.icon("arena/rank_%d" % r, 96))
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rank.add_child(words)
+	words.add_child(UiKit.label("Hạng %s" % Ranks.RANKS[r][0], 38, Ranks.RANKS[r][2], true))
+	words.add_child(UiKit.label("%s điểm" % UiKit.num(int(d.cups)), 32, UiKit.BONE, true))
 	# dang dung
 	var on: PanelContainer = m.pages.plate(Crew.HEROES[Crew.hero()].tone, 0.7)
 	v.add_child(on)
@@ -167,16 +177,10 @@ func card() -> void:
 		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(a)
 		line.add_child(UiKit.label(s[1], 34, UiKit.BONE, true))
-	var foot: HBoxContainer = m.pages.row()
-	v.add_child(foot)
 	var road := UiKit.button("Lộ trình", func() -> void: m.show_screen("road"), true)
 	road.name = "Road"
-	road.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	m.dot(road, Meta.road_ready())
-	foot.add_child(road)
-	var shut := UiKit.button("Đóng", m._close_pop, false)
-	shut.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	foot.add_child(shut)
+	v.add_child(road)
 
 
 func facts() -> Array:
@@ -188,12 +192,12 @@ func facts() -> Array:
 	return [
 		["Màn đã qua", "%d / %d" % [done, Campaign.levels().size()]],
 		["Số sao", "%d" % (Progress.war_total() + Progress.war_total(true))],
-		["Lính đã hạ", str(int(st.get("kills", 0)))],
-		["Trùm đã hạ", str(int(st.get("boss", 0)))],
-		["Hạ liên tiếp", str(int(st.get("combo", 0)))],
+		["Lính đã hạ", UiKit.num(int(st.get("kills", 0)))],
+		["Trùm đã hạ", UiKit.num(int(st.get("boss", 0)))],
+		["Hạ liên tiếp", UiKit.num(int(st.get("combo", 0)))],
 		["Vô tận", "đợt %d" % int(Progress.war.best)],
-		["Đấu hạng thắng", str(int(d.won))],
-		["Đấu hạng thua", str(int(d.lost))],
+		["Đấu hạng thắng", UiKit.num(int(d.won))],
+		["Đấu hạng thua", UiKit.num(int(d.lost))],
 		["Nhân vật", "%d / %d" % [Crew.HEROES.keys().filter(Crew.has_hero).size(), Crew.HEROES.size()]],
 		["Loại búa", "%d / %d" % [Campaign.WEAPONS.keys().filter(Campaign.owned).size(), Campaign.WEAPONS.size()]]]
 
@@ -250,15 +254,14 @@ func look() -> void:
 	var tabs: HBoxContainer = m.pages.row()
 	v.add_child(tabs)
 	for o: Array in [["pics", "Ảnh"], ["frames", "Khung"]]:
-		var t := UiKit.button(o[1], func() -> void:
+		var t := UiKit.tab(o[1], func() -> void:
 			_tab = o[0]
 			look(), _tab == o[0])
 		t.name = "Look_" + o[0]
-		t.custom_minimum_size.y = 96
-		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tabs.add_child(t)
 	var list := ScrollContainer.new()
-	list.custom_minimum_size = Vector2(0, 860 if _tab == "pics" else 480)
+	list.custom_minimum_size = Vector2(0, 860)      # hai the cao bang nhau de bang khong nhay
+	list.scroll_deadzone = 20
 	list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	list.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	v.add_child(list)
@@ -270,6 +273,8 @@ func look() -> void:
 	list.add_child(g)
 	var note := UiKit.center(UiKit.label("", 34, UiKit.AMBER, true))
 	note.custom_minimum_size.y = 46
+	note.add_theme_color_override("font_color", UiKit.MUTED)
+	note.text = "Chạm ô khóa để xem cách mở"
 	if _tab == "pics":
 		var all := Me.pics()
 		all.sort_custom(func(a: Array, b: Array) -> bool: return a[2] and not b[2])
@@ -290,6 +295,7 @@ func _choice(id: String, inside: Control, text: String, open: bool, on: bool, pi
 	b.name = id
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
+	UiKit.springy(b)
 	b.custom_minimum_size = Vector2(166, 166 if text == "" else 210)
 	for state: String in ["normal", "hover", "pressed"]:
 		b.add_theme_stylebox_override(state, UiKit.box(Color(UiKit.AMBER, 0.30) if on else Color(0, 0, 0, 0), 34, 5 if on else 0, UiKit.AMBER))
@@ -301,6 +307,7 @@ func _choice(id: String, inside: Control, text: String, open: bool, on: bool, pi
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		l.position = Vector2(0, 166)
 		l.size = Vector2(166, 36)
+		UiKit.snug(l, 160.0)
 		b.add_child(l)
 	if not open:
 		var lock := UiKit.icon("kit/sym_lock", 60)
@@ -315,5 +322,6 @@ func _choice(id: String, inside: Control, text: String, open: bool, on: bool, pi
 			look()
 		else:
 			Sfx.play("deny")
+			note.add_theme_color_override("font_color", UiKit.AMBER)
 			note.text = how)
 	return b

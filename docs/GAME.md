@@ -8,14 +8,14 @@ Godot 4.8, màn hình dọc, chơi không cần mạng. Mở project rồi bấm
 bash tools/godot.sh --path .
 ```
 
-## Có gì trong game
+## Lối chơi phanh và cân (cũ, không mở được trong game)
 
 - 3 chương, 30 màn, mỗi màn 5 đợt, 3 sao mỗi màn. Trùm ở màn 5, 10, 15, 20, 25, 30.
 - 4 bẫy: búa đối trọng, bẫy chông, cầu rút, nỏ công thành. Từ 1 đến 3 cụm sàn cân cùng lúc.
 - 6 loại lính và 6 trùm, mỗi trùm một kỹ năng riêng.
 - Thẻ nâng cấp sau đợt 1–4 (từ màn 6), xưởng nâng cấp bằng Sắt, bản đồ, cốt truyện, 3 bản nhạc, 40 tiếng động (mỗi đòn lớn của Búa Xích một tiếng riêng).
 
-## Điều khiển
+### Điều khiển
 
 | Thao tác | Điện thoại | Bàn phím |
 |---|---|---|
@@ -25,7 +25,7 @@ bash tools/godot.sh --path .
 | Đánh cụm khác ngay | Vuốt xuống trên thẻ của cụm đó | |
 | Đổi bên nạp (màn có bộ chia lực) | Nút ĐỔI BÊN | F |
 
-## Mã nguồn
+### Mã nguồn
 
 | Chỗ | Việc |
 |---|---|
@@ -39,7 +39,7 @@ bash tools/godot.sh --path .
 | `tools/cut_kit.py`, `tools/cut_ui.py` | Cắt [UI kit v0.4](../concepts/v04/MANIFEST.md), ảnh nền, thẻ và chân dung từ `concepts/` vào `assets/ui/` |
 | `tools/make_sfx.py` | Tổng hợp tiếng và nhạc. Tiếng trầm phải kèm phần 400–2500 Hz vì loa điện thoại không phát được dưới khoảng 350 Hz |
 
-Tiến trình lưu ở `user://progress.json` (kèm một bản `.bak`).
+Tiến trình của cả hai lối chơi nằm chung một tệp, xem [Bản lưu](#bản-lưu).
 
 ## Kiểm tra
 
@@ -58,19 +58,12 @@ Xem máy tự chơi và chụp hình:
 bash tools/godot.sh --path . res://game/battle/battle.tscn -- --level=20 --bot=good --shots=THU_MUC --at=30,60 --speed=4
 ```
 
-## Chưa làm
-
-- Chưa chạy trên điện thoại thật, chưa xuất APK (cần Android export templates của Godot, JDK và Android SDK).
-- Độ khó mới đo bằng người chơi giả lập, chưa có người thật chơi thử.
-- Lồng nhốt và máy bắn đá đã có model nhưng chưa thành bẫy (tài liệu thiết kế xếp vào phần mở rộng).
-- Người Giữ Thành, Chỉ Huy và dân làng chỉ xuất hiện dạng tranh trong cảnh truyện, chưa có model 3D.
-
 ## Quy ước giao diện và cảm giác chơi
 
 - Màu xanh ngọc chỉ dùng cho "sẵn sàng" và nút bấm được. Khung trang trí được làm dịu trong `tools/cut_kit.py` (bảng `CALM`).
 - Chữ từ cỡ 32 trở lên (khoảng 12sp), tương phản ít nhất 4,5. Riêng tên người nói trong cảnh truyện là 30.
 - Búa Xích phải mượt: không cho cả game đứng khung khi đập lính thường (quét đám đông sẽ thành giật cục), chỉ chậm lại một thoáng, cách nhau ít nhất 0,45 giây (`_soften` trong `flail.gd`).
-- Quãng ngón tay được chia đều cho từng nhịp của luật (`_feed`), hình vẽ nội suy giữa hai nhịp (`between` trong `flail_view.gd`). Vẽ vòng thì An đứng gần tâm (`CALM` trong `flail_sim.gd`).
+- Quãng ngón tay được chia đều cho từng nhịp của luật (`_feed`), hình vẽ nội suy giữa hai nhịp (`between` trong `flail_view.gd`). Vẽ vòng thì nhân vật đứng gần tâm (`CALM` trong `flail_sim.gd`).
 - Va chạm của Búa Xích theo động lượng: `_collide` trong `flail_sim.gd` (búa nặng `IRON` = 8, lính thường = 1). Muốn đổi cảm giác thì chỉnh khối lượng, độ nảy; đừng gán thẳng vận tốc. Dây xích là chuỗi điểm có quán tính trong `rope.gd`, chỉ để vẽ, không ảnh hưởng luật.
 - Bấm khi bẫy chưa đánh được thì phải có tiếng, rung và nút lắc (`_deny` trong `battle.gd`).
 - Nút PHANH tự báo GIỮ hoặc NHẢ kèm lý do, lấy từ `BattleSim.advice()`. Bài kiểm tra bắt buộc: làm theo lời báo thì đủ 3 sao ở cả 30 màn, và ở màn 2–5 không phanh phải thiệt rõ. Màn 1 không có phanh (`no_brake`).
@@ -79,14 +72,16 @@ bash tools/godot.sh --path . res://game/battle/battle.tscn -- --level=20 --bot=g
 
 ## Phát hành cho điện thoại
 
-- Mở game, `game/boot/updater.gd` đọc `update.json` ở nhánh `release`, tải gói `.pck` chỉ chứa phần thay đổi, kiểm mã SHA-256 rồi dùng ngay. Không có mạng thì vào game bình thường. Gói làm game không lên được 3 lần liền thì tự bỏ, quay về bản trong APK.
+Việc còn thiếu để lên Google Play: [PHAT_HANH.md](PHAT_HANH.md).
+
+- Mở game, `game/boot/updater.gd` đọc `update.json` ở nhánh `release`, tải gói `.pck` chỉ chứa phần thay đổi, kiểm mã SHA-256 rồi dùng ngay. Không có mạng thì vào game ngay; mạng chậm thì thôi sau 7 giây, đang tải thì có nút chơi trước. Gói làm game không lên được 3 lần liền thì tự bỏ, quay về bản trong APK.
 - `python tools/release.py patch "ghi chú"`: phát hành code, màn chơi, hình, tiếng mới. Không cần cài lại.
 - `python tools/release.py apk "ghi chú"`: chỉ cần khi thêm lớp `class_name` mới, đổi `project.godot`, đổi `updater.gd` hoặc nâng bản Godot; công cụ tự báo. Tăng `BUILD` và `version/code` trước. Cài đè được, miễn là ký cùng một khóa.
 - `build/` không đưa lên git: khóa ký, `android.json` và gói gốc `base_N.pck` (cần để làm gói cập nhật cho APK số N). Phải giữ bản sao của thư mục này.
 
 ## Búa Xích (game chính)
 
-An chạy theo ngón tay và kéo theo quả búa trên xích. Xoay ngón tay thì búa quay, quét càng nhanh đập càng đau và hất càng xa; lính bị hất văng vào nhau cũng ngã. Hạ đủ lính thì đầy nộ, bấm nút NỆN để hất tung cả vòng quanh An.
+Nhân vật chạy theo ngón tay và kéo theo quả búa trên xích. Xoay ngón tay thì búa quay, quét càng nhanh đập càng đau và hất càng xa; lính bị hất văng vào nhau cũng ngã. Hạ đủ lính thì đầy nộ, bấm nút NỆN để tung đòn lớn.
 
 - **Chiến dịch:** 6 vùng, mỗi vùng 5 màn và một trùm. Ba sao: thắng, còn từ 240 máu, và một mục tiêu riêng của màn.
 
@@ -103,7 +98,7 @@ An chạy theo ngón tay và kéo theo quả búa trên xích. Xoay ngón tay th
 - **Nhiệm vụ:** mở đường, lấy bánh răng, bảo vệ lò, phá trại, hất xuống vực, hộ tống xe, cầm cự, đấu trùm.
 - **Máu:** 400 lúc đầu, mỗi loại lính trừ một số riêng (`hit` trong `flail.json`). Cả game không dùng tim nữa.
 - **Độ khó:** `tough` (độ trâu), `pace` (tốc độ) từng màn, `bold` tăng dần tới màn 15 (đánh đau và ra đòn nhanh hơn), lính đông dần tới thêm 25%. Đo bằng bot: chơi giỏi thắng gần hết, chơi thường khoảng một nửa ở các màn cuối.
-- **Nộ riêng từng nhân vật:** An nện đất, Linh bão băng, Thiết búa thần, Lôi sấm trống, Dạ trăng ảnh.
+- **Nộ riêng từng nhân vật:** Hộ Vệ, Băng Nữ, Tay Đồng, Trống Sấm, Cáo Đêm mỗi người một đòn, xem `fury` trong `crew.gd`. Tên hiển thị đổi được, mã `an`, `linh`, `thiet`, `loi`, `da` thì giữ nguyên vì nằm trong bản lưu.
 - **Đấu trường:** `duel*.gd` là trận một đấu một với đối thủ do máy điều khiển, `ranks.gd` giữ điểm, hạng và bảng xếp hạng. Phần Tùy chọn có ghi rõ đối thủ và tên trên bảng là do máy tạo.
 - **Cầm xích:** `wielder.gd` cho hai tay nắm chung một cán khi có một búa, mỗi tay một cán khi có hai búa. Dùng chung cho sảnh, chiến dịch và đấu trường.
 - **Vô tận:** mở sau màn 5, mỗi 5 đợt một trùm rồi sang vùng khác, lưu kỷ lục.
@@ -116,13 +111,15 @@ An chạy theo ngón tay và kéo theo quả búa trên xích. Xoay ngón tay th
 - **Xưởng:** 7 nâng cấp mua bằng Sắt, 4 đầu búa mở theo trùm (chùy màn 5, bánh răng màn 15, lò than màn 25).
 - **Di vật:** 12 món, 6 món từ trùm và 6 món từ đủ 15 sao mỗi vùng. Đeo 1 món, 2 món sau màn 10, 3 món sau màn 20.
 - **Chợ, lộ trình thưởng, nhiệm vụ ngày, thành tích:** `game/flail/meta.gd`, trang ở `game/menu/pages.gd`.
-- **Kho báu:** các gói mua bằng tiền thật, sổ đơn, thẻ tháng, giới hạn nạp ở `game/flail/shop.gd`, trang ở `game/menu/vault.gd`. Đang ở chế độ chơi thử (`TEST`), không trừ tiền. Xem [KE_HOACH_KINH_DOANH.md](KE_HOACH_KINH_DOANH.md).
+- **Kho báu:** các gói mua bằng tiền thật, sổ đơn, thẻ tháng, giới hạn nạp ở `game/flail/shop.gd`, trang ở `game/menu/vault.gd`. Chưa nối cổng thanh toán (`WIRED = false`): bấm giá là giao hàng luôn, không trừ tiền, đơn ghi `test = true`. Trước khi lên cửa hàng phải nối vào hàm `charge()` rồi đổi `WIRED` thành `true`, xem [PHAT_HANH.md](PHAT_HANH.md). Kế hoạch: [KE_HOACH_KINH_DOANH.md](KE_HOACH_KINH_DOANH.md).
 - **Nhân vật, kỹ năng, trang phục, rèn búa:** `game/flail/crew.gd`. Trang phục đổi màu bằng `outfit.gdshader`.
 - **Thử thách ngày, Săn trùm:** `game/flail/modes.gd`, trang ở `game/menu/arena.gd`.
 - **Chế độ Khó:** hằng `HARD` trong `campaign.gd`, sao đếm riêng ở `Progress.war.hard`.
 
 Mã nguồn (không file nào có `class_name`, để gói cập nhật chạy được trên APK đang cài):
 
+- `game/core/veil.gd`: mọi lần đổi cảnh đi qua `Veil.go(path)`. `game/core/ads.gd`: quảng cáo tự chọn xem, `if await Ads.watch("rise")`; chưa nối mạng quảng cáo, đang chiếu quảng cáo của chính game.
+- `game/core/sfx.gd`: `Sfx.play(tên)`, `Sfx.music("menu" | "battle" | "boss")` tự mờ dần sang nhau, `Sfx.duck(true)` hạ nhỏ nhạc rồi `Sfx.duck(false)` trả lại. Vào cảnh mới (gọi `music`) thì tự hết hạ nhỏ. Tiếng được nạp ngầm từ lúc mở game.
 - `game/flail/flail_sim.gd`: luật và vật lý, 60 nhịp/giây, không đụng tới hình. `_swing()` là xích và đà búa, `_blow()` là một cú đập, `_fly()` là lính bay xô nhau, `_scheme()`/`_act()` là chiêu của trùm và thú, `_cut()` là đứt xích, `_floor()` là bẫy sàn, than, lửa, đồ rơi, `warnings()` trả về mọi vòng đỏ báo đòn.
 - `game/flail/land.gd`: địa hình (hố, băng, băng chuyền, cột, gió) và tìm đường tránh hố. `land_view.gd` dựng hình của từng vùng, bảng `LOOKS` giữ màu và cảnh.
 - `game/flail/meta.gd`: di vật, đồ dùng một lần, vệt búa, nhiệm vụ ngày, thành tích, lộ trình, chợ. Giá và phần thưởng đều là bảng ở đầu file.
@@ -135,7 +132,21 @@ Mã nguồn (không file nào có `class_name`, để gói cập nhật chạy �
 
 Hai lối chơi cũ (phanh và cân, Thủ Thành) còn trong mã nguồn nhưng sảnh không mở nữa.
 
-## Thủ Thành (bản chơi thử)
+### Bản lưu
+
+`game/core/progress.gd` ghi `user://progress.json`. Ghi đủ ra `.tmp`, kiểm lại độ dài rồi mới đổi tên, bản trước giữ ở `.bak`.
+
+- Tệp chính hỏng thì lấy `.tmp` hoặc `.bak`, tệp hỏng được chép sang `.bad` để xem lại. Hết bộ nhớ thì giữ bản cũ và ghi lại khi quay về game.
+- Giá trị sai kiểu, âm hay quá lớn được sửa lúc đọc (`_mend`). Thêm khóa mới vào `Progress.war` thì thêm vào cả `BLANK` ở đây và `FRESH` trong `meta.gd`.
+- Bản lưu của bản game mới hơn (`schemaVersion` lớn hơn) được cất nguyên ở `.v3` rồi đọc phần hiểu được; khóa lạ giữ nguyên khi ghi lại.
+- Ngày của game chỉ đi tới (`Meta.today`): chỉnh giờ máy lùi không nhận lại được quà. Lệch quá 30 ngày thì coi là máy từng sai giờ, kéo mọi số ngày về hôm nay, thẻ tháng giữ đủ số ngày còn lại (`settle_clock`). Chỉnh giờ tới thì chưa chặn được vì không có máy chủ.
+
+### Thử độ bền
+
+- `tests/test_ondinh.gd`: bản lưu, đồng hồ, âm thanh, mức đồ họa. Bỏ `--headless` thì mới thử phần âm thanh.
+- `build/scratch/team/ondinh/monkey.gd`: tự bấm ngẫu nhiên mọi nút ở sảnh và trong trận, bắt lỗi mã, chỗ kẹt, tiền âm. `leak.gd` cạnh đó vào ra trận nhiều vòng để soi rò rỉ.
+
+## Thủ Thành (cũ, không mở được trong game)
 
 Lối chơi thay thế cho phanh và cân: kéo bẫy lên 10 bệ hai bên đường, kéo hai bẫy cùng loại cùng cấp chồng lên nhau để ghép (tối đa cấp 4), và khi sàn giữa đường đầy sức nặng thì kéo nút HẤT như kéo ná để ném lính trên sàn vào đám phía sau. Không còn nút ở sảnh, có 3 màn, không ghi vào sao hay Sắt của chiến dịch.
 

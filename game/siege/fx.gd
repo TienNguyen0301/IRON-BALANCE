@@ -3,9 +3,10 @@ extends Node3D
 ## Moi thu lay tu kho dung san, danh don dong may khong phai tao them gi giua tran.
 
 const DIR := "res://assets/textures/vfx/%s.png"
-const KINDS := ["crack", "shock", "boom", "hit_teal", "slash", "geyser", "bolt", "comet", "gust", "seal", "beam", "clash", "puff_a", "puff_dark"]
+const KINDS := ["crack", "shock", "boom", "hit_teal", "slash", "geyser", "bolt", "comet", "gust", "seal", "beam", "clash", "puff_a", "puff_dark", "lightning", "ring", "flare"]
 ## Do cong sang cua tung hinh; con lai la phu len canh.
-const GLOW := {"hit_teal": 0.55, "slash": 0.5, "bolt": 0.5, "comet": 0.45, "beam": 0.75, "clash": 0.8, "gust": 0.35, "crack": 0.0, "shock": 0.15, "puff_a": 0.0, "puff_dark": 0.0}
+const GLOW := {"hit_teal": 0.55, "slash": 0.5, "bolt": 0.5, "comet": 0.45, "beam": 0.75, "clash": 0.8, "gust": 0.35, "crack": 0.0, "shock": 0.15, "puff_a": 0.0, "puff_dark": 0.0, "lightning": 0.7, "ring": 0.6, "flare": 0.9}
+const THICK := ["boom", "puff_a", "puff_dark", "geyser", "gust"]      ## hinh day, che duoc nguoi: thua di o cho nguoi dung
 const POOL := 72
 
 enum {FACE, FLAT, ALONG, STAND}
@@ -15,6 +16,7 @@ class Bit:
 	var node: MeshInstance3D
 	var mat: ShaderMaterial
 	var on := false
+	var thick := false
 	var born := 0                         ## lan dung thu may, de biet hinh da bi lay di chua
 	var way := FACE
 	var age := 0.0
@@ -31,9 +33,13 @@ class Bit:
 
 
 var camera: Camera3D
+var guard: Array[Vector3] = []           ## giua than cua nhung nguoi khong duoc che (toi da hai)
+var _keep := Vector4(-9, -9, -9, -9)
+var _soft := 0.0
 var _bits: Array[Bit] = []
 var _next := 0
 var _tex := {}
+static var _kept := {}
 var _ratio := {}
 var _bursts := {}                        ## ten -> [cac cum hat, luot]
 
@@ -41,7 +47,9 @@ var _bursts := {}                        ## ten -> [cac cum hat, luot]
 func setup(cam: Camera3D) -> void:
 	camera = cam
 	for k: String in KINDS:
-		_tex[k] = load(DIR % k)
+		if not _kept.has(k):
+			_kept[k] = load(DIR % k)      # giu lai giua cac tran: khoi mo lai hinh moi lan vao
+		_tex[k] = _kept[k]
 		_ratio[k] = float(_tex[k].get_height()) / _tex[k].get_width()
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
@@ -56,7 +64,7 @@ func setup(cam: Camera3D) -> void:
 		b.node.visible = false
 		add_child(b.node)
 		_bits.append(b)
-	_make("dust", ["puff_a", "puff_b"], 6, 12, 0.75, 3.4, -1.0, Vector2(0.45, 1.0), true)
+	_make("dust", ["puff_a", "puff_b"], 6, 8, 0.6, 3.8, -0.6, Vector2(0.4, 1.05), true)
 	_make("smoke", ["puff_dark"], 2, 10, 0.9, 2.6, 1.5, Vector2(0.6, 1.2), true)
 	_make("chips", ["chip_a", "chip_b"], 6, 9, 0.75, 7.0, -17.0, Vector2(0.18, 0.42), false)
 	_make("armor", ["chip_a", "chip_b"], 2, 16, 1.0, 9.5, -17.0, Vector2(0.35, 0.8), false, Color(1.0, 0.72, 0.32))
@@ -106,13 +114,13 @@ func _make(id: String, tex: Array, count: int, amount: int, life: float, speed: 
 		p.scale_amount_min = size.x
 		p.scale_amount_max = size.y
 		var grow := Curve.new()
-		for v: Vector2 in ([Vector2(0, 0.45), Vector2(0.3, 1.0), Vector2(1, 0.55)] if soft else [Vector2(0, 1), Vector2(0.7, 1), Vector2(1, 0)]):
+		for v: Vector2 in ([Vector2(0, 0.35), Vector2(0.35, 0.85), Vector2(1, 1.1)] if soft else [Vector2(0, 1), Vector2(0.7, 1), Vector2(1, 0)]):
 			grow.add_point(v)
 		p.scale_amount_curve = grow
 		var ramp := Gradient.new()
-		ramp.set_color(0, Color(1, 1, 1, 0.95))
+		ramp.set_color(0, Color(1, 1, 1, 0.44 if soft else 0.95))
 		ramp.set_color(1, Color(1, 1, 1, 0.0 if soft else 1.0))
-		ramp.add_point(0.35, Color(1, 1, 1, 0.85 if soft else 1.0))
+		ramp.add_point(0.35, Color(1, 1, 1, 0.28 if soft else 1.0))      # bui mong dan ra, khong thanh cuc trang
 		p.color_ramp = ramp
 		p.color = tone
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -136,7 +144,7 @@ func burst(id: String, at: Vector3, big := 1.0, way := Vector3.ZERO) -> void:
 	p.emitting = true
 
 
-## `size` la be ngang trong the gioi. `opts`: way, start, roll, spin, to, dir, hold, tint, power, near, tall, wait.
+## `size` la be ngang trong the gioi. `opts`: way, start, roll, spin, to, dir, hold, tint, power, near, tall, wait, mono (mac dinh: tint dam mau thi nhuom han).
 func play(kind: String, at: Vector3, size: float, life: float, opts := {}) -> Bit:
 	var b := _bits[_next]
 	for i in POOL:                       # uu tien o trong, het cho moi lay hinh cu nhat
@@ -161,11 +169,15 @@ func play(kind: String, at: Vector3, size: float, life: float, opts := {}) -> Bi
 	b.hold = opts.get("hold", 0.35)
 	b.near = opts.get("near", 1.3 if b.way == FACE else 0.0)
 	b.mat.render_priority = 0 if b.way == FLAT else 2
-	b.mat.set_shader_parameter("tex", _tex[kind])
-	b.mat.set_shader_parameter("glow", GLOW.get(kind, 0.3))
-	b.mat.set_shader_parameter("tint", opts.get("tint", Color.WHITE))
-	b.mat.set_shader_parameter("power", opts.get("power", 1.25))
-	b.mat.set_shader_parameter("cut", 0.0)
+	b.mat.set_shader_parameter(&"tex", _tex[kind])
+	b.mat.set_shader_parameter(&"glow", GLOW.get(kind, 0.3))
+	var tint: Color = opts.get("tint", Color.WHITE)
+	b.mat.set_shader_parameter(&"tint", tint)
+	b.mat.set_shader_parameter(&"mono", opts.get("mono", 1.0 if tint.s > 0.3 and kind not in ["ring", "flare", "lightning"] else 0.0))
+	b.mat.set_shader_parameter(&"power", opts.get("power", 1.25))
+	b.mat.set_shader_parameter(&"cut", 0.0)
+	b.thick = not guard.is_empty() and kind in THICK
+	b.mat.set_shader_parameter(&"soft", _soft if b.thick else 0.0)
 	_place(b)
 	return b
 
@@ -204,13 +216,31 @@ func _place(b: Bit) -> void:
 			face = cam * Basis(Vector3.BACK, turn)
 	at += cam.z * b.near
 	b.node.global_transform = Transform3D(face * Basis.from_scale(Vector3(s.x, s.y, 1.0)), at)
-	b.mat.set_shader_parameter("cut", clampf((k - b.hold) / (1.0 - b.hold), 0.0, 1.0))
+	if k > b.hold:                           # chua toi luc tan thi khoi gui xuong may ve
+		b.mat.set_shader_parameter(&"cut", clampf((k - b.hold) / (1.0 - b.hold), 0.0, 1.0))
+
+
+## Nguoi dang o dau tren man hinh.
+func _look() -> void:
+	if guard.is_empty():
+		return
+	var page := get_viewport().get_visible_rect().size
+	var a := camera.unproject_position(guard[0])
+	var b := camera.unproject_position(guard[-1])
+	_keep = Vector4(a.x / page.x, a.y / page.y, b.x / page.x, b.y / page.y)
+	_soft = camera.unproject_position(guard[0] + camera.global_basis.y * 1.5).distance_to(a) / page.y
 
 
 func _process(delta: float) -> void:
+	if Engine.time_scale < 1.0:              # tran dang cham lai: hinh no tan nhanh gap doi canh cho khoi che nguoi
+		delta *= minf(2.0, 1.0 / maxf(Engine.time_scale, 0.01))
+	_look()
 	for b in _bits:
 		if not b.on:
 			continue
+		if b.thick:
+			b.mat.set_shader_parameter(&"keep", _keep)
+			b.mat.set_shader_parameter(&"soft", _soft)
 		b.age += delta
 		if b.age >= b.life:
 			b.on = false

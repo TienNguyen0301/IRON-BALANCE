@@ -2,23 +2,23 @@
  "before_1": [
   [
    "",
-   "Thành Trì Xích Sắt chắn ngang khe núi, che chở ngôi làng dưới thung lũng. Đêm nay, sau nhiều năm im lặng, tiếng tù và lại vang lên."
+   "Nhiều năm yên lặng. Đêm nay, tù và trên Thành Xích Sắt lại vang lên."
   ],
   [
    "linh",
-   "Anh An! Quân giáp sắt tràn qua cổng rồi. Đông lắm!"
+   "Anh ơi! Quân giáp sắt phá cổng rồi. Đông lắm!"
   ],
   [
    "an",
-   "Quả búa đối trọng của cha vẫn còn trên xích. Nặng bằng ba người."
+   "Quả búa của cha vẫn còn trên xích."
   ],
   [
    "linh",
-   "Anh nhấc sao nổi?"
+   "Nó nặng bằng ba người. Anh nhấc sao nổi?"
   ],
   [
    "an",
-   "Không cần nhấc. Cứ chạy vòng, để đà của nó làm việc."
+   "Không cần nhấc. Cứ chạy vòng, búa sẽ tự bay."
   ]
  ],
  "before_3": [
@@ -28,51 +28,51 @@
   ],
   [
    "an",
-   "Mất lò là mất hết đồ nghề. Mình đứng chắn ngay đây."
+   "Mất lò là hết vũ khí. Không tên nào được chạm vào nó."
   ]
  ],
  "before_5": [
   [
    "linh",
-   "Tên to nhất đang dẫn đầu kìa. Đội trưởng cổng!"
+   "Tướng Giữ Cổng! Hắn húc đổ cả tường đá."
   ],
   [
    "an",
-   "Hắn chỉ biết húc thẳng. Mình tránh, hắn đâm vào tường, rồi tới lượt mình."
+   "Cứ để hắn húc. Húc trượt là choáng, lúc đó tới lượt mình."
   ]
  ],
  "after_5": [
   [
    "elder",
-   "Hai đứa giữ được cổng rồi! Cây chùy của hắn nặng mà nhanh, cháu lấy mà dùng."
+   "Giữ được cổng rồi! Chùy của hắn nhỏ mà nhanh, cháu cầm lấy."
   ],
   [
    "linh",
-   "Để em gắn nó vào xích. Xưởng của cha còn đủ đồ nghề!"
+   "Để em gắn nó vào xích. Đêm nay còn dài lắm."
   ]
  ],
  "before_6": [
   [
    "",
-   "Quân giáp sắt lui qua cây cầu bắc ngang vực. Bên dưới chỉ có mây."
+   "Quân giáp sắt rút qua cây cầu bắc ngang vực. Bên dưới chỉ có mây."
   ],
   [
    "linh",
-   "Cầu này không có tay vịn đâu, anh An!"
+   "Cầu này không có tay vịn!"
   ],
   [
    "an",
-   "Càng hay. Khỏi cần đập cho gục, hất chúng xuống là xong."
+   "Càng tốt. Hất chúng xuống là xong."
   ]
  ],
  "before_10": [
   [
    "commander",
-   "Một thằng nhóc với cục sắt trên dây mà cản được quân ta sao? Giáp Đồng, dẫm nát nó."
+   "Quả búa của lão thợ rèn? Giáp Đồng, nghiền nát thằng nhóc đó cho ta."
   ],
   [
    "linh",
-   "Hắn mặc ba lớp giáp. Quay búa thật nhanh vào, anh An!"
+   "Hắn mặc ba lớp giáp! Quay thật nhanh rồi hãy đập, anh ơi!"
   ]
  ],
  "after_10": [
@@ -82,53 +82,53 @@
   ],
   [
    "an",
-   "Tên chỉ huy gọi đúng tên quả búa. Có người đã kể cho hắn nghe về cha."
+   "Tên chỉ huy nhận ra búa của cha. Hắn đã gặp cha rồi."
   ]
  ],
  "before_11": [
   [
    "",
-   "Qua khỏi cầu là đèo cao, tuyết phủ quanh năm."
+   "Qua cầu là đèo cao, tuyết phủ quanh năm."
   ],
   [
    "linh",
-   "Sàn trơn quá! Mấy cột băng kia chạm nhẹ là vỡ."
+   "Sàn trơn lắm! Mấy cột băng kia đập là vỡ."
   ],
   [
    "an",
-   "Vậy đợi chúng đứng sát cột rồi hãy đập. Đông cứng thì hết chạy."
+   "Đợi chúng đứng sát cột rồi hãy đập. Đông cứng thì hết chạy."
   ]
  ],
  "before_12": [
   [
    "linh",
-   "Có cả lính phá xích! Búa đứng yên là chúng cưa ngay."
+   "Lính phá xích! Búa đứng yên là chúng cưa ngay."
   ],
   [
    "an",
-   "Vậy thì không cho búa đứng yên. Lỡ đứt thì chạy tới nhặt lại."
+   "Vậy đừng để búa đứng yên. Đứt xích thì chạy tới nhặt lại."
   ]
  ],
  "before_15": [
   [
    "linh",
-   "Cai Xích! Hắn chuyên giật vũ khí của người khác."
+   "Chúa Xích! Vũ khí của ai hắn cũng giật được."
   ],
   [
    "an",
-   "Hắn kéo thì mình kéo ngược lại. Xem ai mỏi tay trước."
+   "Hắn kéo thì mình kéo lại. Búa này chỉ theo người nhà mình."
   ]
  ],
  "after_15": [
   [
    "linh",
-   "Bánh răng tời của hắn to thật. Gắn vào xích là quét được cả hàng!"
+   "Bánh răng của hắn to thật. Gắn vào xích là quét được cả hàng!"
   ]
  ],
  "before_16": [
   [
    "",
-   "Dưới chân đèo là mỏ pha lê cũ, nơi cha từng lấy đá về làm lõi búa."
+   "Dưới chân đèo là mỏ pha lê cũ, nơi cha từng lấy đá làm lõi búa."
   ],
   [
    "linh",
@@ -136,37 +136,37 @@
   ],
   [
    "an",
-   "Một viên nổ là kéo theo cả dãy. Nhớ đứng xa ra."
+   "Một viên nổ là nổ cả dãy. Đứng xa ra."
   ]
  ],
  "before_20": [
   [
    "commander",
-   "Kẻ Phá Xích. Bẻ sợi xích đó, thằng nhóc chỉ còn hai bàn tay không."
+   "Rìu Phá Xích, chặt sợi xích đó đi. Mất búa, nó chỉ còn hai bàn tay không."
   ],
   [
    "an",
-   "Lúc hắn xoay rìu thì đừng tới gần. Xoay xong hắn chóng mặt, đó mới là lúc."
+   "Hắn xoay rìu thì đừng lại gần. Xoay xong hắn choáng, lúc đó mới đánh."
   ]
  ],
  "after_20": [
   [
    "linh",
-   "Anh ơi, trong túi hắn có bản vẽ mới, nét chữ của cha!"
+   "Anh ơi, hắn giữ một bản vẽ còn mới. Nét chữ của cha!"
   ],
   [
    "an",
-   "Cha còn sống… Ông đang ở dưới lòng thành, ngay cạnh lò máy."
+   "Cha còn sống. Cha đang ở ngay dưới lòng thành."
   ]
  ],
  "before_21": [
   [
    "",
-   "Cuối hầm mỏ là xưởng máy cổ. Băng chuyền vẫn chạy, máy dập vẫn rơi theo nhịp."
+   "Cuối hầm mỏ là xưởng máy cổ. Máy dập vẫn rơi đều từng nhịp."
   ],
   [
    "linh",
-   "Sàn nhà tự chạy kìa! Coi chừng nó đưa anh vào lưỡi cưa."
+   "Sàn tự chạy kìa! Coi chừng nó đưa anh vào lưỡi cưa."
   ],
   [
    "an",
@@ -176,51 +176,51 @@
  "before_25": [
   [
    "keeper",
-   "An? Linh? Đừng lại gần! Quản Lò canh ở đây, hắn ném than như mưa."
+   "Đừng lại gần! Chúa Lò canh ở đây, than của hắn rơi như mưa."
   ],
   [
    "an",
-   "Cha! Cố chờ chúng con một chút."
+   "Cha! Chờ con. Lần này con đưa cha về."
   ]
  ],
  "after_25": [
   [
    "keeper",
-   "Các con lớn quá rồi… Chúng bắt cha sửa máy để mở đập, nhấn chìm cả thung lũng."
+   "Các con lớn cả rồi… Chúng bắt cha sửa máy để phá đập, dìm cả thung lũng."
   ],
   [
    "keeper",
-   "Cầm lấy lò than này. Treo lên xích, đập tới đâu cháy tới đó."
+   "Cầm lấy Lò Lửa này. Đập tới đâu, cháy tới đó."
   ],
   [
    "linh",
-   "Vậy mình chặn chúng trước khi tới đập!"
+   "Vậy mình phải tới đập nước trước chúng!"
   ]
  ],
  "before_26": [
   [
    "keeper",
-   "Đường xuống đập nước đi qua lòng lò. Hai bên toàn dung nham."
+   "Đường tới đập nước đi xuyên lòng lò. Hai bên toàn dung nham."
   ],
   [
    "an",
-   "Cha đứng sau con. Ai tới gần, con hất xuống đó."
+   "Cha đi sau con. Tên nào tới gần, con hất xuống đó."
   ]
  ],
  "before_30": [
   [
    "commander",
-   "Ngươi quật ngã được cả đội quân của ta? Vậy thử quật ngã một tòa thành xem."
+   "Ngươi hạ được cả đội quân của ta. Giờ thử hạ một tòa thành xem!"
   ],
   [
    "keeper",
-   "Cự Thú Thành! Nó giậm xong thì thở dốc, lúc đó giáp mới hở. Chờ đúng nhịp, con trai!"
+   "Cự Thú! Nó giậm đất xong là choáng. Chờ đúng nhịp rồi đập, con trai!"
   ]
  ],
  "after_30": [
   [
    "commander",
-   "Không thể nào… chỉ là một cục sắt trên dây xích…"
+   "Không thể nào… Chỉ là một cục sắt trên dây xích…"
   ],
   [
    "keeper",
@@ -232,7 +232,7 @@
   ],
   [
    "",
-   "Thành Trì Xích Sắt lại sáng đèn. Cảm ơn bạn đã giữ thành cùng An và Linh."
+   "Thành Xích Sắt lại sáng đèn. Cảm ơn bạn đã giữ thành."
   ]
  ]
 }

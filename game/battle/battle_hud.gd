@@ -9,6 +9,8 @@ signal card_picked(i: int)
 
 const PANEL_TOP := 0.62
 
+const Juice := preload("res://game/core/juice.gd")
+
 var sim: BattleSim
 var brake_rect := Rect2()
 var fire_rect := Rect2()
@@ -59,6 +61,17 @@ func setup(s: BattleSim) -> void:
 	_banner.add_theme_color_override("font_outline_color", UiKit.INK)
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.modulate.a = 0.0
+	var fade := GradientTexture2D.new()      # dai toi mo hai dau, chu noi tren moi loai san
+	fade.width = 128
+	fade.height = 4
+	fade.gradient = Gradient.new()
+	fade.gradient.offsets = PackedFloat32Array([0.0, 0.25, 0.75, 1.0])
+	fade.gradient.colors = PackedColorArray([Color(UiKit.INK, 0.0), Color(UiKit.INK, 0.72), Color(UiKit.INK, 0.72), Color(UiKit.INK, 0.0)])
+	var strip := StyleBoxTexture.new()
+	strip.texture = fade
+	strip.content_margin_top = 12
+	strip.content_margin_bottom = 16
+	_banner.add_theme_stylebox_override("normal", strip)
 	add_child(_banner)
 	_count = UiKit.label("", 260, UiKit.BONE, true)
 	_count.add_theme_constant_override("outline_size", 40)
@@ -148,9 +161,14 @@ func banner(text: String, color := UiKit.AMBER) -> void:
 	_banner.add_theme_color_override("font_color", color)
 	if _banner_run:
 		_banner_run.kill()
+	_banner.reset_size()
+	_banner.size.x = get_viewport().get_visible_rect().size.x
+	_banner.pivot_offset = _banner.size * 0.5
+	_banner.scale = Vector2(1.25, 1.25)
 	var t := create_tween()
 	_banner_run = t
-	t.tween_property(_banner, "modulate:a", 1.0, 0.15)
+	t.tween_property(_banner, "modulate:a", 1.0, 0.12)
+	t.parallel().tween_property(_banner, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_interval(1.1)
 	t.tween_property(_banner, "modulate:a", 0.0, 0.35)
 
@@ -181,8 +199,37 @@ func hide_card() -> void:
 
 func close_modal() -> void:
 	if _modal:
-		_modal.queue_free()
+		var gone := _modal
 		_modal = null
+		if DisplayServer.get_name() == "headless":
+			gone.queue_free()
+			return
+		gone.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+		gone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var t := gone.create_tween().set_ignore_time_scale(true)
+		t.tween_property(gone, "modulate:a", 0.0, 0.12)
+		t.tween_callback(gone.queue_free)
+
+
+## Bang hien ra: nen toi mo dan, bang phong nhe tu giua. Bang cao hon cho trong thi thu nho cho vua.
+func _rise_up(center: Control, inside: Control) -> void:
+	if _banner_run:                      # chu lon giua man dang hien thi tat, khong nam sau bang
+		_banner_run.kill()
+	_banner.modulate.a = 0.0
+	var look := {"k": 1.0}
+	var fit := func() -> void:
+		UiKit.squeeze(center, inside, _modal.size.y * (1.0 - center.anchor_top) if is_instance_valid(_modal) else center.size.y, look.k)
+	center.resized.connect(fit)
+	inside.resized.connect(fit)
+	if DisplayServer.get_name() == "headless":
+		return
+	_modal.modulate.a = 0.0
+	look.k = 0.86
+	var t := _modal.create_tween().set_parallel().set_ignore_time_scale(true)
+	t.tween_property(_modal, "modulate:a", 1.0, 0.12)
+	t.tween_method(func(k: float) -> void:
+		look.k = k
+		fit.call(), 0.86, 1.0, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## Hop giua man hinh: tieu de, cac dong noi dung va danh sach nut [chu, ham, noi bat, ky hieu].
@@ -197,13 +244,13 @@ func modal(title: String, color: Color, body: Array[Control], buttons: Array, ba
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	if backdrop != "":
-		center.anchor_top = 0.35              # nhan vat trong tranh nam nua tren
+		center.anchor_top = 0.31              # nhan vat trong tranh nam nua tren
 	_modal.add_child(center)
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", -46)      # bang ten de len mep khung
 	center.add_child(stack)
 	var plate := UiKit.panel("plate_win" if color == UiKit.AMBER else "plate_lose")
-	plate.custom_minimum_size = Vector2(900, 150)
+	plate.custom_minimum_size = Vector2(960, 150)
 	plate.z_index = 1
 	stack.add_child(plate)
 	var head := UiKit.center(UiKit.label(title, 60, UiKit.BONE, true))
@@ -212,15 +259,25 @@ func modal(title: String, color: Color, body: Array[Control], buttons: Array, ba
 	head.add_theme_color_override("font_outline_color", UiKit.INK)
 	plate.add_child(head)
 	var box := UiKit.panel("window")
-	box.custom_minimum_size.x = 900
+	box.custom_minimum_size.x = 960
 	stack.add_child(box)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 24)
 	box.add_child(v)
 	for c in body:
 		v.add_child(c)
+	var late := 0.16
+	for c in body:                           # sao dat duoc bat ra lan luot
+		var star := c.find_child("Star", false, false) as Control
+		if star:
+			Juice.pop(star, late)
+			late += 0.14
 	for b: Array in buttons:
-		v.add_child(UiKit.button(b[0], b[1], b[2]))
+		var one := UiKit.button(b[0], b[1], b[2])
+		v.add_child(one)
+		if b[2]:
+			Juice.shine(one)
+	_rise_up(center, stack)
 
 
 ## Ba the ve tay: cham de lay, hoac bo qua.
@@ -236,6 +293,7 @@ func show_cards(ids: Array[String], all: Dictionary = Cards.ALL) -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 40)
 	center.add_child(v)
+	_rise_up(center, v)
 	v.add_child(UiKit.center(UiKit.label("CHỌN MỘT NÂNG CẤP", 64, UiKit.AMBER, true)))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -249,15 +307,15 @@ func show_cards(ids: Array[String], all: Dictionary = Cards.ALL) -> void:
 		b.stretch_mode = TextureButton.STRETCH_SCALE
 		b.custom_minimum_size = Vector2(336, 830)
 		b.pressed.connect(func() -> void: card_picked.emit(i))
-		b.button_down.connect(func() -> void: b.modulate = Color(0.8, 0.8, 0.8))
-		b.button_up.connect(func() -> void: b.modulate = Color.WHITE)
 		row.add_child(b)
-		var head := UiKit.center(UiKit.label(d.name, 32, UiKit.BONE, true))
+		UiKit.springy(b)
+		Juice.pop(b, i * 0.05)
+		var head := UiKit.center(UiKit.label(d.name, 36, UiKit.BONE, true))
 		head.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		head.position = Vector2(48, 82)
 		head.size = Vector2(240, 92)
 		b.add_child(head)
-		var text := UiKit.center(UiKit.label(d.text, 32))
+		var text := UiKit.center(UiKit.label(d.text, 36))
 		text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		text.position = Vector2(36, 600)
 		text.size = Vector2(264, 172)
@@ -273,6 +331,7 @@ static func goal_row(text: String, done: bool) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 22)
 	var s := Control.new()
+	s.name = "Star"
 	s.custom_minimum_size = Vector2(72, 72)
 	s.draw.connect(func() -> void: UiKit.star(s, Vector2(36, 38), 34, done))
 	row.add_child(s)
@@ -300,6 +359,8 @@ func _draw_all() -> void:
 
 
 func _text(at: Vector2, text: String, size: int, color: Color, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT, outline := 0) -> void:
+	if width > 0.0:                          # dai qua cho thi nho chu lai, khong de cat cut
+		size = UiKit.fit(text, size, width)
 	if outline > 0:
 		_canvas.draw_string_outline(UiKit.bold(), at, text, align, width, size, outline, UiKit.INK)
 	_canvas.draw_string(UiKit.bold(), at, text, align, width, size, color)
@@ -442,7 +503,7 @@ func _draw_brake() -> void:
 	if m.locked:
 		frame = "btn_red"
 		text = "KẸT PHANH"
-		note = "CAI XÍCH KHÓA"
+		note = "CHÚA XÍCH KHÓA"
 		calm = false
 	elif say[0] == "hold" and not on:
 		frame = "btn_amber" if blink else "btn_idle"

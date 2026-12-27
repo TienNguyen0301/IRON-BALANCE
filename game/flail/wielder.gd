@@ -79,6 +79,7 @@ func setup(v: Node3D, hero: String, outfit: String, arm: String, ring: Color) ->
 			disc.top_radius = 0.62
 			disc.bottom_radius = 0.62
 			(disc.material as StandardMaterial3D).albedo_color = ring
+	_edge(ring.lerp(Color.WHITE, 0.35))
 	var bones := body._skeleton
 	for side: String in ["Left", "Right"]:
 		var a := {"up": bones.find_bone(side + "UpperArm"), "low": bones.find_bone(side + "LowerArm"), "hand": bones.find_bone(side + "Hand")}
@@ -94,6 +95,26 @@ func setup(v: Node3D, hero: String, outfit: String, arm: String, ring: Color) ->
 		a.r_hand = w.basis.orthonormalized()
 		a.fist = _fist[2 if side == "Right" else 3]
 		_arms[side] = a
+
+
+## Vien sang quanh than, de khoi, lua hay san cung mau van nhin ra nguoi. Hai ben khac mau vien.
+func _edge(tone: Color) -> void:
+	for m: MeshInstance3D in body._model.find_children("*", "MeshInstance3D", true, false):
+		if m.skin == null:
+			continue
+		var ink := ShaderMaterial.new()
+		ink.shader = preload("res://game/flail/hull.gdshader")
+		ink.set_shader_parameter("tint", tone)
+		ink.set_shader_parameter("wide", 0.032 / maxf(0.1, body._model.scale.x))
+		var h := MeshInstance3D.new()
+		h.mesh = m.mesh
+		h.skin = m.skin
+		h.material_override = ink
+		h.lod_bias = 0.5
+		h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.get_parent().add_child(h)
+		h.transform = m.transform
+		h.skeleton = h.get_path_to(body._skeleton)
 
 
 func _add() -> void:
@@ -170,6 +191,12 @@ func show_all(who: Object, size: float, hide_now: bool, delta: float, moving: bo
 ## Thua dau: nga ngua ra.
 func topple() -> void:
 	create_tween().tween_property(self, "down", 1.0, 0.55).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+
+
+## Tu nam bat dung len (hoi sinh).
+func stand() -> void:
+	down = 1.0
+	create_tween().tween_property(self, "down", 0.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.12)
 
 
 func _show_body(who: Object, hide_now: bool, delta: float, moving: bool) -> void:

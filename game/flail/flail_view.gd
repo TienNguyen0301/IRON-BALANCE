@@ -10,16 +10,26 @@ const Maps := preload("res://game/flail/maps.gd")
 const RoadMarks := preload("res://game/flail/road_marks.gd")
 const Wielder := preload("res://game/flail/wielder.gd")
 const LandView := preload("res://game/flail/land_view.gd")
+const Veil := preload("res://game/core/veil.gd")
 const FIRE := Color(1.0, 0.45, 0.14)
-## Linh dung lai hinh cua linh khac, them do cam tay
-const LOOKS := {"bomber": {"like": "runner", "name": "Lính ôm thùng"}, "slinger": {"like": "foot", "name": "Lính ném đá", "weapon": "props/rock_spire", "hold": 0.24}, "lancer": {"like": "armored", "name": "Lính húc", "weapon": "props/captain_mace"}, "stoker": {"like": "foot", "name": "Lính ném than", "weapon": "props/overseer_shovel"}}
+## Ten hien trong tran cua linh va trum; loai nao co `like` thi dung lai hinh cua linh khac, them do cam tay.
+const LOOKS := {
+	"foot": {"name": "Lính Thường"}, "runner": {"name": "Lính Nhanh"}, "armored": {"name": "Lính Giáp"},
+	"support": {"name": "Lính Trống"}, "breaker": {"name": "Lính Phá Xích"}, "siege": {"name": "Thú Công Thành"},
+	"bomber": {"like": "runner", "name": "Lính Bom"},
+	"slinger": {"like": "foot", "name": "Lính Ném Đá", "weapon": "props/rock_spire", "hold": 0.24},
+	"lancer": {"like": "armored", "name": "Lính Húc", "weapon": "props/captain_mace"},
+	"stoker": {"like": "foot", "name": "Lính Ném Than", "weapon": "props/overseer_shovel"},
+	"captain": {"name": "Tướng Giữ Cổng"}, "bronze": {"name": "Giáp Đồng"}, "warden": {"name": "Chúa Xích"},
+	"shatter": {"name": "Rìu Phá Xích"}, "overseer": {"name": "Chúa Lò"}, "fortress": {"name": "Cự Thú"},
+}
 var war: Sim
 var fx: Fx
 var region := 0
 var tones: Array = [Color(0.45, 0.70, 0.85), Color(1.0, 0.42, 0.08)]      ## mau vet bua: luc cham, luc nong
 var _yard: LandView
 var marks: RoadMarks
-var _moons: Array[Node3D] = []           ## hai bong bua cua Da
+var _moons: Array[Node3D] = []           ## hai vang trang cua Da
 var slid := Vector2.ZERO                 ## camera vua dich bao nhieu, de ngon tay di theo
 var _things := {}                        ## vat nhiem vu: id -> node
 var _pressed := {}
@@ -50,6 +60,17 @@ var _tumble := {}                        ## id -> [truc, goc]: lon vong theo huo
 var _punch := Vector2.ZERO               ## camera giat theo huong cu danh
 var _hum := 0.0
 var _coal_quad: QuadMesh
+var _rich := true                        ## may khoe: du tia lua va vach toc do; may yeu thi bot
+var _ring_gap := 0.0                     ## hai vong song cach nhau mot chut, dap don dap khong thanh mot dam vong
+var _arc_in := 0.0
+var _fell := false                       ## An dang nam vi vua thua
+var _bless := -1                         ## khung hinh vua dung day: vu no di kem ve thanh vong sang, khong thanh qua cau lua
+var _glass: CanvasLayer                  ## lop phu tren canh, duoi bang dieu khien: vien toi, vach toc do, chop sang
+var _dark: TextureRect
+var _lines: TextureRect
+var _wash: ColorRect
+var _wash_left := 0.0
+var _wash_full := 0.2
 
 
 func open(w: Sim, where := 0, arm := "hammer") -> void:
@@ -60,7 +81,7 @@ func open(w: Sim, where := 0, arm := "hammer") -> void:
 	sim = BattleSim.new({"id": 1, "gate_at": 16.0, "waves": [], "machines": [{"side": "L", "platform": 6.8}]}, {})
 	var types := GameData.enemies()
 	for id: String in LOOKS:
-		types[id] = (types[LOOKS[id].like] as Dictionary).duplicate()
+		types[id] = (types[LOOKS[id].get("like", id)] as Dictionary).duplicate()
 		types[id].merge(LOOKS[id], true)
 	for id: String in _needed():
 		_enemy_scenes[id] = load("res://assets/models/%s.glb" % types[id].model)
@@ -100,9 +121,11 @@ func open(w: Sim, where := 0, arm := "hammer") -> void:
 	add_child(_find)
 	_find_ring = _danger(Vector2(3.0, 3.0), 0.0)
 	((_find_ring.mesh as PlaneMesh).material as ShaderMaterial).set_shader_parameter("tint", TEAL)
-	fx.play("puff_a", spot(Vector2.ZERO), 0.02, 0.1)        # may nap san bo ve o khung hinh dau
-	fx.burst("dust", Vector3(0, -6, 0), 0.05)
+	Gfx.current()
+	_rich = Gfx.level < 2
+	_build_glass()
 	warm_text()
+	_warm()
 
 
 ## Chi nap mau linh se gap trong man (vo tan thi nap het).
@@ -118,6 +141,77 @@ func _needed() -> Array:
 	for id: String in war.mission.get("call", []):
 		out[id] = true
 	return out.keys()
+
+
+## Ve thu moi loai hieu ung mot lan luc cua dang che man hinh, de may nap san bo ve va hinh: cu dap dau tien khong khung.
+func _warm() -> void:
+	var seen := Veil.busy()                  # khong co cua che thi ve that nho
+	var at := spot(war.an, 0.6)
+	var i := 0
+	for k: String in Fx.KINDS:
+		fx.play(k, at + Vector3(i % 5 - 2, 0, 0), 1.0 if seen else 0.02, 0.12, {"way": i % 4, "tint": Color(1, 1, 1, 0.5)})
+		i += 1
+	for k: String in fx._bursts:
+		fx.burst(k, at, 0.5 if seen else 0.02)
+	if seen:
+		_dark.modulate.a = 0.01
+		_lines.modulate.a = 0.01
+		_wash.color = Color(1, 1, 1, 0.01)
+		_glass.visible = true
+
+
+## Lop phu cho canh ket va don no; an han khi khong dung nen khong ton gi.
+func _build_glass() -> void:
+	_glass = CanvasLayer.new()
+	_glass.layer = 0
+	_glass.visible = false
+	add_child(_glass)
+	var hole := GradientTexture2D.new()
+	hole.width = 128
+	hole.height = 128
+	hole.fill = GradientTexture2D.FILL_RADIAL
+	hole.fill_from = Vector2(0.5, 0.5)
+	hole.fill_to = Vector2(1.08, 0.5)
+	hole.gradient = Gradient.new()
+	hole.gradient.offsets = PackedFloat32Array([0.0, 0.42, 1.0])
+	hole.gradient.colors = PackedColorArray([Color(0.04, 0.02, 0.05, 0.0), Color(0.04, 0.02, 0.05, 0.10), Color(0.03, 0.015, 0.04, 0.96)])
+	_dark = TextureRect.new()
+	_dark.texture = hole
+	_lines = TextureRect.new()
+	_lines.texture = load(Fx.DIR % "focus")
+	_lines.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_wash = ColorRect.new()
+	_wash.color = Color(1, 1, 1, 0)
+	for c: Control in [_dark, _lines, _wash]:
+		if c is TextureRect:
+			(c as TextureRect).expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		c.set_anchors_preset(Control.PRESET_FULL_RECT)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_glass.add_child(c)
+
+
+## Chop mau ca man mot thoang (don no, cu ket). Giu mo de khong choi mat.
+func blink(tone: Color, strong := 0.28, time := 0.2) -> void:
+	_wash.color = Color(tone, strong)
+	_wash_left = time
+	_wash_full = time
+
+
+func _show_glass(real: float) -> void:
+	_wash_left = maxf(0.0, _wash_left - real)
+	var flash := _wash_left / _wash_full
+	_glass.visible = _ko > 0.01 or _wash_left > 0.0
+	if not _glass.visible:
+		return
+	_wash.visible = _wash_left > 0.0
+	_wash.modulate.a = flash
+	_dark.visible = _ko > 0.01
+	_dark.modulate.a = _ko * 0.85
+	_lines.visible = _rich and _ko_age < 0.5
+	if _lines.visible:                   # vach toc do nhay huong vai lan roi tat
+		_lines.flip_h = int(_ko_age * 18.0) % 2 == 0
+		_lines.flip_v = int(_ko_age * 9.0) % 2 == 0
+		_lines.modulate.a = 0.55 * (1.0 - _ko_age / 0.5)
 
 
 func _danger(size: Vector2, square: float) -> MeshInstance3D:
@@ -198,9 +292,18 @@ func spot(p: Vector2, up := 0.0) -> Vector3:
 
 
 ## San nam tron giua thanh tren va day man hinh.
-var _final := 0.0
-var _final_at := Vector2.ZERO
-var _zoom := 0.0
+var _ko_left := 0.0                      ## cu ket con giu may quay bao lau (giay that)
+var _ko_at := Vector2.ZERO
+const EDGE := 24.0                       ## chu bay cach mep man hinh it nhat chung nay
+var _solid := 0.0                        ## vua tung no: khong nhap nhay, de nguoi hien ro trong khoanh khac dep nhat
+var _slam_by := ""                       ## ai vua tung no, de song no ngay sau do mang net rieng
+var _words: Array = []                   ## chu dang bay: [nhan, co luc dau, be rong va cao, da tranh len xuong bao nhieu]
+var _ko := 0.0                           ## 0 = may quay thuong, 1 = da ap sat
+var _ko_age := 9.0
+var _ko_big := false                     ## ha trum: lui may ra cho du nguoi
+var _ko_side := 1.0
+var _turn_home := Vector3.ZERO
+var _turn_set := Vector3.INF
 
 
 func place_camera() -> void:
@@ -313,6 +416,8 @@ func _dress_foe(f: Sim.Foe) -> void:
 	if f.boss:
 		look = look.duplicate()
 		look.scale = f.def.get("scale", 1.5)
+	if not _enemy_scenes.has(f.type):    # loai khong co trong bang dot linh: nap muon con hon vo tran
+		_enemy_scenes[f.type] = load("res://assets/models/%s.glb" % look.model)
 	v.setup(f, look, _enemy_scenes[f.type])
 	for n in v.get_children():
 		if n is MeshInstance3D and (n as MeshInstance3D).mesh is CylinderMesh:
@@ -363,6 +468,8 @@ func react(ev: Dictionary) -> void:
 			if f.boss:
 				_say("roar", 0.8, 0.0, 0)
 				shake(0.3)
+				if f.doing != Sim.Do.POST:
+					_enter(f)
 		"barrel":
 			var n := _model("props/barrel", spot(ev.barrel.at), Vector3.ONE * 1.25)
 			for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
@@ -390,7 +497,7 @@ func react(ev: Dictionary) -> void:
 			_jolt(-ev.way, 0.10)
 			_say("gate", randf_range(1.5, 1.8), -5.0, 90)
 		"cracked":
-			popup("VỠ GIÁP!", spot(ev.foe.at, 2.4), TEAL, 95)
+			popup("VỠ GIÁP!", spot(ev.foe.at, 2.4), AMBER, 95)
 			fx.burst("chips", spot(ev.foe.at, 0.8), 1.2)
 			_say("snap", 1.2, -3.0, 80)
 		"whip":
@@ -429,7 +536,7 @@ func react(ev: Dictionary) -> void:
 				(_things[ev.thing.id] as Node).queue_free()
 				_things.erase(ev.thing.id)
 		"gust":
-			popup("GIÓ LỚN! →" if ev.way.x > 0.0 else "← GIÓ LỚN!", spot(Vector2(0, -3.0), 3.0), TEAL, 120)
+			popup("GIÓ MẠNH →" if ev.way.x > 0.0 else "← GIÓ MẠNH", spot(Vector2(0, -3.0), 3.0), AMBER, 120)
 			_say("wind", 1.0, 0.0, 0)
 		"shatter":
 			var at := spot(ev.post.at, 0.9)
@@ -474,15 +581,23 @@ func react(ev: Dictionary) -> void:
 			_tumble.erase(ev.foe.id)
 			_kicks.erase(ev.foe.id)
 		"shield":
-			popup("BÙA ĐÁ ĐỠ!", spot(war.an, 2.8), TEAL, 120)
+			popup("BÙA ĐÁ CHẶN ĐÒN!", spot(war.an, 2.8), AMBER, 120)
 			fx.play("seal", spot(war.an, 0.1), 3.0, 0.6, {"way": Fx.FLAT, "spin": 3.0})
 			_say("plate", 1.3, -2.0, 0)
 		"revived":
-			popup("ĐỨNG DẬY!", spot(war.an, 3.0), TEAL, 150)
-			fx.play("seal", spot(war.an, 0.1), 5.0, 0.9, {"way": Fx.FLAT, "spin": 3.0})
-			_say("heart", 0.9, 2.0, 0)
+			_stand_up()
+		"last":
+			_knock_out(ev.at, 1.0)
+		"won":
+			fx.play("ring", spot(war.an, 0.12), 9.0, 0.7, {"way": Fx.FLAT, "start": 0.1, "tint": AMBER})
+			fx.play("flare", spot(war.an, 1.0), 4.0, 0.4, {"tint": Color(1.0, 0.86, 0.5)})
+			for i in 3:
+				fx.burst("sparks", spot(war.an + Vector2.from_angle(i * TAU / 3.0) * 1.1, 0.8), 1.3)
+		"lost":
+			_fell = war.life <= 0
+			fx.burst("dust", spot(war.an, 0.2), 1.0)
 		"rout":
-			popup("CHÚNG BỎ CHẠY!", spot(Vector2(0, war.an.y - 2.0), 3.0), TEAL, 130)
+			popup("ĐỊCH THÁO CHẠY!", spot(Vector2(0, war.an.y - 2.0), 3.0), AMBER, 130)
 			_say("ready", 1.0, 0.0, 0)
 		"moved":
 			region = ev.region
@@ -518,7 +633,7 @@ func react(ev: Dictionary) -> void:
 			fx.burst("dust", spot(ev.foe.at), 1.6)
 			fx.play("shock", spot(ev.foe.at, 0.08), 5.0, 0.35, {"way": Fx.FLAT, "start": 0.3, "hold": 0.1})
 		"whirl":
-			_of(ev.foe).say("TRÁNH RA!", 1.6)
+			_of(ev.foe).say("NÉ XA!", 1.6)
 		"pound":
 			_ground_hit(ev.foe.at, maxf(5.2, ev.r * 1.7))
 			fx.play("shock", spot(ev.foe.at, 0.1), maxf(7.0, ev.r * 2.4), 0.5, {"way": Fx.FLAT, "start": 0.35, "hold": 0.3, "tint": Color(1.0, 0.7, 0.45)})
@@ -527,7 +642,7 @@ func react(ev: Dictionary) -> void:
 			shake(0.55)
 			_say("quake", 1.0 if ev.r > 3.0 else 1.12, 4.0, 0)
 		"plate":
-			popup("VỠ GIÁP! CÒN %d" % ev.left if ev.left > 0 else "HẾT GIÁP! ĐẬP ĐI!", spot(ev.foe.at + Vector2(0, -2.2), 3.0), TEAL, 115)
+			popup("VỠ GIÁP! CÒN %d" % ev.left if ev.left > 0 else "HẾT GIÁP! ĐẬP MẠNH!", spot(ev.foe.at + Vector2(0, -2.2), 3.0), AMBER, 115)
 			fx.burst("armor", spot(ev.foe.at, 1.6), 1.0)
 			fx.burst("sparks", spot(ev.foe.at, 1.6), 1.5)
 			fx.play("clash", spot(ev.foe.at, 1.4), 6.0, 0.32, {"roll": randf() * TAU, "near": 3.0})
@@ -573,7 +688,7 @@ func react(ev: Dictionary) -> void:
 			_say("chain", 1.0, 4.0, 0)
 			shake(0.3)
 		"mended":
-			popup("NỐI LẠI RỒI!", spot(ev.at, 2.2), TEAL, 110)
+			popup("ĐÃ NỐI XÍCH!", spot(ev.at, 2.2), AMBER, 110)
 			_say("repair", 1.2, 0.0, 0)
 		"picked":
 			if ev.kind == "heart":
@@ -586,6 +701,10 @@ func react(ev: Dictionary) -> void:
 			marks.react(ev)
 		"woke":
 			_say("warn", 1.3, -6.0, 200)
+			for f in war.foes:
+				if f.boss and f.squad == ev.squad:
+					_say("roar", 0.8, 0.0, 0)
+					_enter(f)
 			var up := war.foes.filter(func(f: Sim.Foe) -> bool: return f.squad == ev.squad and _views.has(f.id))
 			up.sort_custom(func(a: Sim.Foe, b: Sim.Foe) -> bool: return a.at.distance_squared_to(war.an) < b.at.distance_squared_to(war.an))
 			for f: Sim.Foe in up.slice(0, 6):
@@ -594,9 +713,11 @@ func react(ev: Dictionary) -> void:
 			_fury(ev)
 		"bolt":
 			var hit := spot(ev.at, 0.2)
-			fx.play("bolt", hit + Vector3(0, 2.6, 0), 5.6, 0.22, {"tint": Color(0.70, 0.88, 1.0)})
-			fx.play("hit_teal", hit + Vector3(0, 0.6, 0), 2.6, 0.25, {"roll": randf() * TAU, "tint": Color(0.6, 0.8, 1.0)})
-			fx.play("shock", spot(ev.at, 0.08), 3.4, 0.3, {"way": Fx.FLAT, "start": 0.2, "tint": Color(0.6, 0.8, 1.0)})
+			fx.play("lightning", hit, 2.5, 0.24, {"way": Fx.STAND, "start": 1.0, "hold": 0.45, "power": 1.4})
+			if _rich:                        # nhay lan hai manh hon, lech mot chut
+				fx.play("lightning", hit + Vector3(0.12, 0, 0.05), 1.7, 0.16, {"way": Fx.STAND, "start": 1.0, "hold": 0.3, "wait": 0.12, "tall": 1.45})
+			fx.play("flare", hit + Vector3(0, 0.4, 0), 2.8, 0.2, {"tint": Color(0.62, 0.84, 1.0)})
+			fx.play("ring", spot(ev.at, 0.08), 3.6, 0.32, {"way": Fx.FLAT, "start": 0.2, "tint": Color(0.45, 0.72, 1.0)})
 			fx.burst("sparks", hit, 0.8)
 			_say("crystal", randf_range(0.65, 0.8), 0.0, 60)
 			_say("boom", 1.5, -8.0, 90)
@@ -612,8 +733,8 @@ func react(ev: Dictionary) -> void:
 				fx.play("boom", spot(q, 0.6), 1.3 + 0.35 * i, 0.38, {"roll": randf() * TAU, "wait": 0.03 * i})
 			_say("flame", randf_range(0.9, 1.1), 0.0, 120)
 		"drum":
-			fx.play("shock", spot(ev.at, 0.12), ev.r * 2.3, 0.4, {"way": Fx.FLAT, "start": 0.15, "tint": Color(1.0, 0.82, 0.42)})
-			fx.play("shock", spot(ev.at, 0.14), ev.r * 1.5, 0.34, {"way": Fx.FLAT, "start": 0.15, "wait": 0.08, "tint": Color(0.45, 0.85, 0.65)})
+			fx.play("ring", spot(ev.at, 0.12), ev.r * 2.3, 0.4, {"way": Fx.FLAT, "start": 0.15, "tint": Color(1.0, 0.76, 0.30), "power": 1.5})
+			fx.play("ring", spot(ev.at, 0.14), ev.r * 1.5, 0.34, {"way": Fx.FLAT, "start": 0.15, "wait": 0.08, "tint": Color(1.0, 0.90, 0.62)})
 			_say("quake", 1.5, -4.0, 120)
 		"star":
 			fx.play("comet", spot(ev.at, 1.8), 3.4, 0.25, {"tint": Color(0.80, 0.62, 1.0)})
@@ -624,20 +745,32 @@ func react(ev: Dictionary) -> void:
 			fx.play("shock", spot(ev.at, 0.12), ev.r * 2.0, 0.35, {"way": Fx.FLAT, "start": 1.6, "tint": TEAL})
 			_say("whirl", 1.4, -4.0, 200)
 		"slam":
+			var by := _slam_by
+			_slam_by = ""
 			if ev.cold:
-				fx.play("shock", spot(ev.at, 0.1), ev.r * 2.4, 0.6, {"way": Fx.FLAT, "start": 0.1, "tint": Color(0.62, 0.90, 1.0)})
-				for i in 10:
-					var way := Vector2.from_angle(i * TAU / 10.0)
-					fx.burst("ice", spot(ev.at + way * ev.r * 0.6, 0.5), 1.0)
-					fx.play("puff_a", spot(ev.at + way * ev.r * 0.3, 0.6), 3.0, 0.8, {"to": spot(ev.at + way * ev.r, 0.7), "tint": Color(0.75, 0.93, 1.0, 0.8), "roll": i * 1.1})
+				var ice := Color(0.55, 0.86, 1.0)
+				fx.play("ring", spot(ev.at, 0.12), ev.r * 2.5, 0.6, {"way": Fx.FLAT, "start": 0.1, "tint": ice, "power": 1.5})
+				fx.play("ring", spot(ev.at, 0.1), ev.r * 1.7, 0.5, {"way": Fx.FLAT, "start": 0.1, "tint": ice, "wait": 0.09})
+				var many := 8 if _rich else 5
+				for i in many:               # gai bang moc len noi nhau, suong lanh tran ra ngoai
+					var way := Vector2.from_angle(i * TAU / many + 0.3)
+					fx.play("geyser", spot(ev.at + way * ev.r * 0.62), 2.1, 0.62, {"way": Fx.STAND, "start": 0.3, "hold": 0.5, "wait": 0.05 + 0.02 * i, "tint": ice})
+					if i % 2 == 0:
+						fx.play("puff_a", spot(ev.at + way * ev.r * 0.6, 0.5), 2.0, 0.5, {"to": spot(ev.at + way * ev.r * 1.05, 0.6), "tint": Color(0.80, 0.95, 1.0, 0.32), "mono": 1.0, "roll": i * 1.1})
+						fx.burst("ice", spot(ev.at + way * ev.r * 0.6, 0.5), 1.0)
 				shake(0.5)
 				_say("ice", 0.75, 4.0, 0)
 				return
+			if by == "thiet":
+				_forge(ev)
+				return
 			var c := spot(ev.at)
-			for i in 6:
-				fx.play("boom", c + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 6.0) * 2.4 + Vector3(0, 0.5, 0), 2.8, 0.45, {"roll": randf() * TAU, "wait": 0.03 * i})
+			fx.play("flare", c + Vector3(0, 0.6, 0), ev.r * 1.1, 0.16, {"tint": Color(1.0, 0.82, 0.45)})
+			var lumps := 6 if _rich else 4
+			for i in lumps:                  # lua phut o vanh ngoai, chua cho cho An dung giua
+				fx.play("boom", c + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / lumps) * maxf(2.6, ev.r * 0.85) + Vector3(0, 0.4, 0), 1.8, 0.32, {"roll": randf() * TAU, "wait": 0.05 + 0.025 * i})
 			_ground_hit(ev.at, ev.r * 1.9)
-			fx.play("shock", c + Vector3(0, 0.1, 0), ev.r * 2.5, 0.5, {"way": Fx.FLAT, "start": 0.15, "hold": 0.3})
+			fx.play("ring", c + Vector3(0, 0.12, 0), ev.r * 2.6, 0.45, {"way": Fx.FLAT, "start": 0.15, "tint": Color(1.0, 0.72, 0.32), "power": 1.5})
 			_ring_of_dust(ev.at, ev.r)
 			fx.burst("chips", c + Vector3(0, 0.4, 0), 2.2)
 			shake(0.7)
@@ -647,7 +780,7 @@ func react(ev: Dictionary) -> void:
 			_ring_of_dust(ev.at, ev.r * 0.8)
 			_say("wind", 1.3, -2.0, 0)
 		"mist":
-			popup("MÀN SƯƠNG!", spot(war.an, 3.0), TEAL, 120)
+			popup("MÀN SƯƠNG!", spot(war.an, 3.0), AMBER, 120)
 			fx.play("seal", spot(war.an, 0.1), 4.0, 0.8, {"way": Fx.FLAT, "spin": 3.0})
 			_say("ready", 1.2, 0.0, 0)
 		"dazed":
@@ -657,21 +790,21 @@ func react(ev: Dictionary) -> void:
 				shake(0.4)
 				_say("quake", 1.2, 0.0, 0)
 		"grabbed":
-			popup("GIÀNH BÚA! KÉO RA XA!", spot(war.an, 2.6), RED, 100)
+			popup("BỊ GIỮ BÚA! KÉO RA XA!", spot(war.an, 2.6), RED, 100)
 			fx.play("seal", spot(ev.foe.at, 0.1), 3.4, 0.8, {"way": Fx.FLAT, "spin": 3.0})
 			_say("chain", 0.8, 0.0, 0)
 		"tug_won":
-			popup("GIẬT ĐƯỢC RỒI!", spot(ev.foe.at + Vector2(0, -2.4), 3.2), TEAL, 120)
+			popup("ĐOẠT LẠI BÚA!", spot(ev.foe.at + Vector2(0, -2.4), 3.2), AMBER, 120)
 			_of(ev.foe).say("CHOÁNG", 2.6)
 			_ground_hit(ev.foe.at, 3.0)
 			fx.burst("sparks", spot(ev.foe.at, 1.0), 1.4)
 			_say("plate", 1.2, 0.0, 0)
 			shake(0.35)
 		"called":
-			popup("GỌI THÊM LÍNH!", spot(ev.foe.at, 3.4), RED, 105)
+			popup("GỌI VIỆN BINH!", spot(ev.foe.at, 3.4), RED, 105)
 			_say("roar", 1.2, -2.0, 0)
 		"hurt":
-			fx.play("shock", spot(war.an, 0.1), 6.0, 0.4, {"way": Fx.FLAT, "start": 0.2, "tint": Color(1.0, 0.5, 0.4)})
+			fx.play("ring", spot(war.an, 0.1), 5.0, 0.36, {"way": Fx.FLAT, "start": 0.2, "tint": RED, "power": 1.5})
 			fx.play("clash", spot(war.an, 1.0), 3.0, 0.3, {"roll": randf() * TAU})
 			an.hurt()
 			popup("−%d" % ev.n, spot(war.an, 3.0), RED, 110)
@@ -681,20 +814,29 @@ func react(ev: Dictionary) -> void:
 			_say("coin", 0.8 + minf(ev.n, 40.0) * 0.02, -2.0, 0)
 		"boss_down":
 			var p := spot(ev.foe.at)
-			for i in 5:
-				fx.play("boom", p + Vector3(randf_range(-1.2, 1.2), randf_range(0.3, 2.0), randf_range(-0.6, 0.6)), 3.6, 0.45, {"roll": randf() * TAU, "wait": i * 0.13})
+			_knock_out(ev.foe.at, 1.9)
+			for i in 5 if _rich else 3:
+				fx.play("boom", p + Vector3(randf_range(-1.3, 1.3), randf_range(0.3, 2.0), randf_range(-0.6, 0.6)), 2.6, 0.4, {"roll": randf() * TAU, "wait": 0.10 + i * 0.10})
+			fx.play("beam", p, 3.4, 1.1, {"way": Fx.STAND, "start": 0.7, "hold": 0.55, "wait": 0.25})
+			fx.burst("armor", p + Vector3(0, 1.2, 0), 1.1)
 			_ground_hit(ev.foe.at, 6.0)
 			shake(0.6)
-			_say("roar", 0.6, 3.0, 0)
+			_say("roar", 0.6, 1.0, 0)
 
 
 ## Mo man don no: ten don va mau rieng cua tung nguoi.
 func _fury(ev: Dictionary) -> void:
 	var who: Dictionary = Crew.HEROES[ev.kind]
 	var tone: Color = who.tone
+	_slam_by = ev.kind
+	if ev.get("mine", true):
+		_solid = 0.9
+	var foe: bool = not ev.get("mine", true)      # don cua dich: vong ngoai do, nhin la biet phai tranh
 	popup(who.fury[0] + ("!!" if ev.big else "!"), spot(ev.at + Vector2(0, -2.6), 3.4), tone, 200 if ev.big else 170)
 	fx.play("seal", spot(ev.at, 0.12), 7.0 if ev.big else 5.5, 0.9, {"way": Fx.FLAT, "spin": 4.0, "tint": tone})
-	fx.play("shock", spot(ev.at, 0.14), 11.0 if ev.big else 8.0, 0.55, {"way": Fx.FLAT, "start": 0.1, "tint": tone})
+	fx.play("ring", spot(ev.at, 0.14), 11.0 if ev.big else 8.0, 0.55, {"way": Fx.FLAT, "start": 0.1, "tint": RED if foe else tone, "power": 1.5})
+	fx.play("flare", spot(ev.at, 1.0), 3.4, 0.18, {"tint": tone.lightened(0.35)})
+	blink(tone, 0.16)
 	shake(0.4)
 	match String(ev.kind):
 		"thiet":
@@ -705,28 +847,72 @@ func _fury(ev: Dictionary) -> void:
 			_say("whirl", 0.7, 2.0, 0)
 
 
-## Hai bong bua tim bay quanh Da khi dang dung Trang Anh.
+## Bua Than: khong no lua nhu Nen Dat ma vong sang dong thu ve dau bua, bua sang ruc roi lon len.
+func _forge(ev: Dictionary) -> void:
+	var from: Sim = war if ev.get("mine", true) else get("duel").b.s
+	var p := spot(from.balls[0].at, 0.9)
+	var copper := Color(1.0, 0.58, 0.24)
+	for i in 3 if _rich else 2:
+		fx.play("ring", spot(from.balls[0].at, 0.12 + 0.02 * i), 2.2, 0.36, {"way": Fx.FLAT, "start": 3.2, "hold": 0.6, "wait": 0.09 * i, "tint": copper, "power": 1.5})
+	fx.play("flare", p, 5.0, 0.5, {"tint": Color(1.0, 0.76, 0.42), "wait": 0.10, "hold": 0.2})
+	fx.play("clash", p, 5.2, 0.34, {"roll": randf() * TAU, "wait": 0.10})
+	for i in 2:
+		fx.burst("sparks", p, 1.7)
+	fx.play("crack", spot(ev.at, 0.04), 4.0, 0.8, {"way": Fx.FLAT, "roll": randf() * TAU, "start": 0.6, "hold": 0.4})
+	shake(0.55)
+	_say("slam", 0.75, 2.0, 0)
+
+
+## Luoi trang khuyet nam ngang: mep ngoai sang trang, bung tim dan.
+func _crescent(r: float) -> ArrayMesh:
+	var t := SurfaceTool.new()
+	t.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows: Array = []
+	for i in 25:
+		var a := lerpf(-1.95, 1.95, i / 24.0)
+		var edge := Vector3(cos(a), 0, sin(a)) * r
+		var thick := r * 0.62 * pow(maxf(0.0, cos(a * PI / 3.9)), 0.8)
+		var belly := edge - Vector3(1, 0, 0) * thick
+		rows.append([edge, edge.lerp(belly, 0.3), belly])
+	var tones := [Color(0.95, 0.88, 1.0, 1.0), Color(0.72, 0.46, 1.0, 0.95), Color(0.42, 0.18, 0.95, 0.35)]
+	for i in 24:
+		for k in 2:
+			for o: Vector2i in [Vector2i(i, k), Vector2i(i + 1, k), Vector2i(i, k + 1), Vector2i(i + 1, k), Vector2i(i + 1, k + 1), Vector2i(i, k + 1)]:
+				t.set_color(tones[o.y])
+				t.add_vertex(rows[o.x][o.y])
+	return t.commit()
+
+
+## Hai vang trang khuyet bay quanh Da khi dang dung No.
 func _show_moon() -> void:
-	if war.moon > 0.0 and _moons.is_empty() and not me.heads.is_empty():
+	if war.moon > 0.0 and _moons.is_empty():
 		var ink := StandardMaterial3D.new()
 		ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		ink.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		ink.albedo_color = Color(0.62, 0.36, 1.0, 0.75)
+		ink.vertex_color_use_as_albedo = true
+		ink.cull_mode = BaseMaterial3D.CULL_DISABLED
+		ink.disable_fog = true
+		ink.render_priority = 3
+		var shape := _crescent(0.95)
 		for i in 2:
-			var n := me.heads[0].duplicate() as Node3D
-			for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-				m.material_override = ink
-				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(n)
-			_moons.append(n)
+			var m := MeshInstance3D.new()
+			m.mesh = shape
+			m.material_override = ink
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(m)
+			_moons.append(m)
+	_arc_in -= get_process_delta_time()
+	var draw := _arc_in <= 0.0 and war.moon > 0.0
+	if draw:
+		_arc_in = 0.13 if _rich else 0.2
 	for i in _moons.size():
 		_moons[i].visible = war.moon > 0.0
 		if war.moon > 0.0:
 			var p := war.moon_at(i)
-			_moons[i].global_transform = Transform3D(Basis(Vector3.UP, war.moon_turn * 2.0).scaled(Vector3.ONE * 1.35), spot(p, 0.9))
-			if randf() < 0.5:
-				fx.play("puff_a", spot(p, 0.9), 1.3, 0.35, {"tint": Color(0.55, 0.32, 1.0, 0.7), "roll": randf() * TAU})
+			_moons[i].global_transform = Transform3D(Basis(Vector3.UP, -(p - war.an).angle() + 0.35), spot(p, 1.0))
+			if draw:                         # vet trang khuyet om theo vong bay
+				var out := p - war.an
+				fx.play("slash", spot(war.an, 0.85), out.length() * 2.35, 0.2, {"way": Fx.FLAT, "roll": -out.angle(), "start": 1.0, "hold": 0.0, "tint": Color(0.62, 0.36, 1.0, 0.5)})
 
 
 func _mark(f: Sim.Foe) -> void:
@@ -761,7 +947,7 @@ func _jolt(way: Vector2, amount: float) -> void:
 func _ring_of_dust(p: Vector2, r: float) -> void:
 	for i in 9:
 		var way := Vector2.from_angle(i * TAU / 9.0 + 0.2)
-		fx.play("puff_a", spot(p + way * r * 0.45, 0.3), r * 0.62, 0.6, {"to": spot(p + way * r * 1.15, 0.5), "roll": i * 1.3, "start": 0.5, "hold": 0.2, "near": 0.4})
+		fx.play("puff_a", spot(p + way * r * 0.75, 0.3), r * 0.46, 0.42, {"to": spot(p + way * r * 1.2, 0.5), "roll": i * 1.3, "start": 0.5, "hold": 0.05, "near": 0.4, "tint": Color(1, 1, 1, 0.45)})
 
 
 func _smash(ev: Dictionary) -> void:
@@ -769,11 +955,16 @@ func _smash(ev: Dictionary) -> void:
 	var hard := clampf((v - Sim.SOFT) / 18.0, 0.15, 1.0)
 	var p := spot(ev.at, 0.9)
 	_mark(ev.foe)
-	fx.play("clash", p, 1.6 + 1.8 * hard, 0.24, {"roll": randf() * TAU})
+	var close := 0.72 if ev.at.distance_to(war.an) < 1.8 else 1.0      # dap sat nguoi thi thu nho cho khoi che An
+	fx.play("clash", p, (1.7 + 1.9 * hard) * close, 0.22, {"roll": randf() * TAU})
 	if v >= Sim.SMASH:
-		fx.play("shock", spot(ev.at, 0.08), 2.2 + 2.4 * hard, 0.32, {"way": Fx.FLAT, "start": 0.3})
+		if _ring_gap <= 0.0:
+			_ring_gap = 0.13
+			fx.play("ring", spot(ev.at, 0.08), (2.2 + 2.2 * hard) * close, 0.28, {"way": Fx.FLAT, "start": 0.25, "hold": 0.1, "tint": Color(1.0, 0.80, 0.46)})
+			if _rich:
+				fx.play("flare", p, (1.6 + 1.6 * hard) * close, 0.12, {"tint": Color(1.0, 0.92, 0.72)})
 		fx.burst("chips", p, 0.5 + 0.4 * hard, _flat(ev.way))
-	fx.burst("sparks", p, 0.5 + 0.5 * hard, _flat(ev.way))
+	fx.burst("sparks", p, 0.6 + 0.6 * hard, _flat(ev.way))
 	fx.burst("dust", spot(ev.at), 0.5 + 0.4 * hard, _flat(ev.way))
 	_kick(ev.foe, ev.way, v * 0.4)
 	_jolt(ev.way, 0.05 + 0.10 * hard)
@@ -792,7 +983,12 @@ func _smash(ev: Dictionary) -> void:
 func _blast(ev: Dictionary) -> void:
 	var p := spot(ev.at)
 	var r: float = ev.r
-	fx.play("boom", p + Vector3(0, 0.7, 0), r * (2.3 if ev.big else 1.5), 0.45, {"roll": randf() * TAU, "hold": 0.25})
+	if _bless == Engine.get_process_frames():
+		_ring_of_dust(ev.at, r * 0.8)
+		return
+	if ev.big:
+		fx.play("flare", p + Vector3(0, 0.7, 0), r * 2.4, 0.16, {"tint": Color(1.0, 0.88, 0.6)})
+	fx.play("boom", p + Vector3(0, 0.7, 0), r * (2.0 if ev.big else 1.5), 0.42, {"roll": randf() * TAU, "hold": 0.25})
 	fx.play("shock", p + Vector3(0, 0.08, 0), r * 2.2, 0.4, {"way": Fx.FLAT, "start": 0.25})
 	if ev.big:
 		_ground_hit(ev.at, r * 1.4)
@@ -813,10 +1009,64 @@ func _gone(f: Sim.Foe) -> void:
 	_spin.erase(f.id)
 	_tumble.erase(f.id)
 	_kicks.erase(f.id)
-	v.basis = Basis(Vector3.UP, randf() * TAU)
 	v.position = spot(f.at)
 	fx.burst("dust", v.position, 0.5)
-	v.squash()
+	if not f.boss:
+		v.basis = Basis(Vector3.UP, randf() * TAU)
+		v.squash()
+		return
+	v.rotation = Vector3(-1.35, v.rotation.y, 0.0)      # trum: nam guc roi tan thanh anh sang, khong bep di nhu linh
+	fx.play("flare", v.position + v.basis.y * v._height * 0.5 + Vector3(0, 0.6, 0), 5.5, 0.5, {"tint": Color(1.0, 0.85, 0.5), "wait": 0.12})
+	fx.play("ring", spot(f.at, 0.12), 8.0, 0.55, {"way": Fx.FLAT, "start": 0.1, "tint": AMBER, "wait": 0.12})
+	for i in 3:
+		fx.burst("sparks", spot(f.at + Vector2.from_angle(i * 2.1) * 0.8, 0.8), 1.7)
+	v._bar.visible = false
+	v._say.visible = false
+	var t := create_tween()
+	t.tween_property(v, "scale", v.scale * 1.12, 0.12)
+	t.tween_property(v, "scale", Vector3.ONE * 0.01, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	t.parallel().tween_property(v, "position:y", v.position.y + 1.4, 0.26)
+	t.tween_callback(v.queue_free)
+
+
+## Trum ra tran: dat nut, song do lan ra, bui tung.
+func _enter(f: Sim.Foe) -> void:
+	_ground_hit(f.at, 5.0)
+	_ring_of_dust(f.at, 2.4)
+	for i in 2:
+		fx.play("ring", spot(f.at, 0.12), 7.0 + 4.0 * i, 0.6, {"way": Fx.FLAT, "start": 0.1, "tint": RED, "wait": 0.12 * i, "power": 1.5})
+	blink(RED, 0.16, 0.35)
+	shake(0.45)
+
+
+## Cu ha guc: chop trang, song vang, tia lua; may quay ap sat va lam cham la viec cua canh choi.
+func _knock_out(at: Vector2, big: float) -> void:
+	_ko_big = big > 1.5
+	var p := spot(at, 0.9)
+	fx.play("flare", p, 4.2 * big, 0.3, {"tint": Color(1.0, 0.92, 0.72), "hold": 0.2})
+	fx.play("clash", p, 3.6 * big, 0.34, {"roll": randf() * TAU})
+	fx.play("ring", spot(at, 0.1), 6.5 * big, 0.55, {"way": Fx.FLAT, "start": 0.1, "tint": AMBER, "power": 1.6})
+	fx.burst("sparks", p, 1.3 * big)
+	blink(Color(1.0, 0.95, 0.85), 0.35, 0.22)
+	shake(0.35)
+	_say("ko", 1.0, 0.0, 0)
+
+
+## Dung day: cot sang tu troi, vong sang quet linh ra, An tu nam bat len.
+func _stand_up() -> void:
+	_bless = Engine.get_process_frames()
+	popup("ĐỨNG DẬY!", spot(war.an, 3.0), AMBER, 150)
+	fx.play("seal", spot(war.an, 0.1), 4.6, 0.9, {"way": Fx.FLAT, "spin": 3.0})
+	fx.play("beam", spot(war.an), 3.0, 1.2, {"way": Fx.STAND, "start": 0.6, "hold": 0.6})
+	fx.play("flare", spot(war.an, 1.0), 5.0, 0.35, {"tint": Color(1.0, 0.92, 0.7)})
+	for i in 2:
+		fx.play("ring", spot(war.an, 0.12), 10.0 - 3.0 * i, 0.6, {"way": Fx.FLAT, "start": 0.08, "tint": AMBER, "wait": 0.14 * i, "power": 1.5})
+	fx.burst("sparks", spot(war.an, 0.8), 1.6)
+	blink(Color(1.0, 0.90, 0.65), 0.3, 0.3)
+	_say("rise", 1.0, 2.0, 0)
+	if _fell:
+		me.stand()
+	_fell = false
 
 
 # --- moi khung hinh
@@ -845,22 +1095,124 @@ func tick(delta: float, ahead: float, moving: bool) -> void:
 	slid = Vector2(_look.x - before.x, _look.z - before.z)
 	_yard.follow(_look.z)
 	_punch *= exp(-11.0 * delta)
+	_ring_gap -= delta
 	camera.position = _cam_home + _look + _flat(_punch) + camera.global_basis * Vector3(sin(_hum * 47.0) + 0.5 * sin(_hum * 81.0), sin(_hum * 59.0 + 1.0) + 0.5 * sin(_hum * 93.0), 0) * _shake * 0.4
 	_closer(delta)
 
 
-## Cu ha guc cuoi cung: may quay ap sat cho `at`, giu trong `time` giay roi tra ve. Lam cham thoi gian la viec cua canh choi.
+## Cu ha guc cuoi cung: may quay ap sat cho `at`, giu trong `time` giay (gio that, ke ca khi tran dang cham lai) roi tra ve.
+## Lam cham thoi gian la viec cua canh choi. `time` = 0: tra may quay ve ngay.
 func finale(at: Vector2, time := 1.1) -> void:
-	_final_at = at
-	_final = time
+	_ko_left = time
+	if time <= 0.0:
+		return
+	_ko_at = at
+	_ko_age = 0.0
+	_ko_side = 1.0 if at.x < war.an.x or is_equal_approx(at.x, war.an.x) and at.x <= 0.0 else -1.0
 
 
+## May ha thap xuong mot chut va lia nhe quanh cho ha guc. Van o tren cao nen khong chui vao tuong.
 func _closer(delta: float) -> void:
-	_final = maxf(0.0, _final - delta)
-	_zoom = lerpf(_zoom, 1.0 if _final > 0.0 else 0.0, 1.0 - exp(-7.0 * delta))
-	if _zoom > 0.01:
-		var goal := spot(_final_at, 0.9) + camera.global_basis.z * 6.5
-		camera.position = camera.position.lerp(goal, _zoom * 0.72)
+	var real := minf(delta / maxf(Engine.time_scale, 0.01), 0.05)
+	_ko_left = maxf(0.0, _ko_left - real)
+	_ko_age += real
+	_ko = lerpf(_ko, 1.0 if _ko_left > 0.0 else 0.0, 1.0 - exp(-(8.0 if _ko_left > 0.0 else 5.0) * real))
+	if camera.rotation != _turn_set:         # canh vua dat lai goc may (doi co man hinh): nho goc do lam goc nha
+		_turn_home = camera.rotation
+	for w: Variant in [me, get("rival")]:    # nguoi thua dang vang di: may nhin theo, khong de ho troi ra mep man hinh
+		if _ko_left > 0.0 and w is Wielder and (w as Wielder).down > 0.05:
+			var lie := (w as Wielder).body.position
+			_ko_at = _ko_at.lerp(Vector2(lie.x, lie.z), 1.0 - exp(-3.0 * real))
+	if _ko > 0.01:
+		camera.rotation = _turn_home + Vector3(deg_to_rad(8.0), deg_to_rad(5.0 + 5.0 * minf(_ko_age, 2.0)) * _ko_side, 0) * _ko
+		_turn_set = camera.rotation
+		var goal := spot(_ko_at, 0.9) + camera.global_basis.z * ((12.5 if _ko_big else 9.0) - 0.5 * minf(_ko_age, 2.0))
+		camera.position = camera.position.lerp(goal, _ko * 0.92)
+	elif _turn_set != Vector3.INF:
+		camera.rotation = _turn_home
+		_turn_set = Vector3.INF
+		_ko = 0.0
+		_ko_big = false
+	fx.guard.assign([me.body.position + Vector3(0, 0.85, 0)])
+	if get("rival") != null:
+		fx.guard.append((get("rival") as Wielder).body.position + Vector3(0, 0.85, 0))
+	_show_glass(real)
+
+
+## Chu bay: luon nam tron trong man hinh va khong de len nhau (xem _keep_words).
+func popup(text: String, at: Vector3, color: Color, size := 150) -> void:
+	var had := get_child_count()
+	super.popup(text, at, color, size)
+	if get_child_count() == had:
+		return
+	var l := get_child(-1) as Label3D
+	var ink := ThemeDB.fallback_font
+	_words.append([l, l.pixel_size, Vector2(ink.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, INK).x + INK_EDGE, ink.get_height(INK) * 0.86), 0.0])
+	_keep_words()
+
+
+func _process(_delta: float) -> void:        # nut con chay sau canh choi: luc nay may quay da dung cho cuoi cung cua khung
+	_keep_words()
+
+
+## Xep lai chu dang bay moi khung, vi may quay va chu deu dang di chuyen: may ap sat thi chu van giu co cu,
+## chu sat mep thi day vao trong (chua le EDGE), dai qua man thi thu nho, trung chu ra truoc thi tranh len hoac xuong.
+func _keep_words() -> void:
+	if _words.is_empty():
+		return
+	var page := get_viewport().get_visible_rect().size
+	var top := UiKit.safe_top(self) + (400.0 if get("duel") != null else 360.0)      # duoi thanh mau, thanh trum va dong nhac viec
+	var taken: Array[Rect2] = []
+	var bodies: Array[Rect2] = []            # ten don lon khong duoc nam de len nguoi
+	for q in fx.guard:
+		var c := camera.unproject_position(q)
+		var tall := camera.unproject_position(q + camera.global_basis.y).distance_to(c)
+		bodies.append(Rect2(c - Vector2(0.8, 1.1) * tall, Vector2(1.6, 2.2) * tall))
+	var kept: Array = []
+	for w: Array in _words:
+		if not is_instance_valid(w[0]) or (w[0] as Node).is_queued_for_deletion():
+			continue
+		kept.append(w)
+		var l: Label3D = w[0]
+		var at := l.position
+		var here := camera.unproject_position(at)
+		var one := maxf(1.0, camera.unproject_position(at + camera.global_basis.x).distance_to(here))
+		var near := clampf(camera.position.distance_to(at) / maxf(1.0, _cam_home.length()), 0.3, 1.0) if _ko > 0.01 else 1.0
+		var dot := float(w[1]) * near * one              # mot diem chu bang bao nhieu diem man hinh
+		var full: Vector2 = w[2]
+		dot *= minf(1.0, (page.x - EDGE * 2.0) / (full.x * dot))
+		var half := full * dot * 0.5
+		var low := page.y - 340.0 - half.y      # tren nut no
+		var mid := Vector2(clampf(here.x, EDGE + half.x, page.x - EDGE - half.x), clampf(here.y + float(w[3]), top + half.y, low))
+		if l.modulate.a < 0.35:                 # sap tan thi khong giu cho nua
+			continue
+		mid.y = _free_row(taken + bodies if float(w[1]) > 0.0065 * 150.0 / INK else taken, mid, half, top + half.y, low)
+		w[3] = mid.y - here.y if absf(mid.y - here.y) > 1.0 else 0.0      # nho cho da tranh, chu truoc tan roi cung khong nhay ve
+		taken.append(Rect2(mid - half, half * 2.0))
+		var push := Vector2(mid.x - here.x, here.y - mid.y) / dot
+		if absf(l.pixel_size * one / dot - 1.0) > 0.01:
+			l.pixel_size = dot / one
+		if push.distance_squared_to(l.offset) > 0.5:      # doi la phai dung lai luoi chu, nen chi doi khi lech that
+			l.offset = push
+	_words = kept
+
+
+## Dong trong gan `mid` nhat khong dung chu nao da xep.
+func _free_row(taken: Array[Rect2], mid: Vector2, half: Vector2, top: float, low: float) -> float:
+	var rows := [mid.y]
+	for r in taken:
+		rows.append(r.position.y - half.y - 2.0)
+		rows.append(r.end.y + half.y + 2.0)
+	var best := mid.y
+	var gap := INF
+	for y: float in rows:
+		if absf(y - mid.y) >= gap or y < top or y > low:
+			continue
+		var me_here := Rect2(Vector2(mid.x, y) - half, half * 2.0)
+		if not taken.any(func(r: Rect2) -> bool: return r.intersects(me_here)):
+			best = y
+			gap = absf(y - mid.y)
+	return best
 
 
 ## Cho ve o giua hai nhip cua luat. Nhay xa (moi hien ra, bi keo ve) thi ve ngay cho moi.
@@ -950,14 +1302,20 @@ func _show_things(delta: float) -> void:
 		live[o.id] = true
 		if not _picks.has(o.id):
 			var s := Sprite3D.new()
-			s.texture = UiKit.tex("relic/potion" if o.kind == "heart" else "icon_iron")
+			s.texture = UiKit.tex("relic/potion") if o.kind == "heart" else load(Fx.DIR % "pick_iron")
 			s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			s.pixel_size = (1.15 if o.kind == "heart" else 0.8) / s.texture.get_width()
+			s.pixel_size = (1.15 if o.kind == "heart" else 1.05) / s.texture.get_width()
 			s.no_depth_test = true
 			s.render_priority = 3
 			add_child(s)
 			_picks[o.id] = s
-		_picks[o.id].position = spot(o.at, 0.7 + 0.15 * sin(o.age * 5.0) + maxf(0.0, 0.35 - o.age) * 4.0)
+		var lie := o.at                      # luat xep Sat thanh vong tron khit; ve thi van tung toe, lai gan An moi ve dung cho
+		var lift := maxf(0.0, 0.35 - o.age) * 4.0
+		if o.kind != "heart":
+			var odd := fposmod(o.id * 0.618, 1.0)
+			lie += Vector2.from_angle(o.id * 2.4) * (0.2 + 1.5 * odd) * minf(1.0, o.age / 0.3) * clampf(o.at.distance_to(war.an) / 2.0 - 0.5, 0.0, 1.0)
+			lift += (0.6 + odd) * sin(minf(1.0, o.age / 0.45) * PI)
+		_picks[o.id].position = spot(lie, 0.7 + 0.15 * sin(o.age * 5.0 + o.id) + lift)
 	_sweep(_picks, live)
 	var lost: Sim.Ball = null
 	for b in war.balls:
@@ -982,7 +1340,8 @@ func _sweep(all: Dictionary, live: Dictionary) -> void:
 
 
 func _show_an(delta: float, moving: bool) -> void:
-	me.show_all(self, war.head(), war.safe > 0.0 and war.leaving <= 0.0 and fmod(war.safe, 0.16) >= 0.10 and moving, delta, moving)
+	_solid -= delta
+	me.show_all(self, war.head(), war.safe > 0.0 and _solid <= 0.0 and war.leaving <= 0.0 and fmod(war.safe, 0.16) >= 0.10 and moving, delta, moving)
 	_whoosh -= delta * war.balls[0].vel.length()
 	var v := war.balls[0].vel.length()
 	if v > 11.0 and _whoosh <= 0.0:          # moi nua vong mot tieng gio
@@ -1077,6 +1436,10 @@ func _show_foe(f: Sim.Foe, delta: float, moving: bool) -> void:
 			_spin.erase(f.id)
 			v.rotation.x = lerp_angle(v.rotation.x, 0.0, 1.0 - exp(-12.0 * delta))
 			v.rotation.z = 0.0
+	if f.boss and f.dead:                    # trum guc: nga ngua ra roi moi tan
+		v._bar.visible = false
+		(v.get_meta("disc") as Node3D).visible = false
+		v.rotation.x = -1.35 * smoothstep(0.0, 0.55, 1.0 - f.left)
 	_lean_back(v, f, delta)
 
 

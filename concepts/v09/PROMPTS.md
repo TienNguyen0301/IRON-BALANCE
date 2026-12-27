@@ -15,3 +15,7 @@ Row 1: (1) a golden phoenix rising from a cracked helmet, (2) one lightning bolt
 Row 2: (5) a storm cloud dropping many blue lightning bolts, (6) a white fox mask with purple flame wisps, (7) a crescent moon and hourglass in purple light, (8) a very long iron chain in an S curve with a hammer head at the end.
 Row 3: (9) an iron hammer head on fire, (10) a rolled white bandage with a red cross, (11) a charging crowd of three small iron helmeted soldiers with dust, (12) a cracked glass heart with a sword behind it.
 Row 4: (13) a television play button screen with a golden no-entry ring over it, (14) a kneeling hero silhouette standing up in a pillar of golden light with wings, (15) two overlapping piles of iron ingots and teal gems with a golden up arrow, (16) a silver shield medal protected by golden laurel and a small padlock.
+
+## stand.png (bục và khung chân dung ở Bảng xếp hạng)
+Kèm sáu huy hiệu hạng làm mẫu nét. Cắt bằng `python tools/cut_board.py`.
+Generate an image, landscape 1536x1024, in EXACTLY the same art style as the attached rank badges. Flat solid magenta background. TOP HALF: one wide winners podium seen from the front, three connected carved dark stone blocks with brass trim, center tallest, left medium, right lowest, same width, flat empty tops; gold, silver and bronze blank front plates with laurel. BOTTOM HALF: three round portrait frames with empty magenta inside: gold ring with crown and laurel, silver ring with wings, bronze ring with rivets. No text, no numbers, no people.

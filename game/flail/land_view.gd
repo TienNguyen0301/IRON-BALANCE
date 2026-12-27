@@ -4,6 +4,7 @@ extends Node3D
 
 const Land := preload("res://game/flail/land.gd")
 const Maps := preload("res://game/flail/maps.gd")
+const Batch := preload("res://game/flail/batch.gd")
 const FLOOR := preload("res://game/flail/floor.gdshader")
 const DEEP := preload("res://game/flail/deep.gdshader")
 const BELT := preload("res://game/flail/belt.gdshader")
@@ -12,7 +13,7 @@ const WALL_H := 1.1                      ## tuong cao chung nay: du thay la tuon
 ## Dien mao tung vung. deep: cai nam duoi vuc (void, lava, ground); wall: tuong nhuom mau nao; fall: hat bay trong khong khi
 const LOOKS := [
 	{"sky": Color(0.24, 0.29, 0.33), "sun": Color(1.0, 0.93, 0.80), "fill": Color(0.80, 0.84, 0.94), "ground": Color(0.22, 0.27, 0.23), "floor": "floor_stone", "shade": Color(0.86, 0.84, 0.90), "wall": Color.WHITE,
-		"props": ["pine", "rock_spire", "pine", "crate", "pine", "barrel", "lantern_post", "pine"], "prop": Color.WHITE, "air": ""},
+		"props": ["pine", "rock_spire", "pine", "crate", "pine", "barrel", "lantern_post", "pine"], "prop": Color.WHITE, "air": "leaf"},
 	{"sky": Color(0.33, 0.45, 0.58), "sun": Color(1.0, 0.95, 0.86), "fill": Color(0.76, 0.86, 1.0), "ground": Color(0.30, 0.42, 0.56), "floor": "floor_bridge", "shade": Color(0.80, 0.78, 0.78), "wall": Color.WHITE,
 		"props": ["pulley_pylon", "rock_spire", "crane", "rock_spire", "pulley_pylon", "rock_spire"], "prop": Color(0.82, 0.92, 1.05), "air": "mist"},
 	{"sky": Color(0.52, 0.68, 0.80), "sun": Color(0.96, 0.98, 1.0), "fill": Color(0.74, 0.88, 1.0), "ground": Color(0.70, 0.80, 0.90), "floor": "floor_ice", "shade": Color(1.75, 1.18, 1.08), "wall": Color(0.78, 0.98, 1.22),
@@ -34,6 +35,7 @@ var _wall_mat: ShaderMaterial
 var _dust: CPUParticles3D
 var _dust_z := 0.0
 var _tinted := {}
+var _pile := Batch.new()                 ## do trang tri dang gom, ve chung mot lan
 var _wobble := {}                        ## nam dang rung: id -> con bao lau
 
 
@@ -70,6 +72,7 @@ func build(l: Land, which: int) -> void:
 	if plan.gate != Vector2.INF:
 		_model("props/war_gate", Vector3(plan.gate.x, Y - 0.3, plan.gate.y - 1.6), Vector3(0.92, 0.85, 1.0), 0.0, look.wall)
 	_scenery(look)
+	_pile.flush(self)
 	_air(look.air)
 
 
@@ -234,6 +237,8 @@ func _belt(r: Rect2, v: Vector2) -> void:
 func _post(kind: String) -> Node3D:
 	var n := Node3D.new()
 	add_child(n)
+	if Batch.again(n, kind):
+		return n
 	match kind:
 		"ice":
 			for a: Array in [[Vector3.ZERO, 1.0, 0.0], [Vector3(0.36, 0, 0.12), 0.62, 0.25], [Vector3(-0.32, 0, 0.18), 0.70, -0.22]]:
@@ -243,6 +248,7 @@ func _post(kind: String) -> Node3D:
 				_prism(n, a[0], 0.27 * a[1], 1.7 * a[1], a[2], [Color(0.56, 0.20, 0.92), Color(0.12, 0.70, 0.78)][a[3]], 0.32)
 		_:
 			_shroom(n)
+	Batch.fuse(n, kind)
 	return n
 
 
@@ -349,7 +355,7 @@ func _scenery(look: Dictionary) -> void:
 		if id in ["pine", "barrel", "crate", "lantern_post"]:
 			id = "rock_spire"
 		var at := Vector3(side * rng.randf_range(7.6, 9.4), Y - (0.8 if land.lava else rng.randf_range(2.6, 4.2)), plan.bottom - 1.0 - i * 1.7)
-		_model("props/" + id, at, Vector3.ONE * rng.randf_range(1.0, 1.4) * (1.0 if land.lava else 1.5), rng.randf_range(0, 360), look.prop)
+		_decor("props/" + id, at, rng.randf_range(1.0, 1.4) * (1.0 if land.lava else 1.5), rng.randf_range(0, 360), look.prop)
 
 
 ## O tuong ma ca tam o quanh deu la tuong: dat do len khong vuong loi di.
@@ -364,14 +370,17 @@ func _thick(i: int, j: int) -> bool:
 func _prop(look: Dictionary, i: int, at: Vector2, up: float, big: float, rng: RandomNumberGenerator) -> void:
 	var id: String = look.props[i % look.props.size()]
 	if id == "CRYSTAL" or id == "SHROOM":
-		var n := _post("crystal" if id == "CRYSTAL" else "shroom")
-		n.position = Vector3(at.x, up, at.y)
-		n.scale = Vector3.ONE * big * 1.2
-		n.rotation.y = rng.randf_range(0, TAU)
-		for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var kind := "crystal" if id == "CRYSTAL" else "shroom"
+		if Batch.mesh_of(kind) == null:
+			_post(kind).free()
+		_pile.add_mesh(Batch.mesh_of(kind), Transform3D(Basis(Vector3.UP, rng.randf_range(0, TAU)).scaled(Vector3.ONE * big * 1.2), Vector3(at.x, up, at.y)))
 		return
-	_model("props/" + id, Vector3(at.x, up, at.y), Vector3.ONE * big * (0.72 if id in ["crane", "chimney", "furnace", "pulley_pylon"] else 1.0), rng.randf_range(0, 360), look.prop)
+	_decor("props/" + id, Vector3(at.x, up, at.y), big * (0.72 if id in ["crane", "chimney", "furnace", "pulley_pylon"] else 1.0), rng.randf_range(0, 360), look.prop)
+
+
+## Mot mon trang tri dung yen: chi ghi cho dat, _pile gom lai ve chung.
+func _decor(path: String, at: Vector3, big: float, yaw: float, tone: Color) -> void:
+	_pile.add(path, Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)).scaled(Vector3.ONE * big), at), Callable() if tone == Color.WHITE else _tint.bind(tone))
 
 
 ## Tuyet roi, tan lua bay len, bui pha le, may troi.
@@ -414,6 +423,28 @@ func _air(kind: String) -> void:
 			p.initial_velocity_max = 0.8
 			q.size = Vector2.ONE * 4.5
 			p.color = Color(0.85, 0.93, 1.0, 0.16)
+		"leaf":                              # vai chiec la va bui nang roi cheo
+			p.amount = 16
+			p.lifetime = 6.0
+			p.position = Vector3(0, Y + 5.0, -3)
+			p.direction = Vector3(0.6, -1, 0.15)
+			p.initial_velocity_min = 0.7
+			p.initial_velocity_max = 1.3
+			q.size = Vector2(0.26, 0.11)
+			p.angle_max = 360.0
+			p.angular_velocity_min = -120.0
+			p.angular_velocity_max = 120.0
+			var leaf := GradientTexture2D.new()      # hinh bau duc mep gon, xoay lat thi ra chiec la
+			leaf.width = 32
+			leaf.height = 32
+			leaf.fill = GradientTexture2D.FILL_RADIAL
+			leaf.fill_from = Vector2(0.5, 0.5)
+			leaf.fill_to = Vector2(1.0, 0.5)
+			leaf.gradient = Gradient.new()
+			leaf.gradient.offsets = PackedFloat32Array([0.0, 0.75, 1.0])
+			leaf.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+			m.albedo_texture = leaf
+			p.color = Color(0.80, 0.56, 0.16, 0.85)
 		_:
 			p.amount = 26
 			p.lifetime = 4.0

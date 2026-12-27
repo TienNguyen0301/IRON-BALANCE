@@ -18,6 +18,7 @@ const SMASH := 13.0                      ## tu day tro len la cu dap that su
 const FAST := 27.0
 const PACE := 0.62                       ## nhip quay cua bua khi chi so toc quay la 60; luc dap khong doi theo so nay
 const GATE_R := 1.6                      ## ban kinh vong cong dich, dung bang vong ve tren san
+const SUNK := 0.35                       ## ngon tay ep vao tuong thi cho nham lun toi da chung nay
 const RUN := 10.0                        ## An chay nhanh nhat khi chi so toc chay la 50
 const CROWD := 30                        ## nhieu nhat chung nay ten cung luc tren san
 const FALL := 24.0
@@ -69,6 +70,8 @@ class Foe extends BattleSim.Enemy:
 	var frost := 0.0                     ## dang dong bang: dung yen va an don gap doi
 	var way := Vector2.INF               ## goc ho dang vong qua
 	var squad := -1                      ## chot linh so may; ca chot tinh day cung luc
+	var spot := Vector2.INF              ## cho dung lan cuoi con nhuc nhich
+	var idle := 0.0                      ## dam chan tai cho bao lau roi
 
 
 class Ball:
@@ -214,6 +217,7 @@ var life_max := 400
 var leaving := 0.0                       ## > 0: da cham vong cong, An tu buoc vao giua roi moi thang
 var _knock := 0.0                        ## lau lau moi nhac mot lan la cong con khoa
 var safe := 0.0                          ## vua trung don thi duoc yen mot luc
+var mercy := 0.0                         ## vua dung day: vat phai giu cung duoc yen mot luc
 var phase := Phase.PLAY
 var wave := -1
 var rest := 0.0
@@ -386,7 +390,13 @@ func _station(i: int) -> void:
 		if spots.is_empty() or not doors.is_empty() and n % 2 == 1:
 			late.append(g)
 			continue
-		for m in int(g.n):
+		var here := int(g.n)
+		if doors.is_empty() and here >= 5:   # khuc khong co cua: mot phan ba danh lam vien binh, de luc thap lua hay go khoa khong dung khong
+			var behind := g.duplicate()
+			behind.n = here / 3
+			here -= behind.n
+			late.append(behind)
+		for m in here:
 			var s: Array = spots[k % spots.size()]
 			var f := add(g.type, "top")
 			f.at = land.keep(s[0] + Vector2.from_angle(m * 2.4) * (0.35 + 0.42 * sqrt(m)), 0.4)
@@ -433,6 +443,9 @@ func _reach_goal() -> void:
 	if wave >= goals.size() or goals[wave].done:
 		return
 	var g := goals[wave]
+	if not g.lit and (g.kind == "camp" and an.distance_to(g.at) < 6.0 or g.kind == "stop" and ward() and ward().gone > ward().full * (wave + 0.35) / wave_count()):
+		g.lit = true                     # toi gan trai, hay xe lan duoc mot doan: vien binh keo ra
+		_call_backup(wave)
 	match g.kind:
 		"beacon":
 			g.blocked = foes.any(func(f: Foe) -> bool: return not f.dead and f.doing != Do.FLY and f.at.distance_to(g.at) < 2.1)
@@ -440,7 +453,8 @@ func _reach_goal() -> void:
 				if not g.lit:
 					g.lit = true
 					_call_backup(wave)
-				g.heat += DT / 3.6 * (0.3 if g.blocked else 1.0)      # con linh sat ben thi lua len cham
+				if not g.blocked:            # con linh sat ben thi lua dung lai: phai don cho sach, khong chay thang qua duoc
+					g.heat += DT / 3.6
 			else:
 				g.heat = maxf(0.0, g.heat - DT * 0.12)
 			if g.heat < 1.0:
@@ -769,6 +783,7 @@ func step() -> void:
 	for o in things:
 		o.was = o.at
 	safe = maxf(0.0, safe - DT)
+	mercy = maxf(0.0, mercy - DT)
 	if land.blow(DT):
 		_emit("gust", {"way": Vector2(land.gust_next, 0)})
 	_move_an()
@@ -800,6 +815,8 @@ func step() -> void:
 		if wave + 1 >= wave_count():
 			phase = Phase.WON
 			_gather()
+			if stage and String(mission.type) != "boss":      # qua cong hay dua xe toi noi: dam linh gan do bo chay
+				_scatter(12.0)
 			_emit("won")
 		else:
 			life = maxi(life, mini(life_max, life + int(data.get("mend", 40))))      # qua chang thi lai suc mot chut
@@ -840,7 +857,14 @@ func _move_an() -> void:
 		var push := (land.flow(an) + land.gust * 1.5) * DT
 		an += push
 		want += push
+	var free := an
 	an = land.keep(an.clamp(Vector2(-land.half, land.top + 0.6), Vector2(land.half, land.bottom)))
+	var back := an - free
+	if back.length() > 0.0001:           # dung tuong, mep vuc hay cot: cho dang nham chi lun vao SUNK, keo nguoc lai la di duoc ngay
+		back = back.normalized()
+		want += back * maxf(0.0, (an - want).dot(back) - SUNK)
+		if land.slick > 0.0:             # tren bang thi bo luon da dang lao vao tuong
+			an_vel += back * maxf(0.0, -an_vel.dot(back))
 
 
 ## Bua keo le theo xich: tu do bay, het xich thi bi giat lai. Chay vong tron la bua xoay nhanh dan.
@@ -857,7 +881,11 @@ func _swing(b: Ball) -> void:
 		if b.at.y < land.top + 0.6 or b.at.y > land.bottom:
 			b.at.y = clampf(b.at.y, land.top + 0.6, land.bottom)
 			b.vel.y *= -0.45
-		if land.hole(b.at):                  # bua lan toi mep vuc thi mac lai o mep, van nhat duoc
+		if land.plan:                        # dut luc dang quet tren dau tuong hay vuc: truot ve phia An toi khi cham cho di duoc
+			if land.code(land.cell(b.at)) != 0 or land.steps(b.at, an) >= 9999:
+				b.vel *= exp(-9.0 * DT)
+				b.at = b.at.move_toward(an, 8.0 * DT)
+		elif land.hole(b.at):                # bua lan toi mep vuc thi mac lai o mep, van nhat duoc
 			b.at = land.keep(b.at, 0.35)
 			b.vel *= 0.3
 		if an.distance_to(b.at) < head() + AN_R + 0.15:
@@ -1078,7 +1106,7 @@ func _blow(b: Ball, f: Foe, v: float, out: Vector2) -> void:
 
 
 func _damage(f: Foe, amount: float, vel: Vector2, rise: float) -> void:
-	if f.dead:
+	if f.dead or f.boss and (over() or stage and f.doing == Do.POST and f.squad / 10 > wave):      # trum con sau cong chan, hoac tran da xong
 		return
 	if f.frost > 0.0:
 		amount *= 2.0
@@ -1132,10 +1160,17 @@ func _damage(f: Foe, amount: float, vel: Vector2, rise: float) -> void:
 			for b in balls:
 				b.held = null
 			return
+		if _last_one():
+			_emit("last", {"at": f.at})
 	if f.dead and _cause != "fall":       # da ha thi luon phai nga, du don do khong hat len
 		rise = maxf(rise, 2.5)
 	if not f.boss and rise > 0.0:
 		_launch(f, vel, rise)
+
+
+## Ten vua ha la ten cuoi cung cua ca tran?
+func _last_one() -> bool:
+	return phase == Phase.PLAY and not stage and not endless() and String(mission.type) in ["wipe", "core", "line"] and wave + 1 >= wave_count() and _queue.is_empty() and foes.all(func(f: Foe) -> bool: return f.dead)
 
 
 func _launch(f: Foe, vel: Vector2, rise: float) -> void:
@@ -1355,6 +1390,11 @@ func _live(f: Foe) -> void:
 		f.way = land.toward(f.at, aim)
 		if f.way.distance_squared_to(aim) < 0.2:
 			f.way = Vector2.INF
+	if far < 3.0 or not f.spot.is_finite() or f.at.distance_squared_to(f.spot) > 0.36:
+		f.spot = f.at
+		f.idle = 0.0
+	elif _strayed(f, aim):
+		return
 	var ahead := (f.way if f.way.is_finite() else aim) - f.at
 	var dir := ahead / maxf(ahead.length(), 0.01)
 	if mission.type == "line" and prey == null and not _hunts_an(f):      # chay thang xuong vach
@@ -1393,6 +1433,29 @@ func _live(f: Foe) -> void:
 		f.full = 0.9 if f.boss else (0.60 - 0.18 * bold) / sqrt(float(data.get("pace", 1.0)))
 		f.left = f.full
 		_emit("wind", {"foe": f})
+
+
+## Luoi an toan: dam chan mot cho lau qua. Ten chang sau thi ve dung canh, ten khong co duong thi dua ve cho di duoc,
+## con duong ma ket thi cho nhay mot buoc.
+func _strayed(f: Foe, aim: Vector2) -> bool:
+	f.idle += DT
+	if f.idle < 1.0 or (tick + f.id) % 30 != 0:
+		return false
+	var lost := not land.plan.is_empty() and land.steps(f.at, aim) >= 9999
+	if lost and stage and land.steps(f.at, land.plan.gate) < land.steps(an, land.plan.gate):
+		f.doing = Do.POST
+		if f.squad < 0:
+			f.squad = -f.id - 1
+		return true
+	if lost and f.idle > 3.0:
+		f.at = land.reach_from(aim, f.at)
+		f.way = Vector2.INF
+	elif not lost and f.idle > 5.0 and not f.boss and not f.def.has("keep") and f.frost <= 0.0:
+		_launch(f, (land.toward(f.at, aim) - f.at).normalized() * 4.0, 5.0)
+	else:
+		return false
+	f.idle = 0.0
+	return true
 
 
 ## Trum: di toi, bao truoc, huc thang mot dong. Huc hut thi choang, luc do moi an du don.
@@ -1780,13 +1843,54 @@ func rise() -> void:
 	phase = Phase.PLAY
 	life = maxi(life, mini(300, life_max))
 	safe = 3.0
-	var o := ward()
-	if o:
-		o.hp = maxf(o.hp, o.max_hp * 0.5)
+	mercy = 5.0
+	shots.clear()
+	pools.clear()
+	for b in balls:                      # bua dang bi giu hay dut xich thi ve lai tay
+		b.held = null
+		b.loose = false
+		b.vel = Vector2.ZERO
+		b.at = an + (b.at - an).limit_length(b.len)
+	want = an
+	finger = Vector2.ZERO
+	curl = 0.0
 	if mission.type == "line":
 		leaked = mini(leaked, maxi(0, int(mission.allow) - 3))
 	_emit("revived")
 	_explode(an, 5.0, 90.0)
+	var o := ward()
+	if o:
+		o.hp = maxf(o.hp, o.max_hp * 0.5)
+		if o.at.distance_to(an) > 3.0:
+			_explode(o.at, 4.0, 90.0)
+	var big := big_target()
+	if big and not big.dead:             # trum cung khung lai mot nhip cho An lay the
+		big.at = land.keep(big.at, 0.3)
+		big.high = 0.0
+		_daze(big, 2.0)
+
+
+## Tran da xong ma hinh con hien: ai dang bay thi roi cho het, bua lan not roi nam yen. Khong ai danh nua.
+func settle() -> void:
+	events.clear()
+	tick += 1
+	an_was = an
+	an_vel = Vector2.ZERO
+	finger = Vector2.ZERO
+	curl = 0.0
+	storm = 0.0
+	for b in balls:
+		b.was = b.at
+		b.held = null
+		b.vel *= exp(-2.0 * DT)
+		_swing(b)
+	for f: Foe in foes.duplicate():
+		f.was = f.at
+		f.was_high = f.high
+		if f.doing in [Do.FLY, Do.DOWN, Do.FALL] or f.dead:
+			_live(f)
+		elif f.doing == Do.LEAP:         # dang nhay thi cho dap xuong
+			f.high = maxf(0.0, f.high - 9.0 * DT)
 
 
 ## Khong dung chong len nhau.
@@ -1840,6 +1944,11 @@ func _next_wave() -> void:
 			_emit("barrel_gone", {"barrel": o})
 		barrels.clear()
 		_lay(ground.land, ground.traps, Maps.build(ground) if ground.has("yard") else {})
+		for i in balls.size():           # sang san khac: ca hai bua theo ve tay, khong keo le tu cho cu toi
+			balls[i].loose = false
+			balls[i].held = null
+			balls[i].vel = Vector2.ZERO
+			balls[i].at = an + Vector2(0.4 * (1 - 2 * i), LEN * 0.8)
 		_emit("moved", {"region": ground.region})
 	if endless():
 		tough = 1.0 + 0.09 * wave
@@ -1905,6 +2014,8 @@ func add(type: String, side := "top", door := []) -> Foe:
 	f.type = type
 	f.def = d
 	f.max_hp = d.hp * (minf(tough, 1.5) if d.hp <= 30 else tough)      # linh nho luon nga voi mot cu dap manh
+	if d.get("boss", false):
+		f.max_hp *= float(data.get("boss_hp", 1.0))
 	f.hp = f.max_hp
 	f.speed = d.speed * float(data.get("pace", 1.0)) * _rng.randf_range(0.92, 1.08)
 	f.weight = d.weight
@@ -1944,6 +2055,8 @@ func _door(side: String) -> Array:
 	var list: Array = tops if side == "top" else pool.filter(func(d: Array) -> bool: return d[2] < 0.0) if side == "left" else pool.filter(func(d: Array) -> bool: return d[2] > 0.0) if side == "right" else pool + tops.slice(0, 1)
 	if list.is_empty():
 		list = pool + tops
+	if list.is_empty() and stage and wave < int(land.plan.parts):      # khuc khong co cua: keo toi tu loi vao phia sau lung, ngoai tam nhin
+		return [Vector2(0, Maps.BOTTOM - Maps.CELL * (Maps.START.size() + Maps.PARTS.zig.size() * wave + 0.5)), 0, 0.0]
 	if list.is_empty():                  # khuc khong co cua: ra tu chot xa An nhat
 		var far := Vector2(0, land.top + 2.0)
 		for s: Array in land.plan.squads:
@@ -2115,7 +2228,7 @@ func _prey(f: Foe) -> Thing:
 
 ## Vat phai giu bi danh.
 func _harm(o: Thing, amount: float) -> void:
-	if phase != Phase.PLAY:
+	if phase != Phase.PLAY or mercy > 0.0:
 		return
 	o.hp -= amount
 	_emit("harmed", {"thing": o})
@@ -2228,8 +2341,15 @@ func _roll_cart(o: Thing) -> void:
 func _rout() -> void:
 	_queue.clear()
 	_emit("rout")
+	_scatter(99.0)
+	if wave + 1 >= wave_count() and not endless():
+		_emit("last", {"at": an})
+
+
+## Linh thuong trong vong `r` quanh An vang ra het, khong tinh la da ha.
+func _scatter(r: float) -> void:
 	for f in foes:
-		if not f.dead and not f.boss:
+		if not f.dead and not f.boss and f.at.distance_to(an) < r:
 			f.dead = true
 			f.bomb = false
 			_launch(f, (f.at - an).normalized() * 11.0, 7.0)

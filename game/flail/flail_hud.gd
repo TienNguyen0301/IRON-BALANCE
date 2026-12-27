@@ -3,6 +3,7 @@ extends BattleHud
 
 const Sim := preload("res://game/flail/flail_sim.gd")
 const Crew := preload("res://game/flail/crew.gd")
+const LOW := 0.3                         ## con duoi chung nay phan mau thi bao dong
 
 var war: Sim
 var guide := 0.0                         ## > 0: dang chi cach keo
@@ -13,11 +14,15 @@ var goal := ""                           ## sao phu, hien o goc
 var slam_at := Vector2.ZERO
 var shy := 0.0                           ## 0..1: An dang nup duoi nut NEN, lam nut mo di
 var _full := 0.0
+var _combo_y := 0.0
 var _nudge := 0.0
 var _lost_glow := 0.0
 var _pop := 0.0
 var _flying: Array = []
 var _drain := 1.0                        ## phan thanh mau dang rut dan
+var _board: Control                      ## tam dung yen cua thanh tren
+var _seen := []
+static var _flats := {}
 var _ring := {}
 var _step := 0.0
 var marks: Array = []                    ## thanh mau cua lo, xe, trai: [cho tren man hinh, ti le, phe ta?]
@@ -53,6 +58,26 @@ func hurt() -> void:
 
 func bump() -> void:
 	_pop = 1.0
+
+
+## Vien man hinh loe mau, dam o mep va tan dan vao trong.
+func _rim_glow(size: Vector2, tone: Color, deep: float) -> void:
+	var none := Color(tone, 0.0)
+	var a := [Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]
+	var b := [Vector2(deep, deep), Vector2(size.x - deep, deep), size - Vector2(deep, deep), Vector2(deep, size.y - deep)]
+	for i in 4:
+		var j := (i + 1) % 4
+		_canvas.draw_polygon(PackedVector2Array([a[i], a[j], b[j], b[i]]), PackedColorArray([tone, tone, none, none]))
+
+
+## Mau thap thi vien do dap nhu tim; vua trung don thi loe manh hon.
+func _low_life(size: Vector2) -> void:
+	var low := 0.0
+	if war.life > 0 and float(war.life) / war.life_max <= LOW:
+		low = 0.46 + 0.16 * sin(_time * 5.0)
+	var k := maxf(low, _lost_glow * 0.62)
+	if k > 0.0:
+		_rim_glow(size, Color(0.74, 0.0, 0.04, k), 160.0)
 
 
 ## Vat pham bay tu cho roi vao o cua no: Sat, tim, hay dom lua vao nut no.
@@ -99,14 +124,86 @@ func update(delta: float) -> void:
 	_nudge = maxf(0.0, _nudge - delta * 3.0)
 	_full = _full + delta if war.fury >= 1.0 else 0.0
 	note_left -= delta
+	_still()
 	_canvas.queue_redraw()
+
+
+## Thanh tren (mau, chang, Sat, so da ha) nam o tam rieng, chi ve lai khi co so nao doi. Tam `_canvas` ve tung khung chi con thu dang dong.
+func _still() -> void:
+	if _board == null:
+		_board = Control.new()
+		_board.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_canvas.get_parent().add_child(_board)
+		_canvas.get_parent().move_child(_board, _canvas.get_index())
+		_board.draw.connect(func() -> void:
+			var top_layer := _canvas
+			_canvas = _board                 # muon cac ham ve san co
+			_draw_top()
+			_canvas = top_layer)
+	var now := [war.life, war.life_max, snappedf(_drain, 0.002), war.wave, war.iron, war.kills, _canvas.size, UiKit.safe_top(self)]
+	if now != _seen:
+		_seen = now
+		_board.queue_redraw()
 
 
 func _draw_all() -> void:
 	var size := _canvas.size
-	if _lost_glow > 0.0:                 # vien do khi mat mau
-		for i in 6:
-			_canvas.draw_rect(Rect2(Vector2.ONE * i * 14.0, size - Vector2.ONE * i * 28.0), Color(0.9, 0.12, 0.08, _lost_glow * (0.5 - i * 0.08)), false, 16.0)
+	_low_life(size)
+	var top := UiKit.safe_top(self)
+	for m: Array in marks:
+		var r := Rect2(m[0] - Vector2(80, 13), Vector2(160, 26))
+		_canvas.draw_style_box(_flat(Color(UiKit.INK, 0.9), 13), r)
+		var tone := UiKit.RED if not m[2] or m[1] < 0.35 else UiKit.TEAL
+		_canvas.draw_style_box(_flat(tone, 9), Rect2(r.position + Vector2(5, 5), Vector2(maxf(16.0, 150.0 * m[1]), 16)))
+	_draw_flying(_step)
+	_step = 0.0
+	_draw_duty(top)
+	var big := war.boss()
+	if big:
+		_boss_shown = lerpf(_boss_shown, big.hp / big.max_hp, 0.15)
+		var bar := UiKit.bar(_canvas, "bar_boss", Rect2(40, top + 182, size.x - 80, 112), _boss_shown, "red")
+		if big.plates > 0:
+			_text(Vector2(bar.position.x, bar.end.y - 11), "GIÁP ×%d" % big.plates, 32, UiKit.TEAL, bar.size.x - 24, HORIZONTAL_ALIGNMENT_RIGHT, 12)
+		_text(Vector2(bar.position.x + 26, bar.end.y - 11), sim.enemy_types[big.type].name.to_upper(), 32, UiKit.BONE, bar.size.x - (230.0 if big.plates > 0 else 52.0), HORIZONTAL_ALIGNMENT_LEFT, 12)
+		if war.balls.any(func(b: Sim.Ball) -> bool: return b.held != null):
+			var r := Rect2(size.x * 0.5 - 300, size.y * 0.36, 600, 100)
+			var got := UiKit.bar(_canvas, "bar_gate", r, war.tug / 5.0, "teal")
+			_text(Vector2(got.position.x, got.end.y - 12), "KÉO RA XA!", 44, UiKit.BONE, got.size.x, HORIZONTAL_ALIGNMENT_CENTER, 14)
+	else:
+		_boss_shown = 1.0
+	var tip := top + (276.0 if big == null else 306.0)      # loi nhac nam ngay duoi muc tieu, chua nua duoi man hinh cho ngon tay
+	var telling := note_left > 0.0 and guide <= 0.0
+	if war.combo >= 3:
+		var k := 1.0 + 0.25 * _pop
+		var want := 0.0 if big == null else 64.0      # co thanh trum thi dung duoi thanh do; nhuong cho loi nhac va chu lon dang hien, troi xuong chu khong nhay
+		if telling:
+			want = tip - 98.0 - top
+		if _banner.modulate.a > 0.1:
+			want = maxf(want, _banner.position.y + _banner.size.y - 205.0 - top)
+		_combo_y = lerpf(_combo_y, want, 0.2)
+		top += _combo_y
+		_canvas.draw_set_transform(Vector2(size.x - 40, top + 330), 0.0, Vector2.ONE * k)      # phong bang phep bien hinh: doi co chu moi khung la phai ve lai net chu, rat cham
+		_text(Vector2(-600, 0), "%d" % war.combo, 120, UiKit.AMBER, 600, HORIZONTAL_ALIGNMENT_RIGHT, 28)
+		_canvas.draw_set_transform(Vector2.ZERO)
+		_text(Vector2(0, top + 376), "liên tiếp", 36, UiKit.BONE, size.x - 40, HORIZONTAL_ALIGNMENT_RIGHT, 12)
+		_canvas.draw_rect(Rect2(size.x - 220, top + 392, 180.0 * war.combo_left / 1.6, 10), UiKit.AMBER)
+	if telling:
+		var a := clampf(note_left / 0.4, 0.0, 1.0)
+		var wide := UiKit.bold().get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x
+		var room := size.x - 56.0 - 52.0
+		var two := wide > room
+		var box := Rect2(28, tip, minf(wide, room) + 52.0, 118 if two else 72)
+		_canvas.draw_style_box(UiKit.box(Color(UiKit.INK, 0.84 * a), 22, 3, Color(UiKit.BONE, 0.25 * a)), box)
+		_canvas.draw_multiline_string(UiKit.bold(), box.position + Vector2(26, 49), note, HORIZONTAL_ALIGNMENT_LEFT, room + 4.0, 36, 2, Color(UiKit.BONE, a))
+	if guide > 0.0:
+		_draw_guide(size)
+	else:
+		_draw_slam()
+
+
+func _draw_top() -> void:
+	var size := _canvas.size
 	var top := UiKit.safe_top(self)
 	_canvas.draw_rect(Rect2(0, 0, size.x, top + 150), Color(UiKit.INK, 0.93))
 	_canvas.draw_style_box(UiKit.kit("topbar"), Rect2(-6, top + 142, size.x + 12, 36))
@@ -114,50 +211,23 @@ func _draw_all() -> void:
 	if war.endless():
 		_text(Vector2(28, top + 128), "VÔ TẬN · ĐỢT %d" % (war.wave + 1), 36, UiKit.BONE)
 	else:
-		_text(Vector2(28, top + 128), ("CHẶNG %d/%d" if war.stage else "ĐỢT %d/%d") % [war.wave + 1, war.wave_count()], 36, UiKit.BONE)
+		_text(Vector2(28, top + 128), ("CHẶNG %d/%d" if war.stage else "ĐỢT %d/%d") % [war.wave + 1, war.wave_count()], 36, UiKit.BONE, 224)
 		var wide := minf(78.0, 270.0 / war.wave_count() - 6.0)
 		for i in war.wave_count():
 			_canvas.draw_texture_rect(UiKit.sheet("pip_on" if i <= war.wave else "pip_off"), Rect2(262 + i * (wide + 6.0), top + 96, wide, 38), false)
-	for m: Array in marks:
-		var r := Rect2(m[0] - Vector2(80, 13), Vector2(160, 26))
-		_canvas.draw_style_box(UiKit.box(Color(UiKit.INK, 0.9), 13), r)
-		var tone := UiKit.RED if not m[2] or m[1] < 0.35 else UiKit.TEAL
-		_canvas.draw_style_box(UiKit.box(tone, 9), Rect2(r.position + Vector2(5, 5), Vector2(maxf(16.0, 150.0 * m[1]), 16)))
 	if war.iron > 0:
 		_canvas.draw_texture_rect(UiKit.tex("icon_iron"), Rect2(546, top + 88, 50, 50), false)
-		_text(Vector2(602, top + 128), str(war.iron), 36, UiKit.BONE)
-	_draw_flying(_step)
-	_step = 0.0
-	_draw_duty(top)
+		_text(Vector2(602, top + 128), UiKit.num(war.iron), 36, UiKit.BONE)
 	_text(Vector2(size.x - 420, top + 66), str(war.kills), 60, UiKit.AMBER, 230, HORIZONTAL_ALIGNMENT_RIGHT, 12)
 	_text(Vector2(size.x - 420, top + 122), "đã hạ", 34, UiKit.MUTED, 230, HORIZONTAL_ALIGNMENT_RIGHT)
-	var big := war.boss()
-	if big:
-		_boss_shown = lerpf(_boss_shown, big.hp / big.max_hp, 0.15)
-		var bar := UiKit.bar(_canvas, "bar_boss", Rect2(40, top + 182, size.x - 80, 112), _boss_shown, "red")
-		if big.plates > 0:
-			_text(Vector2(bar.position.x, bar.end.y - 11), "GIÁP ×%d" % big.plates, 32, UiKit.TEAL, bar.size.x - 24, HORIZONTAL_ALIGNMENT_RIGHT, 12)
-		_text(Vector2(bar.position.x + 26, bar.end.y - 11), sim.enemy_types[big.type].name.to_upper(), 32, UiKit.BONE, -1.0, HORIZONTAL_ALIGNMENT_LEFT, 12)
-		if war.balls.any(func(b: Sim.Ball) -> bool: return b.held != null):
-			var r := Rect2(size.x * 0.5 - 300, size.y * 0.36, 600, 100)
-			var got := UiKit.bar(_canvas, "bar_gate", r, war.tug / 5.0, "teal")
-			_text(Vector2(got.position.x, got.end.y - 12), "KÉO RA XA!", 44, UiKit.BONE, got.size.x, HORIZONTAL_ALIGNMENT_CENTER, 14)
-	else:
-		_boss_shown = 1.0
-	if war.combo >= 3:
-		var k := 1.0 + 0.25 * _pop
-		_text(Vector2(0, top + 330), "%d" % war.combo, roundi(120 * k), UiKit.AMBER, size.x - 40, HORIZONTAL_ALIGNMENT_RIGHT, 28)
-		_text(Vector2(0, top + 376), "liên tiếp", 36, UiKit.BONE, size.x - 40, HORIZONTAL_ALIGNMENT_RIGHT, 12)
-		_canvas.draw_rect(Rect2(size.x - 220, top + 392, 180.0 * war.combo_left / 1.6, 10), UiKit.AMBER)
-	if note_left > 0.0 and guide <= 0.0:
-		var a := clampf(note_left / 0.4, 0.0, 1.0)
-		var box := Rect2(40, size.y - 330, size.x - 330, 150)
-		_canvas.draw_style_box(UiKit.box(Color(UiKit.INK, 0.85 * a), 26), box)
-		_canvas.draw_multiline_string(UiKit.bold(), box.position + Vector2(30, 62), note, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 60, 40, 2, Color(UiKit.BONE, a))
-	if guide > 0.0:
-		_draw_guide(size)
-	else:
-		_draw_slam()
+
+
+## Khung mau phang dung di dung lai: moi mau mot cai, khong tao moi tung khung.
+static func _flat(color: Color, radius: int, border := 0, edge := Color.BLACK) -> StyleBoxFlat:
+	var key := [color, radius, border, edge]
+	if not _flats.has(key):
+		_flats[key] = UiKit.box(color, radius, border, edge)
+	return _flats[key]
 
 
 ## Dong nhiem vu duoi thanh tren: viec phai lam va con bao nhieu.
@@ -167,24 +237,24 @@ func duty() -> Array:
 		if war.wave < n and not war.goals[war.wave].done:
 			var g := war.goals[war.wave]
 			if g.kind == "key" and g.lit:
-				return ["Dẹp lính để gỡ bánh răng" if g.blocked else "Đứng yên để gỡ bánh răng", "", g.heat, g.blocked]
+				return ["Hạ lính để gỡ bánh răng" if g.blocked else "Đứng yên để gỡ bánh răng", "", g.heat, g.blocked]
 			if g.kind == "key":
 				return ["Lấy bánh răng mở cổng", "%d/%d" % [war.goals.filter(func(o: Sim.Goal) -> bool: return o.done).size(), n], -1.0, false]
 			if g.blocked and g.lit:
-				return ["Đánh lui lính quanh đài lửa", "", g.heat, true]
+				return ["Hạ lính quanh đài lửa", "", g.heat, true]
 			return ["Đang thắp lửa" if g.lit and war.an.distance_to(g.at) < 1.9 else "Đứng vào vòng để thắp" if g.lit else "Tới đài lửa", "", g.heat, false]
-		return ["Vào hang trùm" if String(war.mission.type) == "boss" else "Đi qua cổng", "", -1.0, false]
+		return ["Tới chỗ trùm" if String(war.mission.type) == "boss" else "Đi qua cổng", "", -1.0, false]
 	match String(war.mission.type):
 		"core":
 			var o := war.ward()
-			return ["Giữ cho khỏi vỡ", "%d / %d" % [ceili(o.hp), roundi(o.max_hp)], o.hp / o.max_hp, o.hp < o.max_hp * 0.35]
+			return ["Bảo vệ", "%d / %d" % [ceili(o.hp), roundi(o.max_hp)], o.hp / o.max_hp, o.hp < o.max_hp * 0.35]
 		"cart":
 			var o := war.ward()
-			return ["Đứng gần để xe lăn" if not o.moving and not war.foes.is_empty() else "Đưa xe tới cổng", "còn %d m" % ceili(o.full - o.gone), o.gone / o.full, o.hp < o.max_hp * 0.35]
+			return ["Đứng gần để đẩy xe" if not o.moving and not war.foes.is_empty() else "Đưa xe tới cổng", "còn %d m" % ceili(o.full - o.gone), o.gone / o.full, o.hp < o.max_hp * 0.35]
 		"camps":
-			return ["Đập nát lều trại", "còn %d" % war.things.size(), -1.0, false]
+			return ["Phá trại địch", "còn %d" % war.things.size(), -1.0, false]
 		"survive":
-			return ["Cầm cự", "%d giây" % ceili(maxf(0.0, war.left)), clampf(war.left / float(war.mission.time), 0.0, 1.0), false]
+			return ["Trụ vững", "%d giây" % ceili(maxf(0.0, war.left)), clampf(war.left / float(war.mission.time), 0.0, 1.0), false]
 		"fall":
 			var n := war.quota()
 			return ["Hất xuống dung nham" if war.land.lava else "Hất xuống vực", "%d/%d" % [mini(war.fell, n), n], minf(1.0, float(war.fell) / n), false]
@@ -196,10 +266,11 @@ func _draw_duty(top: float) -> void:
 	if d.is_empty() or war.boss():
 		return
 	var r := Rect2(28, top + 190, 560, 74)
-	_canvas.draw_style_box(UiKit.box(Color(UiKit.INK, 0.84), 22, 3, Color(UiKit.RED if d[3] else UiKit.AMBER, 0.8)), r)
+	_canvas.draw_style_box(_flat(Color(UiKit.INK, 0.84), 22, 3, Color(UiKit.RED if d[3] else UiKit.AMBER, 0.8)), r)
 	if d[2] >= 0.0:
-		_canvas.draw_style_box(UiKit.box(Color(UiKit.RED if d[3] else UiKit.TEAL, 0.30), 18), Rect2(r.position + Vector2(5, 5), Vector2(maxf(36.0, (r.size.x - 10) * d[2]), r.size.y - 10)))
-	_text(r.position + Vector2(24, 50), d[0], 34, UiKit.BONE, -1.0, HORIZONTAL_ALIGNMENT_LEFT, 10)
+		_canvas.draw_style_box(_flat(Color(UiKit.RED if d[3] else UiKit.TEAL, 0.30), 18), Rect2(r.position + Vector2(5, 5), Vector2(maxf(36.0, (r.size.x - 10) * d[2]), r.size.y - 10)))
+	var much := UiKit.bold().get_string_size(d[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x
+	_text(r.position + Vector2(24, 50), d[0], 34, UiKit.BONE, r.size.x - 62.0 - much, HORIZONTAL_ALIGNMENT_LEFT, 10)
 	_text(r.position + Vector2(0, 50), d[1], 38, UiKit.RED if d[3] else UiKit.AMBER, r.size.x - 22, HORIZONTAL_ALIGNMENT_RIGHT, 10)
 
 
@@ -221,19 +292,23 @@ func _draw_slam() -> void:
 	var art := UiKit.tex("arena/fury_" + String(war.kit.get("hero", "an")))
 	var side := 178.0 * (1.0 + (0.04 * sin(_full * 9.0) if full else 0.0))
 	_canvas.draw_texture_rect(art, Rect2(c - Vector2(side * 0.5, side * 0.5 + 12.0), Vector2.ONE * side), false, Color(1, 1, 1, see) if full else Color(0.50, 0.48, 0.52, see))
-	_text(Vector2(c.x - 140, c.y + 92), who.fury[0] + (" ×1,5" if war.fury >= 2.0 else ""), 34, UiKit.BONE if full else UiKit.MUTED, 280, HORIZONTAL_ALIGNMENT_CENTER, 14)
+	_text(Vector2(c.x - 140, c.y + 92), String(who.fury[0]).to_upper(), 34, UiKit.BONE if full else UiKit.MUTED, 280, HORIZONTAL_ALIGNMENT_CENTER, 14)
+	if war.fury >= 2.0:
+		var tag := Rect2(c.x - 58, c.y - r - 44, 116, 54)
+		_canvas.draw_style_box(_flat(UiKit.AMBER, 18, 4, UiKit.INK), tag)
+		_text(tag.position + Vector2(0, 40), "×1,5", 36, UiKit.INK, tag.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## Thanh mau: so ro rang, phan vua mat con sang mot luc roi moi rut.
 func _draw_life(r: Rect2) -> void:
 	var k := float(war.life) / war.life_max
-	_canvas.draw_style_box(UiKit.box(Color(0.09, 0.07, 0.08), 16, 4, Color(0.55, 0.42, 0.25)), r)
+	_canvas.draw_style_box(_flat(Color(0.09, 0.07, 0.08), 16, 4, Color(0.55, 0.42, 0.25)), r)
 	var inner := r.grow(-7.0)
 	for o: Array in [[_drain, Color(1.0, 0.86, 0.66)], [k, Color(0.90, 0.22, 0.18) if k < 0.35 else Color(0.32, 0.74, 0.30)]]:
 		if o[0] > 0.0:
-			_canvas.draw_style_box(UiKit.box(o[1], 10), Rect2(inner.position, Vector2(maxf(18.0, inner.size.x * float(o[0])), inner.size.y)))
+			_canvas.draw_style_box(_flat(o[1], 10), Rect2(inner.position, Vector2(maxf(18.0, inner.size.x * float(o[0])), inner.size.y)))
 	if k > 0.0:
-		_canvas.draw_style_box(UiKit.box(Color(1, 1, 1, 0.20), 8), Rect2(inner.position + Vector2(5, 4), Vector2(maxf(8.0, inner.size.x * k - 10.0), inner.size.y * 0.32)))
+		_canvas.draw_style_box(_flat(Color(1, 1, 1, 0.20), 8), Rect2(inner.position + Vector2(5, 4), Vector2(maxf(8.0, inner.size.x * k - 10.0), inner.size.y * 0.32)))
 	var text := "%d / %d" % [war.life, war.life_max]
 	var wide := UiKit.bold().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 	var at := Vector2(r.get_center().x - wide * 0.5, r.get_center().y + 12.0)
@@ -251,4 +326,4 @@ func _draw_guide(size: Vector2) -> void:
 	_canvas.draw_circle(tip, 48.0, UiKit.INK)
 	_canvas.draw_circle(tip, 39.0, UiKit.BONE)
 	_text(Vector2(0, c.y - 190), "XOAY NGÓN TAY ĐỂ QUAY BÚA", 48, UiKit.BONE, size.x, HORIZONTAL_ALIGNMENT_CENTER, 20)
-	_text(Vector2(0, c.y + 222), "chạm chỗ nào cũng được", 36, UiKit.AMBER, size.x, HORIZONTAL_ALIGNMENT_CENTER, 14)
+	_text(Vector2(0, c.y + 222), "Chạm chỗ nào cũng được", 36, UiKit.AMBER, size.x, HORIZONTAL_ALIGNMENT_CENTER, 14)

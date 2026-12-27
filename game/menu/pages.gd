@@ -2,8 +2,12 @@ extends RefCounted
 ## Cac trang cho, lo trinh thuong, nhiem vu, di vat. `m` la menu.gd.
 
 const Meta := preload("res://game/flail/meta.gd")
+const STRIP := 40                        ## so bac hien cung luc o lo trinh
+const Juice := preload("res://game/core/juice.gd")
+const Ads := preload("res://game/core/ads.gd")
 
 var m: Control
+var _watching := false
 var feats := false                       ## trang nhiem vu dang mo the "Thanh tich"
 
 
@@ -14,14 +18,12 @@ func _init(menu: Control) -> void:
 # --- manh ghep chung
 func title(v: Container, text: String, note := "") -> void:
 	var l := UiKit.label(text, 40, UiKit.AMBER, true)
-	l.add_theme_constant_override("outline_size", 14)
-	l.add_theme_color_override("font_outline_color", UiKit.INK)
+	UiKit.outline(l)
 	v.add_child(l)
 	if note != "":
 		var n := UiKit.label(note, 32, UiKit.BONE)
 		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		n.add_theme_constant_override("outline_size", 10)
-		n.add_theme_color_override("font_outline_color", UiKit.INK)
+		UiKit.outline(n, 10)
 		v.add_child(n)
 
 
@@ -40,7 +42,7 @@ func plate(tone := UiKit.MUTED, alpha := 0.35) -> PanelContainer:
 func small(text: String, action: Callable, on: bool, coin := "") -> Button:
 	var b := UiKit.button(text, action, on)
 	b.custom_minimum_size = Vector2(200, 96)
-	b.add_theme_font_size_override("font_size", 34 if text.length() < 9 else 28)
+	b.add_theme_font_size_override("font_size", 36 if text.length() < 9 else 30 if text.length() < 12 else 28)
 	if coin != "":
 		UiKit.face(b, UiKit.tex(Meta.picture(coin)), 48.0, 10)
 	b.disabled = not on
@@ -87,17 +89,17 @@ func meter(value: float, tone := UiKit.TEAL, height := 26.0) -> Control:
 
 ## Hop bao vua nhan duoc gi.
 func reward(what: Dictionary, head := "NHẬN ĐƯỢC") -> void:
-	Sfx.play("coin")
-	Sfx.play("card")
+	Sfx.play("reward")
 	var v: VBoxContainer = m._popup()
 	v.add_child(UiKit.center(UiKit.label(head, 60, UiKit.AMBER, true)))
+	var late := 0.08
 	var r := HFlowContainer.new()
 	r.alignment = FlowContainer.ALIGNMENT_CENTER
 	r.add_theme_constant_override("h_separation", 40)
 	var from := {}
 	for k: String in what:
 		var c := VBoxContainer.new()
-		var pic := UiKit.icon(Meta.picture(k, what[k]), 170)
+		var pic := UiKit.icon(Meta.picture(k, what[k]), 190)
 		c.add_child(pic)
 		from[k] = pic
 		var t := UiKit.center(UiKit.label(Meta.label(k, what[k]), 34, UiKit.BONE, true))
@@ -105,10 +107,38 @@ func reward(what: Dictionary, head := "NHẬN ĐƯỢC") -> void:
 		c.add_child(t)
 		r.add_child(c)
 	v.add_child(r)
+	for pic: Control in from.values():       # tung mon bat ra, tia sang quay phia sau
+		Juice.rays(pic)
+		Juice.pop(pic, late)
+		late += 0.09
 	v.add_child(UiKit.button("Lấy", m._close_pop, true))
 	m._pop.set_meta("gift", what)
 	m._pop.set_meta("from", from)
 	m._hold(what)
+	_cheer.call_deferred(from.values()[0] if not from.is_empty() else null, "gems" if what.has("gems") else "gold")
+
+
+func _cheer(pic: Control, kind: String) -> void:
+	await m.get_tree().process_frame
+	if is_instance_valid(pic) and pic.is_inside_tree():
+		Juice.burst(pic, pic.size * 0.5, kind)
+
+
+## Chu trang thai thay cho nut chua bam duoc: do roi mat hon mot nut xam.
+func status(text: String, tone := UiKit.MUTED) -> Control:
+	var l := UiKit.center(UiKit.label(text, 32, tone, true))
+	l.custom_minimum_size.x = 200
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return l
+
+
+func done() -> Control:
+	var c := CenterContainer.new()
+	c.custom_minimum_size = Vector2(200, 80)
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(UiKit.tick(72))
+	return c
 
 
 ## Hang the o dau trang: [ma man hinh, chu].
@@ -116,10 +146,7 @@ func tabs(list: Array, now: String) -> Control:
 	var r := row()
 	r.add_theme_constant_override("separation", 10)
 	for o: Array in list:
-		var b := UiKit.button(o[1], m.show_screen.bind(o[0]), o[0] == now)
-		b.custom_minimum_size.y = 104
-		b.add_theme_font_size_override("font_size", 38)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var b := UiKit.tab(o[1], m.show_screen.bind(o[0]), o[0] == now)
 		b.name = "Tab_" + o[0]
 		r.add_child(b)
 	return r
@@ -143,18 +170,48 @@ func market() -> void:
 				reward(o[0]), can, "" if free or o[3] else o[1])
 		b.name = "Deal_%d" % i
 		r.add_child(ware(Meta.picture(k), "Quà mỗi ngày" if free else "Giá tốt", Meta.describe(o[0]), b, UiKit.TEAL if free and not o[3] else UiKit.MUTED))
-	title(v, "Rương", "Rương vàng: 20%% ra vệt búa, chắc chắn có sau %d rương nữa" % (Meta.DRY - int(Meta.w().dry)))
+	if Meta.gift_more() and Ads.left("gift") > 0:
+		var more := plate(UiKit.TEAL, 0.8)
+		v.add_child(more)
+		var mr := row()
+		more.add_child(mr)
+		mr.add_child(UiKit.icon("relic/chest", 100))
+		var mt := UiKit.label("Thêm một phần quà hôm nay", 36, UiKit.BONE, true)
+		mt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		mt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mr.add_child(mt)
+		var again := small("Nhận" if Ads.free_pass() else "Xem quảng cáo", _gift_more, true)
+		again.name = "Gift_more"
+		again.custom_minimum_size.x = 290
+		again.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mr.add_child(again)
+	title(v, "Rương", _sure())
 	r = row()
 	v.add_child(r)
 	for id: String in Meta.CHESTS:
 		var c: Array = Meta.CHESTS[id]
-		var b := small(str(c[3]), func() -> void:
-			var what := Meta.chest_open(id)
-			if not what.is_empty():
-				m.show_screen("market")
-				reward(what, "MỞ RƯƠNG"), (Progress.iron if c[2] == "iron" else Meta.gems()) >= c[3], c[2])
+		var b := small(str(c[3]), _open.bind(id), _can_open(id), c[2])
 		b.name = "Open_" + id
-		r.add_child(ware("relic/" + id, c[0], c[1], b, UiKit.AMBER if id == "chest_gold" else UiKit.MUTED))
+		var w := ware("relic/" + id, c[0], c[1], b, UiKit.AMBER if id == "chest_gold" else UiKit.MUTED)
+		r.add_child(w)
+		# cham vao hinh hay chu thi xem trong ruong co gi; nut trai het o nam duoi cung, cuon trang van khong bam nham
+		var see := Button.new()
+		see.name = "Chest_" + id
+		see.focus_mode = Control.FOCUS_NONE
+		see.mouse_filter = Control.MOUSE_FILTER_PASS
+		for state: String in ["normal", "hover", "pressed"]:
+			see.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		see.pressed.connect(func() -> void:
+			Sfx.play("tap")
+			_chest(id))
+		var inside := w.get_child(0) as Control
+		inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		w.add_child(see)
+		w.move_child(see, 0)
+		var more := UiKit.center(UiKit.label("Xem tỉ lệ", 28, UiKit.TEAL, true))
+		inside.add_child(more)
+		inside.move_child(more, b.get_index())
 	title(v, "Đồ mang vào trận")
 	r = row()
 	v.add_child(r)
@@ -165,10 +222,82 @@ func market() -> void:
 				Sfx.play("coin")
 				m.show_screen("market"), Progress.iron >= g[3], "iron")
 		b.name = "Good_" + id
-		r.add_child(ware(g[2], "%s (%d)" % [g[0], Meta.stock(id)], g[1], b))
+		var w := ware(g[2], g[0], g[1], b)
+		r.add_child(w)
+		var have := UiKit.outline(UiKit.label("×%s" % UiKit.num(Meta.stock(id)), 36, UiKit.AMBER if Meta.stock(id) > 0 else UiKit.MUTED, true))
+		have.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		have.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		have.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		w.get_child(0).get_child(0).add_child(have)
 	title(v, "Vệt búa")
 	for id: String in Meta.SKINS:
 		v.add_child(_skin(id))
+
+
+func _sure() -> String:
+	return "Chắc chắn có %s sau %d rương" % ["40 Pha Lê" if _all_trails() else "vệt búa", Meta.DRY - int(Meta.w().dry)]
+
+
+## Du ca hai vet rut duoc tu ruong: ruong doi vet thanh Pha Le.
+func _all_trails() -> bool:
+	return ["fire", "storm"].all(func(s: String) -> bool: return s in Meta.w().skins)
+
+
+func _can_open(id: String) -> bool:
+	return (Progress.iron if Meta.CHESTS[id][2] == "iron" else Meta.gems()) >= Meta.CHESTS[id][3]
+
+
+func _open(id: String) -> void:
+	var what := Meta.chest_open(id)
+	if not what.is_empty():
+		m.show_screen("market")
+		reward(what, "MỞ RƯƠNG")
+
+
+## Trong ruong co gi va ti le. So phai khop Meta.chest_open.
+func _chest(id: String) -> void:
+	var c: Array = Meta.CHESTS[id]
+	var gold := id == "chest_gold"
+	var v: VBoxContainer = m._popup()
+	v.add_child(UiKit.icon("relic/" + id, 220))
+	v.add_child(UiKit.center(UiKit.label(c[0], 60, UiKit.AMBER, true)))
+	var list: Array = [["icon_iron", "250 Sắt"], ["shop/core", "1 Lõi"]] if gold else []
+	list.append(["up/cards", "%d món: %s. Món nào cũng dễ ra như nhau" % [4 if gold else 2, ", ".join(Meta.GOODS.values().map(func(g: Array) -> String: return g[0]))]])
+	if gold:
+		list.append(["relic/trail_fire", "Cứ 5 rương thì khoảng 1 rương có %s" % ("40 Pha Lê, vì bạn đã đủ vệt búa" if _all_trails() else "vệt búa")])
+	for o: Array in list:
+		var p := plate()
+		var r := row()
+		p.add_child(r)
+		r.add_child(UiKit.icon(o[0], 88))
+		var t := UiKit.label(o[1], 36)
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.add_child(t)
+		v.add_child(p)
+	if gold:
+		v.add_child(UiKit.center(UiKit.label(_sure(), 36, UiKit.TEAL, true)))
+	var b := UiKit.button(str(c[3]), _open.bind(id), _can_open(id))
+	UiKit.face(b, UiKit.tex(Meta.picture(c[2])), 64.0)
+	b.disabled = not _can_open(id)
+	b.name = "Chest_go"
+	v.add_child(b)
+
+
+## Xem quang cao de nhan qua ngay lan nua. Dang chieu thi bam them khong an.
+func _gift_more() -> void:
+	if _watching:
+		return
+	_watching = true
+	var ok: bool = await Ads.watch("gift")
+	_watching = false
+	if not ok:
+		return
+	var what := Meta.gift_again()
+	if not what.is_empty() and m.screen == "market":
+		m.show_screen("market")
+		reward(what)
 
 
 func _skin(id: String) -> Control:
@@ -196,7 +325,7 @@ func _skin(id: String) -> Control:
 	if on:
 		b = small("Đang dùng", func() -> void: pass, false)
 	elif mine:
-		b = small("Dùng", func() -> void:
+		b = small("Trang bị", func() -> void:
 			Meta.w().skin = id
 			Progress.save()
 			m.show_screen("market"), true)
@@ -225,26 +354,37 @@ func road() -> void:
 	var tv := VBoxContainer.new()
 	tv.add_theme_constant_override("separation", 10)
 	top.add_child(tv)
-	tv.add_child(UiKit.label("Cấp %d" % at[0], 46, UiKit.TEAL, true))
+	var line := row()
+	tv.add_child(line)
+	var lv := UiKit.label("Cấp %d" % at[0], 50, UiKit.TEAL, true)
+	lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(lv)
+	var need := UiKit.label("%d / %d" % [at[1], at[2]], 32, UiKit.MUTED, true)
+	need.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(need)
 	tv.add_child(meter(float(at[1]) / at[2]))
-	tv.add_child(UiKit.label("%d / %d" % [at[1], at[2]], 30, UiKit.MUTED))
-	(tv.get_child(-1) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not Meta.has_gold():
 		var g: Button = UiKit.button("Mở hàng vàng: %s" % m.vault.Shop.money(m.vault.Shop.PACKS.gold.price), m.vault.confirm.bind("gold"), true)
 		g.name = "Gold"
 		tv.add_child(g)
 	var v: VBoxContainer = m._scroll(top)
 	var focus: Control
-	for i in range(1, maxi(Meta.ROAD.size(), at[0] + 3) + 1):
+	# chi dung doan duong quanh bac dang cho nhan: di toi cap tram ma dung het thi trang mo rat cham
+	var last := maxi(Meta.ROAD.size(), at[0] + 3)
+	var from := 1
+	while from < last and from <= at[0] and Meta.got("r%d" % from) and (from > Meta.GOLD.size() or Meta.got("g%d" % from) or not Meta.gold_open(from)):
+		from += 1
+	from = maxi(1, mini(from - 3, last - STRIP + 1))
+	for i in range(from, mini(last, from + STRIP - 1) + 1):
 		var r := _step(i, at[0])
 		v.add_child(r)
 		if focus == null and (not Meta.got("r%d" % i) or Meta.gold_open(i)):
 			focus = r
-	if focus:
+	if focus and not m.same:
 		for k in 2:
 			await m.get_tree().process_frame
 		if is_instance_valid(focus):
-			(v.get_parent() as ScrollContainer).scroll_vertical = int(maxf(0.0, focus.position.y - 160.0))
+			(m._list as ScrollContainer).scroll_vertical = int(maxf(0.0, focus.position.y - 160.0))
 
 
 func _step(i: int, level: int) -> Control:
@@ -255,7 +395,7 @@ func _step(i: int, level: int) -> Control:
 	p.modulate = Color(1, 1, 1, 0.6) if taken else Color.WHITE
 	var r := row()
 	p.add_child(r)
-	var n := UiKit.center(UiKit.label(str(i), 48, UiKit.AMBER if open else UiKit.MUTED, true))
+	var n := UiKit.snug(UiKit.center(UiKit.label(str(i), 48, UiKit.AMBER if open else UiKit.MUTED, true)), 80.0)
 	n.custom_minimum_size.x = 84
 	n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.add_child(n)
@@ -266,13 +406,18 @@ func _step(i: int, level: int) -> Control:
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.add_child(t)
-	var b := small("Đã nhận" if taken else "Nhận" if open else "Cấp %d" % i, func() -> void:
-		if Meta.road_claim(i):
-			m.show_screen("road")
-			reward(what), open and not taken)
-	b.name = "Step_%d" % i
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	r.add_child(b)
+	if taken:
+		r.add_child(done())
+	elif not open:
+		r.add_child(status("Cấp %d" % i))
+	else:
+		var b := small("Nhận", func() -> void:
+			if Meta.road_claim(i):
+				m.show_screen("road")
+				reward(what), true)
+		b.name = "Step_%d" % i
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.add_child(b)
 	if i > Meta.GOLD.size():
 		return p
 	var two := VBoxContainer.new()
@@ -301,13 +446,23 @@ func _gold(i: int, level: int) -> Control:
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.add_child(t)
-	var b := small("Đã nhận" if taken else "Nhận" if ready else "Cấp %d" % i if Meta.has_gold() else "Khóa", func() -> void:
-		if Meta.gold_claim(i):
-			m.show_screen("road")
-			reward(what), ready)
-	b.name = "Gold_%d" % i
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	r.add_child(b)
+	if taken:
+		r.add_child(done())
+	elif ready:
+		var b := small("Nhận", func() -> void:
+			if Meta.gold_claim(i):
+				m.show_screen("road")
+				reward(what), true)
+		b.name = "Gold_%d" % i
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.add_child(b)
+	elif Meta.has_gold():
+		r.add_child(status("Cấp %d" % i))
+	else:
+		var lock := UiKit.icon("kit/sym_lock", 48)
+		lock.custom_minimum_size.x = 200
+		lock.modulate = UiKit.AMBER.darkened(0.25)
+		r.add_child(lock)
 	return p
 
 
@@ -317,17 +472,20 @@ func quests() -> void:
 	m._header("Nhiệm vụ", "home")
 	var tabs := row()
 	for o: Array in [["Hôm nay", false], ["Thành tích", true]]:
-		var b := UiKit.button(o[0], func() -> void:
+		var b := UiKit.tab(o[0], func() -> void:
 			feats = o[1]
 			m.show_screen("quests"), feats == o[1])
-		b.custom_minimum_size.y = 104
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.name = "Tab_%s" % o[1]
+		m.dot(b, _waiting(o[1]))
 		tabs.add_child(b)
 	var v: VBoxContainer = m._scroll(tabs)
 	if feats:
-		for id: String in Meta.FEATS:
-			v.add_child(_feat(id))
+		var ids := Meta.FEATS.keys()         # nhan duoc thi len dau, xong het thi xuong cuoi
+		var at := func(id: String) -> int: return 0 if Meta.feat_ready(id) else 2 if Meta.feat_step(id) >= Meta.FEATS[id][2].size() else 1
+		for k in 3:
+			for id: String in ids:
+				if at.call(id) == k:
+					v.add_child(_feat(id))
 		return
 	var t := Meta.day()
 	for id: String in t.q:
@@ -336,12 +494,31 @@ func quests() -> void:
 		v.add_child(_task(q[0], have, q[2], Meta.QUEST_PAY, id in t.got, have >= q[2], func() -> void:
 			if Meta.quest_claim(id):
 				m.show_screen("quests")
-				reward(Meta.QUEST_PAY), "Quest_" + id))
+				reward(Meta.QUEST_PAY), "Quest_" + id, _way(id)))
 	var n: int = t.q.filter(func(id: String) -> bool: return id in t.got).size()
-	v.add_child(_task("Xong cả ba việc", n, 3, Meta.QUEST_ALL, "all" in t.got, n >= 3, func() -> void:
+	v.add_child(_task("Xong cả ba nhiệm vụ", n, 3, Meta.QUEST_ALL, "all" in t.got, n >= 3, func() -> void:
 		if Meta.quest_claim("all"):
 			m.show_screen("quests")
 			reward(Meta.QUEST_ALL), "Quest_all"))
+	if "all" in t.got:
+		v.add_child(UiKit.outline(UiKit.center(UiKit.label("Đã xong hết nhiệm vụ hôm nay, mai có nhiệm vụ mới", 36, UiKit.BONE, true))))
+
+
+## So qua dang cho nhan o moi the.
+func _waiting(of_feats: bool) -> int:
+	if of_feats:
+		return Meta.FEATS.keys().filter(Meta.feat_ready).size()
+	var t := Meta.day()
+	return t.q.filter(func(id: String) -> bool: return id not in t.got and Meta.quest_done(id)).size() + int("all" not in t.got and t.q.all(func(id: String) -> bool: return id in t.got))
+
+
+## Bam "Đi" thi toi cho lam viec do: Dau hang, hoac man dang danh.
+func _way(id: String) -> Callable:
+	return func() -> void:
+		if id == "duel":
+			m.show_screen("arena")
+		else:
+			m._open_level(m._next_level())
 
 
 func _feat(id: String) -> Control:
@@ -356,7 +533,7 @@ func _feat(id: String) -> Control:
 			reward(what), "Feat_" + id)
 
 
-func _task(text: String, have: int, need: int, what: Dictionary, taken: bool, ready: bool, action: Callable, id: String) -> Control:
+func _task(text: String, have: int, need: int, what: Dictionary, taken: bool, ready: bool, action: Callable, id: String, go := Callable()) -> Control:
 	var p := plate(UiKit.AMBER if ready and not taken else UiKit.MUTED, 0.9 if ready and not taken else 0.35)
 	p.modulate = Color(1, 1, 1, 0.6) if taken else Color.WHITE
 	var r := row()
@@ -370,16 +547,22 @@ func _task(text: String, have: int, need: int, what: Dictionary, taken: bool, re
 	v.add_child(t)
 	v.add_child(meter(float(have) / need, UiKit.AMBER if ready else UiKit.TEAL))
 	var gifts := row()
-	gifts.add_child(UiKit.label("%d / %d" % [have, need], 32, UiKit.MUTED))
+	gifts.add_child(UiKit.label("%s / %s" % [UiKit.num(have), UiKit.num(need)], 32, UiKit.MUTED))
 	for k: String in what:
 		gifts.add_child(UiKit.icon(Meta.picture(k), 44))
 		gifts.add_child(UiKit.label("+%d" % what[k], 32, UiKit.AMBER, true))
 	v.add_child(gifts)
-	var b := small("Đã nhận" if taken else "Nhận" if ready else "Chưa xong", action, ready and not taken)
-	b.custom_minimum_size.x = 220
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	b.name = id
-	r.add_child(b)
+	if taken:
+		p.name = id
+		r.add_child(done())
+	elif ready or go.is_valid():
+		var b := small("Nhận" if ready else "Đi", action if ready else go, ready)
+		b.disabled = false
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.name = id
+		r.add_child(b)
+	else:
+		p.name = id
 	return p
 
 
@@ -391,7 +574,7 @@ func relics() -> void:
 	var tv := VBoxContainer.new()
 	tv.add_theme_constant_override("separation", 12)
 	top.add_child(tv)
-	tv.add_child(UiKit.label("Đang đeo", 38, UiKit.TEAL, true))
+	tv.add_child(UiKit.label("Đang trang bị", 38, UiKit.TEAL, true))
 	var r := row()
 	tv.add_child(r)
 	var on := Meta.worn()
@@ -429,7 +612,11 @@ func relics() -> void:
 				b.add_theme_color_override("icon_%s_color" % s, Color(0.22, 0.22, 0.28))
 				b.add_theme_color_override("font_color" if s == "normal" else "font_%s_color" % s, UiKit.MUTED)
 		if id in on:
-			m.badge(b, "Đang đeo", UiKit.TEAL)
+			for s: Array in [["normal", 1.0], ["hover", 1.08], ["pressed", 0.7]]:      # chua cho cho nhan, khong de len hinh; `pad` rieng nen khong dung chung khung voi o khac
+				var f := UiKit.kit("slot", 0.62, Color(0.75, 1.2, 1.2) * float(s[1]), 22.5)
+				f.content_margin_top = 58.0
+				b.add_theme_stylebox_override(s[0], f)
+			m.badge(b, "Đang dùng", UiKit.TEAL)
 		g.add_child(b)
 
 
@@ -446,8 +633,7 @@ func _relic(id: String) -> void:
 		v.add_child(UiKit.center(UiKit.label("Cách lấy: " + Meta.how(id), 38, UiKit.TEAL)))
 	else:
 		var on := id in Meta.worn()
-		v.add_child(UiKit.button("Tháo ra" if on else "Đeo", func() -> void:
+		v.add_child(UiKit.button("Tháo ra" if on else "Trang bị", func() -> void:
 			Meta.wear(id)
 			Sfx.play("repair")
-			m.show_screen("relics"), true))
-	v.add_child(UiKit.button("Đóng", m._close_pop, false))
+			m.show_screen("relics"), not on))

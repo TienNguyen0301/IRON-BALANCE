@@ -8,6 +8,7 @@ const TIME := 75.0                       ## het gio thi ai con nhieu mau hon tha
 const SHRINK := 40.0                     ## tu giay nay vong lua khep dan
 const TIGHT := 2.6
 const HIT := 5.0                         ## bua cham hon muc nay thi khong dau
+const MEND := 250.0                      ## ky nang hoi mau khi dung no; mau o day gap may lan trong man
 const EMPTY := {"life": 400, "waves": [{"groups": []}], "foes": {}, "cards": {}}
 
 
@@ -24,6 +25,7 @@ class Fighter:
 	var bolts := 0
 	var fire := 0.0
 	var best := 0.0                      ## cu dau nhat da danh
+	var blow := Vector2.ZERO             ## cu cuoi cung trung vao nguoi: huong va luc, de nga theo dung huong do
 	# wielder doc bon thu nay
 	var at: Vector2:
 		get: return s.an
@@ -45,6 +47,8 @@ var orb := {}                            ## {at, kind, age}
 var events: Array[Dictionary] = []
 var done := false
 var won := false
+var how := ""                            ## "ko": mot ben gap, "both": hai ben guc cung nhip, "time": het gio
+var _left := Vector2.ONE                 ## phan mau hai ben o dau nhip nay, de phan xu khi ca hai cung guc
 var _orb_in := 9.0
 var _rng := RandomNumberGenerator.new()
 
@@ -101,20 +105,93 @@ func _tell(name: String, more := {}) -> void:
 func step() -> void:
 	events.clear()
 	if done:
+		_settle()
 		return
 	clock += Sim.DT
+	_left = Vector2(a.hp / a.full, b.hp / b.full)
 	for x: Fighter in [a, b]:
 		_move(x)
-	for x: Fighter in [a, b]:
+	for x: Fighter in [a, b]:            # hai ben cung ra don trong mot nhip thi ca hai don deu tinh
 		_attack(x, other(x))
 	_clash()
 	_apart()
-	_orb()
 	_fire()
-	if a.hp <= 0.0 or b.hp <= 0.0 or clock >= TIME:
-		done = true
-		won = a.hp / a.full >= b.hp / b.full and a.hp > 0.0
-		_tell("over", {"won": won, "time": clock >= TIME})
+	_judge()
+	if done:                             # mau ve 0 la xong ngay, qua hoi mau khong cuu lai duoc
+		return
+	_orb()
+	if clock >= TIME:
+		_end("time", roundi(a.hp) >= roundi(b.hp))
+
+
+## Tru mau. Con duoi mot giot thi coi nhu het, de so tren thanh va luat luon khop nhau.
+func _drain(x: Fighter, amount: float) -> void:
+	x.hp -= amount
+	if x.hp < 1.0:
+		x.hp = 0.0
+
+
+## Goi ngay sau moi lan tru mau, ke ca don no nam ngoai nhip.
+## Hai ben cung ve 0 trong mot nhip: ai con nhieu mau hon ngay truoc do thi thang, bang nhau thi nguoi choi thang.
+func _judge() -> void:
+	if done or a.hp > 0.0 and b.hp > 0.0:
+		return
+	if a.hp <= 0.0 and b.hp <= 0.0:
+		_end("both", _left.x >= _left.y)
+	else:
+		_end("ko", a.hp > 0.0)
+
+
+func _end(why: String, win: bool) -> void:
+	done = true
+	won = win
+	how = why
+	orb = {}
+	for x: Fighter in [a, b]:
+		x.shove = Vector2.ZERO
+		x.cold = 0.0
+		x.bolts = 0
+		x.s.bolts = 0
+		x.s.moon = 0.0
+		x.s.storm = 0.0
+		x.s.safe = 0.0
+		x.s.curl = 0.0
+	if why != "time":
+		var y := b if win else a
+		var way := y.blow.normalized() if y.blow.length() > 0.5 else Vector2.ZERO
+		if way != Vector2.ZERO:
+			y.shove = open_way(y.at, way, 2.8) * clampf(y.blow.length() * 1.3, 9.0, 15.0)
+		for q in other(y).s.balls:       # bua ha guc quet tiep qua cho dich vua dung
+			q.vel += way * 7.0
+	_tell("over", {"won": win, "how": why, "time": why == "time"})
+
+
+## Huong gan `way` nhat ma di `far` van chua dung tuong; nam giua goc hep thi dua ve giua san.
+func open_way(from: Vector2, way: Vector2, far: float) -> Vector2:
+	for turn: float in [0.0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6]:
+		var w := way.rotated(turn)
+		if [0.5, 1.0].all(func(k: float) -> bool: return land.keep(from + w * far * k, 0.6).distance_to(from + w * far * k) < 0.05):
+			return w
+	return (land.toward(from, middle) - from).normalized() if from.distance_to(middle) > 0.1 else way
+
+
+## Sau khi phan thang thua: khong ai mat hay hoi mau nua, chi con da: nguoi thua vang di, hai qua bua lan cham lai.
+func _settle() -> void:
+	for x: Fighter in [a, b]:
+		var s := x.s
+		s.tick += 1
+		s.an_was = s.an
+		for q in s.balls:
+			q.was = q.at
+		s.want = s.an
+		s._moved = Vector2.ZERO
+		s.an += x.shove * Sim.DT
+		s.want += x.shove * Sim.DT
+		x.shove *= exp(-4.5 * Sim.DT)
+		s._move_an()
+		for q in s.balls:
+			s._swing(q)
+		s.events.clear()
 
 
 func _move(x: Fighter) -> void:
@@ -141,6 +218,8 @@ func _move(x: Fighter) -> void:
 	s._powers()
 	s.storm = maxf(0.0, s.storm - Sim.DT)
 	s.an = land.keep(s.an)
+	var free: Vector2 = land.keep(s.want)          # cho dang nham khong lun sau vao tuong: keo nguoc lai la di duoc ngay, khong bi ket mep
+	s.want = free + (s.want - free).limit_length(0.5)
 	x.trace.append(s.an)
 	if x.trace.size() > 22:
 		x.trace.pop_front()
@@ -207,10 +286,16 @@ func _hurt(x: Fighter, y: Fighter, amount: float, push: Vector2, hard: bool, sma
 		y.cool = 0.5
 		_tell("dodge", {"at": y.at})
 		return false
+	if not small and y.s.shield:         # ky nang "Giap lot": do gium don dau tien
+		y.s.shield = false
+		y.cool = 0.5
+		_tell("block", {"at": y.at})
+		return false
 	if y.cold > 0.0:
 		amount *= 1.4
-	y.hp = maxf(0.0, y.hp - amount)
+	_drain(y, amount)
 	y.shove += push
+	y.blow = push if push != Vector2.ZERO else (y.at - x.at).normalized() * 6.0
 	x.best = maxf(x.best, amount)
 	if not small:
 		y.cool = 0.55
@@ -260,11 +345,11 @@ func _orb() -> void:
 	orb.age += Sim.DT
 	for x: Fighter in [a, b]:
 		if x.at.distance_to(orb.at) < 0.95:
+			_tell("took", {"at": orb.at, "kind": orb.kind, "mine": x == a})
 			if orb.kind == "heal":
-				x.hp = minf(x.full, x.hp + x.full * 0.14)
+				_mend(x, x.full * 0.14)
 			else:
 				x.s.fury = minf(2.0, x.s.fury + 0.6)
-			_tell("took", {"at": orb.at, "kind": orb.kind, "mine": x == a})
 			orb = {}
 			_orb_in = 10.0
 			return
@@ -280,7 +365,8 @@ func _fire() -> void:
 	for x: Fighter in [a, b]:
 		if x.at.distance_to(middle) > ring:
 			x.fire += Sim.DT
-			x.hp = maxf(0.0, x.hp - 130.0 * Sim.DT)
+			_drain(x, 130.0 * Sim.DT)
+			x.blow = Vector2.ZERO        # guc vi lua thi quy tai cho
 			if x.fire >= 0.5:
 				x.fire = 0.0
 				_tell("burnt", {"mine": x == a, "at": x.at})
@@ -290,7 +376,7 @@ func _fire() -> void:
 
 ## x dung no. Mot phan (bua than, trang anh, mua set) do flail_sim dem, phan con lai tinh o day.
 func fury(x: Fighter) -> bool:
-	if done or x.cold > 0.0 or not x.s.slam():
+	if done or x.hp <= 0.0 or x.cold > 0.0 or not x.s.slam():
 		return false
 	var y := other(x)
 	var big := 1.0
@@ -303,20 +389,31 @@ func fury(x: Fighter) -> bool:
 		elif ev.name == "slam":
 			events.append(ev)
 	x.s.events.clear()
+	if x.s.kit.has("mend_slam"):         # ky nang "Lay lai suc", "Trong tran"
+		_mend(x, MEND)
 	var d := y.at - x.at
 	match who:
 		"an":
 			if d.length() < Sim.SLAM_R + 0.5:
 				_hurt(x, y, 330.0 * big, d.normalized() * 13.0, true, true)
 		"linh":
-			if d.length() < 5.6:
+			if d.length() < (7.4 if x.s.kit.has("wide_slam") else 5.6):
 				_hurt(x, y, 190.0 * big, d.normalized() * 4.0, true, true)
 				y.cold = 1.5 * big
 				_tell("iced", {"at": y.at, "mine": y == a})
 		"thiet":
 			if d.length() < 3.0:
 				_hurt(x, y, 140.0 * big, d.normalized() * 10.0, true, true)
+	_judge()                             # don no nam ngoai nhip: ha guc thi xong luon, khong doi nhip sau
 	return true
+
+
+func _mend(x: Fighter, amount: float) -> void:
+	if x.hp <= 0.0:
+		return
+	var had := x.hp
+	x.hp = minf(x.full, x.hp + amount)
+	_tell("healed", {"at": x.at, "mine": x == a, "hp": roundi(x.hp - had)})
 
 
 # --- may choi
@@ -353,6 +450,11 @@ class Bot:
 		var out: Vector2 = me.at - d.middle
 		if out.length() > d.ring - 0.9:
 			push -= out.normalized() * 6.0
+		var ahead := me.at + push.limit_length(1.0) * 1.3
+		if d.land.keep(ahead).distance_to(ahead) > 0.5:      # sap ep vao tuong hay goc: vong ra phia giua san
+			var home: Vector2 = (d.land.toward(me.at, d.middle) - me.at).limit_length(1.0)
+			side = 1.0 if to.orthogonal().dot(home) >= 0.0 else -1.0
+			push = home * 3.5 + to.orthogonal().normalized() * side * 1.8
 		var turn := t * TAU * lerpf(1.05, 1.45, skill)
 		s.drag((Vector2.from_angle(turn) * lerpf(4.6, 7.8, skill) + push * 1.9) * dt)
 		if s.fury >= 1.0:

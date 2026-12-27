@@ -38,6 +38,14 @@ const PARTS := {
 	"grove": ["###...###", "#p..o..p#", "#...1...#", "#.p...p.#", "#...p...#", "#.p.2.p.#", "##.....##", "###...###"],
 	# bang chuyen day nguoc
 	"belt": ["###...###", "##..o..##", "#.vv1vv.#", "#.vv.vv.#", "#.vvbvv.#", "D.vv.vv.D", "##..2..##", "###...###"],
+	# hang cot da, linh ra tu hai cua ben
+	"pincer": ["###...###", "#...o...#", "#.##.##.#", "D.1...2.D", "#.##.##.#", "#...b...#", "##.....##", "###...###"],
+	# khuc chu S rong
+	"hook": ["###...###", "###.o...#", "#####.1.#", "#.......#", "#.2.#####", "#..b...##", "####....#", "###...###"],
+	# hai can phong thong nhau bang mot khe hep
+	"rooms": ["###...###", "#...o...#", "#.1...2.#", "####.####", "#.......#", "#.3.b.4.#", "D.......D", "###...###"],
+	# hai lan song song, sang ngang duoc o giua
+	"ridge": ["###...###", "#...o...#", "#.1.#.2.#", "#...#...#", "#.......#", "#.b.#.3.#", "#...#...#", "###...###"],
 }
 ## San dau dung cho giu lo, cam cu, vo tan: vao tu vai cua, khong phai tu bon phia. T la cua tren.
 const YARDS := {

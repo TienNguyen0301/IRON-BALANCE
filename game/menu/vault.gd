@@ -1,14 +1,18 @@
 extends RefCounted
-## Trang Kho bau (goi mua bang tien that), bang xac nhan, lich su nap, va trang Nhan vat. `m` la menu.gd.
+## Trang Cua hang (goi mua bang tien that, Pha Le mien phi), lich su nap, va trang Nhan vat. `m` la menu.gd.
+## Bam gia la mua luon: trong goi co gi phai thay du tren the truoc khi bam.
 
 const Meta := preload("res://game/flail/meta.gd")
 const Shop := preload("res://game/flail/shop.gd")
 const Crew := preload("res://game/flail/crew.gd")
 const Stage := preload("res://game/menu/stage.gd")
+const Ads := preload("res://game/core/ads.gd")
+const Juice := preload("res://game/core/juice.gd")
 
 var m: Control
 var look_hero := ""                      ## dang xem ai o trang Nhan vat
 var look_outfit := "-"
+var _busy := false                       ## dang xu ly mot lan mua hay mot quang cao, bam nua thi bo qua
 
 
 func _init(menu: Control) -> void:
@@ -26,23 +30,62 @@ func _wrap(text: String, size: int, tone := UiKit.MUTED, strong := false) -> Lab
 func counter(tab: String, pic: String) -> VBoxContainer:
 	m._root.add_child(UiKit.picture(pic, 0.35))
 	m._header("Cửa hàng", "home")
-	return m._scroll(m.pages.tabs([["offers", "Ưu đãi"], ["treasury", "Nạp"], ["market", "Chợ"]], tab))
+	var v: VBoxContainer = m._scroll(m.pages.tabs([["offers", "Ưu đãi"], ["treasury", "Nạp"], ["market", "Chợ"]], tab))
+	if tab == "market":                  # pages.market() bay tiep phan con lai, xong thi muc doi Sat ve cho ngay duoi hang trong ngay
+		var box := _trade()
+		v.add_child(box)
+		_settle_trade.call_deferred(v, box)
+	return v
+
+
+func _settle_trade(v: VBoxContainer, box: Control) -> void:
+	if not is_instance_valid(v) or not is_instance_valid(box):
+		return
+	for i in v.get_child_count():
+		if v.get_child(i) != box and v.get_child(i).find_child("Deal_0", true, false):
+			v.move_child(box, i)
+			return
+
+
+## Doi Sat lay Loi va Pha Le, moi ngay vai lan, lan sau dat hon.
+func _trade() -> Control:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 18)
+	m.pages.title(v, "Đổi Sắt")
+	var r: HBoxContainer = m.pages.row()
+	v.add_child(r)
+	for k: String in Meta.TRADES:
+		var o := Meta.trade(k)
+		var full: bool = k == "core" and Meta.core_need() == 0
+		var on: bool = not o.is_empty() and not full
+		var b: Button = m.pages.small(UiKit.num(o[1]) if on else "Đã đủ" if full else "Mai có tiếp", func() -> void:
+			var what := Meta.trade_buy(k)
+			if not what.is_empty():
+				m.show_screen("market")
+				m.pages.reward(what), on and Progress.iron >= o[1], "iron" if on else "")
+		b.name = "Trade_" + k
+		var left := Meta.trade_left(k)
+		r.add_child(m.pages.ware(Meta.picture(k), Meta.describe({k: o[0] if not o.is_empty() else Meta.TRADES[k][0][0]}), "Đủ để rèn mọi đầu búa" if full else "Còn %d lần hôm nay" % left if left > 0 else "Đã hết lượt hôm nay", b))
+	return v
 
 
 func offers() -> void:
 	var v := counter("offers", "bg_treasury")
 	if Shop.first_open():
 		v.add_child(_first_card())
-	var trips := ["trip_4", "trip_2", "trip_1"].filter(func(sku: String) -> bool: return Shop.shown(sku))
-	var list := trips.slice(0, 1) + ["starter", "linh"].filter(func(sku: String) -> bool: return Shop.shown(sku))      # chi mot goi hanh trang moi nhat, bay het ra thi roi
-	if not list.is_empty():
+	var star := Shop.star_offer()
+	if star != "":
+		v.add_child(_big(star))
+	var trips := ["trip_4", "trip_2", "trip_1"].filter(func(sku: String) -> bool: return Shop.shown(sku))      # chi mot goi hanh trang moi nhat, bay het ra thi roi
+	var more := (trips.slice(0, 1) + ["linh"]).filter(func(sku: String) -> bool: return sku != star and Shop.shown(sku))
+	if not more.is_empty():
 		m.pages.title(v, "Gói một lần")
-		for sku: String in list:
+		for sku: String in more:
 			v.add_child(_offer(sku))
-	m.pages.title(v, "Dài hạn")
+	m.pages.title(v, "Quyền lợi dài hạn")
 	v.add_child(_card())
-	if not Meta.has_gold():
-		v.add_child(_offer("gold", "Thêm hàng quà vàng 30 bậc: %s, đồ nâng cấp và áo Hoàng gia" % _gold_sum()))
+	for sku: String in ["gold", "noads"]:
+		v.add_child(_offer(sku))
 
 
 ## Qua kem lan nap dau.
@@ -58,8 +101,8 @@ func _first_card() -> Control:
 	t.add_theme_constant_override("separation", 8)
 	r.add_child(t)
 	t.add_child(_wrap("Quà nạp lần đầu", 44, UiKit.AMBER, true))
-	t.add_child(_wrap("Mua gói nào cũng được, tặng kèm:", 32, UiKit.BONE))
-	t.add_child(_chips(Shop.FIRST))
+	t.add_child(_wrap("Mua gói bất kỳ, tặng kèm:", 32, UiKit.BONE))
+	t.add_child(_chips(Shop.first_what()))
 	var b: Button = m.pages.small("Nạp ngay", m.show_screen.bind("treasury"), true)
 	b.name = "First_go"
 	b.custom_minimum_size.x = 250
@@ -73,10 +116,9 @@ func first() -> void:
 	v.add_child(UiKit.icon("arena/first_gift", 340))
 	v.add_child(UiKit.center(UiKit.label("QUÀ NẠP LẦN ĐẦU", 58, UiKit.AMBER, true)))
 	v.add_child(UiKit.center(UiKit.label("Mua một gói bất kỳ, từ %s, tặng kèm:" % Shop.money(Shop.PACKS.gem_1.price), 38)))
-	var f := _chips(Shop.FIRST) as HFlowContainer
-	f.alignment = FlowContainer.ALIGNMENT_CENTER
-	v.add_child(f)
-	v.add_child(UiKit.center(UiKit.label(Meta.Campaign.WEAPONS.dragon.text, 34, UiKit.MUTED)))
+	v.add_child(_tiles(Shop.first_what()))
+	if Shop.first_what().has("arm"):
+		v.add_child(UiKit.center(UiKit.label(Meta.Campaign.WEAPONS.dragon.text, 34, UiKit.MUTED)))
 	var b := UiKit.button("Chọn gói", m.show_screen.bind("treasury"), true)
 	b.name = "First_go"
 	v.add_child(b)
@@ -85,9 +127,10 @@ func first() -> void:
 
 func treasury() -> void:
 	var v := counter("treasury", "bg_treasury")
+	v.add_child(_free())
 	if Shop.first_open():
 		var tip: PanelContainer = m.pages.plate(UiKit.RED, 0.9)
-		tip.add_child(UiKit.center(UiKit.label("Lần nạp đầu tặng thêm búa Đầu rồng và %d Lõi rèn" % Shop.FIRST.core, 32, UiKit.AMBER, true)))
+		tip.add_child(UiKit.center(UiKit.label("Lần nạp đầu tặng thêm: %s" % Meta.describe(Shop.first_what()), 32, UiKit.AMBER, true)))
 		v.add_child(tip)
 	m.pages.title(v, "Pha Lê")
 	var g := GridContainer.new()
@@ -96,16 +139,89 @@ func treasury() -> void:
 	g.add_theme_constant_override("v_separation", 16)
 	v.add_child(g)
 	for i in range(1, 7):
-		var sku := "gem_%d" % i
-		var p: Dictionary = Shop.PACKS[sku]
-		var twice: bool = Shop.bought(sku) == 0
-		var b: Button = m.pages.small(Shop.money(p.price), confirm.bind(sku), true)
-		b.name = "Pack_" + sku
-		var w: Control = m.pages.ware(p.pic, "%d Pha Lê" % Shop.content(sku).gems, "Gấp đôi lần đầu" if twice else p.name, b, UiKit.AMBER if twice else UiKit.MUTED)
-		g.add_child(w)
+		g.add_child(_gem("gem_%d" % i, i == 6))
+	if Shop.shown("noads"):
+		v.add_child(_offer("noads"))
 	var h := UiKit.button("Lịch sử và giới hạn nạp", history, false)
 	h.name = "History"
 	v.add_child(h)
+
+
+## Mot goi Pha Le: so to, lan dau thi ghi ro phan tang.
+func _gem(sku: String, best: bool) -> Control:
+	var p: Dictionary = Shop.PACKS[sku]
+	var twice: bool = Shop.bought(sku) == 0
+	var box: PanelContainer = m.pages.plate(UiKit.AMBER, 1.0 if best else 0.45)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if best:
+		var look := box.get_theme_stylebox("panel") as StyleBoxFlat
+		look.bg_color = Color(0.25, 0.17, 0.06, 0.95)
+		look.set_border_width_all(6)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	box.add_child(v)
+	v.add_child(UiKit.icon(p.pic, 164))
+	v.add_child(UiKit.center(UiKit.label(UiKit.num(int(Shop.content(sku).gems)), 50, UiKit.BONE, true)))
+	var note := UiKit.center(UiKit.label("%s + %s tặng" % [UiKit.num(p.what.gems), UiKit.num(p.what.gems)] if twice else "Pha Lê", 28, UiKit.TEAL if twice else UiKit.MUTED, twice))
+	v.add_child(note)
+	v.add_child(UiKit.center(UiKit.label("Lợi nhất" if best else "Lần đầu gấp đôi" if twice else p.name, 28, UiKit.AMBER if best else UiKit.MUTED, best)))
+	var b: Button = m.pages.small(Shop.money(p.price), buy.bind(sku), true)
+	b.custom_minimum_size = Vector2(0, 104)
+	b.name = "Pack_" + sku
+	v.add_child(b)
+	return box
+
+
+## Pha Le mien phi: xem quang cao, moi ngay may lan, lan sau nhieu hon mot chut.
+func _free() -> Control:
+	var left := Ads.left("gems")
+	var all := Shop.AD_GEMS.size()
+	var box: PanelContainer = m.pages.plate(UiKit.TEAL if left > 0 else UiKit.MUTED, 0.9 if left > 0 else 0.4)
+	var r: HBoxContainer = m.pages.row()
+	box.add_child(r)
+	r.add_child(UiKit.icon("relic/gem", 130))
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	v.add_theme_constant_override("separation", 6)
+	r.add_child(v)
+	v.add_child(_wrap("Pha Lê miễn phí", 42, UiKit.TEAL, true))
+	v.add_child(_wrap("Còn %d lần hôm nay" % left if left > 0 else "Ngày mai có thêm %d lần" % all, 32, UiKit.BONE))
+	var steps: HBoxContainer = m.pages.row()
+	steps.add_theme_constant_override("separation", 10)
+	v.add_child(steps)
+	for i in all:
+		var now := i == all - left
+		var l := UiKit.center(UiKit.label("+%d" % Shop.AD_GEMS[i], 30, UiKit.INK if now else UiKit.BONE if i > all - left else UiKit.MUTED, true))
+		var s := UiKit.box(UiKit.TEAL if now else Color(0, 0, 0, 0.45), 12)
+		s.set_content_margin_all(4)
+		l.add_theme_stylebox_override("normal", s)
+		l.custom_minimum_size.x = 62
+		if i < all - left:
+			l.modulate.a = 0.45
+		steps.add_child(l)
+	var b: Button = m.pages.small("Đã hết" if left == 0 else "Nhận" if Ads.free_pass() else "Xem quảng cáo", free_gems, left > 0)
+	b.custom_minimum_size = Vector2(330, 112)
+	b.add_theme_font_size_override("font_size", 30)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.name = "Free_gems"
+	r.add_child(b)
+	return box
+
+
+func free_gems() -> void:
+	if _busy:
+		return
+	_busy = true
+	var n := Shop.ad_gems(Ads.left("gems"))
+	var ok: bool = await Ads.watch("gems")
+	_busy = false
+	if not ok:
+		return
+	var what := {"gems": n}
+	Meta.give(what)
+	m.show_screen(m.screen)
+	m.pages.reward(what)
 
 
 func _gold_sum() -> String:
@@ -115,25 +231,92 @@ func _gold_sum() -> String:
 	return "%d Pha Lê" % n
 
 
-## The ngang cua mot goi: hinh, ten, trong goi co gi, gia.
-func _offer(sku: String, text := "") -> Control:
+## Dong ghi them cho goi co quyen loi ngoai mon do nhan ngay.
+func _note(sku: String) -> String:
+	match sku:
+		"card": return "Thêm %d Pha Lê mỗi ngày trong %d ngày" % [Shop.CARD_GEMS, Shop.CARD_DAYS]
+		"gold": return "Mở 30 phần quà vàng ở Lộ trình, có %s" % _gold_sum()
+		"noads": return "Nhận thưởng ngay, không cần xem"
+	return ""
+
+
+## Goi noi nhat trang: hinh to, tung mon mot o, nut gia rong het the.
+func _big(sku: String) -> Control:
 	var p: Dictionary = Shop.PACKS[sku]
-	var box: PanelContainer = m.pages.plate(UiKit.AMBER, 0.9)
+	var box: PanelContainer = m.pages.plate(UiKit.AMBER, 1.0)
+	var look := box.get_theme_stylebox("panel") as StyleBoxFlat
+	look.bg_color = Color(0.25, 0.17, 0.06, 0.96)
+	look.set_border_width_all(6)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	box.add_child(v)
+	var r: HBoxContainer = m.pages.row()
+	r.add_theme_constant_override("separation", 26)
+	v.add_child(r)
+	r.add_child(UiKit.icon(p.pic, 190))
+	var t := VBoxContainer.new()
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.add_child(t)
+	t.add_child(_wrap(Shop.title(sku), 56, UiKit.AMBER, true))
+	t.add_child(_wrap("Chỉ bán một lần", 34, UiKit.BONE))
+	v.add_child(_tiles(p.what))
+	var b := UiKit.button(Shop.money(p.price), buy.bind(sku), true)
+	b.add_theme_font_size_override("font_size", 54)
+	b.name = "Pack_" + sku
+	v.add_child(b)
+	b.ready.connect(func() -> void: Juice.shine(b))
+	return box
+
+
+## Moi mon mot o: hinh, so luong, ten.
+func _tiles(what: Dictionary) -> Control:
+	var r: HBoxContainer = m.pages.row()
+	r.add_theme_constant_override("separation", 12)
+	r.alignment = BoxContainer.ALIGNMENT_CENTER
+	for k: String in what:
+		var cell := PanelContainer.new()
+		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var s := UiKit.box(Color(0, 0, 0, 0.42), 20)
+		s.set_content_margin_all(10)
+		cell.add_theme_stylebox_override("panel", s)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 0)
+		cell.add_child(v)
+		v.add_child(UiKit.icon(Meta.picture(k, what[k]), 112))
+		var many := what[k] is int or what[k] is float
+		var name_of: String = Meta.NAMES[k] if Meta.NAMES.has(k) else Meta.GOODS[k][0] if many else {"outfit": "Áo", "hero": "Nhân vật", "arm": "Đầu búa", "skin": "Vệt búa"}[k]
+		var big: String = UiKit.num(int(what[k])) if many else {"outfit": Crew.OUTFITS, "arm": Meta.Campaign.WEAPONS, "hero": Crew.HEROES, "skin": Meta.SKINS}[k][what[k]][0 if k in ["outfit", "skin"] else "name"]
+		for o: Array in [[big, 42 if many else 32, UiKit.BONE, true], [name_of, 28, UiKit.MUTED, false]]:
+			var l := UiKit.center(UiKit.label(o[0], o[1], o[2], o[3]))
+			l.custom_minimum_size = Vector2(150, 56 if o[3] else 0)
+			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			v.add_child(l)
+		r.add_child(cell)
+	return r
+
+
+## The ngang cua mot goi: hinh, ten, trong goi co gi, gia.
+func _offer(sku: String) -> Control:
+	var p: Dictionary = Shop.PACKS[sku]
+	var mine: bool = p.get("once", false) and Shop.bought(sku) > 0
+	var box: PanelContainer = m.pages.plate(UiKit.MUTED if mine else UiKit.AMBER, 0.4 if mine else 0.9)
 	var r: HBoxContainer = m.pages.row()
 	box.add_child(r)
-	r.add_child(UiKit.icon(p.pic, 190))
+	r.add_child(UiKit.icon(p.pic, 130 if mine else 184))
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	v.add_theme_constant_override("separation", 8)
 	r.add_child(v)
-	v.add_child(_wrap(p.name, 42, UiKit.AMBER, true))
-	if text != "":
-		v.add_child(_wrap(text, 32, UiKit.BONE))
-	else:
+	v.add_child(_wrap(Shop.title(sku), 42, UiKit.BONE if mine else UiKit.AMBER, true))
+	if not mine:
 		v.add_child(_chips(p.what))
-	var b: Button = m.pages.small(Shop.money(p.price), confirm.bind(sku), true)
-	b.custom_minimum_size.x = 230
+	if _note(sku) != "":
+		v.add_child(_wrap(_note(sku), 32, UiKit.MUTED if mine else UiKit.BONE))
+	var b: Button = m.pages.small("Đã có" if mine else Shop.money(p.price), buy.bind(sku), not mine)
+	b.custom_minimum_size = Vector2(230, 104)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.name = "Pack_" + sku
 	r.add_child(b)
@@ -157,7 +340,7 @@ func _card() -> Control:
 	var left := Shop.card_left()
 	var due := Shop.card_due()
 	if left == 0 and due == 0:
-		return _offer("card", "80 Pha Lê ngay và 15 mỗi ngày trong 30 ngày")
+		return _offer("card")
 	var box: PanelContainer = m.pages.plate(UiKit.TEAL, 0.9)
 	var r: HBoxContainer = m.pages.row()
 	box.add_child(r)
@@ -166,76 +349,127 @@ func _card() -> Control:
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.add_child(v)
-	v.add_child(_wrap("Thẻ tháng", 42, UiKit.TEAL, true))
+	v.add_child(_wrap(Shop.title("card"), 42, UiKit.TEAL, true))
 	v.add_child(_wrap("Còn %d ngày" % left if left > 0 else "Đã hết hạn", 34, UiKit.BONE))
+	if left <= 5:
+		v.add_child(_wrap("Gia hạn: %d Pha Lê, thêm %d ngày" % [Shop.PACKS.card.what.gems, Shop.CARD_DAYS], 28, UiKit.MUTED))
 	var c := VBoxContainer.new()
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.add_child(c)
-	var b: Button = m.pages.small("Nhận %d" % (due * Shop.CARD_GEMS) if due > 0 else "Mai nhận tiếp", func() -> void:
+	var b: Button = m.pages.small("Nhận %d" % (due * Shop.CARD_GEMS) if due > 0 else "Mai nhận", func() -> void:
 		var what := Shop.card_claim()
 		if not what.is_empty():
 			m.show_screen("offers")
 			m.pages.reward(what), due > 0, "gems" if due > 0 else "")
-	b.custom_minimum_size.x = 260
+	b.custom_minimum_size.x = 300
+	b.add_theme_font_size_override("font_size", 32)
 	b.name = "Card_claim"
 	c.add_child(b)
 	if left <= 5:
-		var again: Button = m.pages.small("Gia hạn", confirm.bind("card"), true)
-		again.custom_minimum_size.x = 260
+		var again: Button = m.pages.small(Shop.money(Shop.PACKS.card.price), buy.bind("card"), true)
+		again.custom_minimum_size.x = 300
 		again.name = "Pack_card"
 		c.add_child(again)
 	return box
 
 
-## Bang xac nhan: ghi ro nhan gi, het bao nhieu, truoc khi mua.
+## Bien o sanh va nut o Lo trinh goi vao day. O sanh chua thay trong goi co gi nen mo the hang; cho khac thi mua luon.
 func confirm(sku: String) -> void:
+	if m.screen == "home":
+		look(sku)
+	else:
+		buy(sku)
+
+
+## The hang cua mot goi: du mon nhan duoc, bam gia la mua.
+func look(sku: String) -> void:
 	var p: Dictionary = Shop.PACKS[sku]
 	var v: VBoxContainer = m._popup()
-	v.add_child(UiKit.icon(p.pic, 240))
-	v.add_child(UiKit.center(UiKit.label(p.name, 56, UiKit.AMBER, true)))
-	var f := _chips(Shop.content(sku)) as HFlowContainer
-	f.alignment = FlowContainer.ALIGNMENT_CENTER
-	v.add_child(f)
-	if sku == "card":
-		v.add_child(UiKit.center(UiKit.label("và 15 Pha Lê mỗi ngày trong 30 ngày", 36)))
-	elif sku == "gold":
-		v.add_child(UiKit.center(UiKit.label("và hàng quà vàng 30 bậc ở Lộ trình, dùng mãi", 36)))
-	v.add_child(UiKit.center(UiKit.label(Shop.money(p.price), 64, UiKit.BONE, true)))
+	v.add_child(UiKit.icon(p.pic, 230))
+	v.add_child(UiKit.center(UiKit.label(Shop.title(sku), 60, UiKit.AMBER, true)))
+	if p.get("once", false):
+		v.add_child(UiKit.center(UiKit.label("Chỉ bán một lần", 34, UiKit.MUTED)))
+	v.add_child(_tiles(Shop.content(sku)))
+	if _note(sku) != "":
+		v.add_child(UiKit.center(UiKit.label(_note(sku), 36)))
+	if Shop.first_open():
+		v.add_child(UiKit.center(UiKit.label("Lần nạp đầu tặng thêm: %s" % Meta.describe(Shop.first_what()), 32, UiKit.TEAL, true)))
+	var b := UiKit.button(Shop.money(p.price), buy.bind(sku), true)
+	b.add_theme_font_size_override("font_size", 56)
+	b.name = "Pack_" + sku
+	v.add_child(b)
+	Juice.shine(b)
+	v.add_child(UiKit.button("Đóng", m._close_pop, false))
+
+
+## Mua luon: che man hinh mot nhip, giao hang, hien qua. Bam hai lan van chi mot don.
+func buy(sku: String) -> void:
+	if _busy:
+		return
 	var why := Shop.refuse(sku)
 	if why != "":
-		v.add_child(UiKit.center(UiKit.label(why, 38, UiKit.RED, true)))
-	else:
-		if Shop.TEST:
-			v.add_child(UiKit.center(UiKit.label("Bản chơi thử, không trừ tiền thật.", 34, UiKit.TEAL)))
-		var b := UiKit.button("Mua thử" if Shop.TEST else "Mua", _buy.bind(sku), true)
-		b.name = "Buy_now"
-		v.add_child(b)
-	v.add_child(UiKit.button("Thôi", m._close_pop, false))
-
-
-func _buy(sku: String) -> void:
-	var what := Shop.buy(sku)
+		_sorry(why)
+		return
+	_busy = true
+	m._close_pop()
+	var shade := _working()
+	if DisplayServer.get_name() != "headless":
+		await m.get_tree().create_timer(0.55).timeout
+	var what: Dictionary = await Shop.buy(sku)
+	_busy = false
+	shade.queue_free()
 	if what.is_empty():
-		confirm(sku)
+		_sorry("Không nhận được gói. Hãy thử lại")
 		return
 	m.show_screen(m.screen)
-	m.pages.reward(what, "CẢM ƠN BẠN!")
+	m.pages.reward(what, Shop.title(sku).to_upper())
+	Juice.burst(m._pop, m._pop.size * Vector2(0.5, 0.3), "paper")
+
+
+func _working() -> Control:
+	var shade := ColorRect.new()
+	shade.color = Color(0.04, 0.03, 0.04, 0.75)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.z_index = 60
+	m.add_child(shade)
+	var wheel := Control.new()
+	wheel.set_anchors_preset(Control.PRESET_CENTER)
+	wheel.draw.connect(func() -> void:
+		wheel.draw_arc(Vector2.ZERO, 58.0, 0.0, TAU, 48, Color(UiKit.BONE, 0.18), 14.0, true)
+		wheel.draw_arc(Vector2.ZERO, 58.0, 0.0, 1.7, 20, UiKit.AMBER, 14.0, true))
+	shade.add_child(wheel)
+	wheel.create_tween().set_loops().tween_property(wheel, "rotation", TAU, 0.7).from(0.0)
+	var l := UiKit.center(UiKit.label("Đang xử lý", 44, UiKit.BONE, true))
+	l.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	l.position += Vector2(-300, 100)
+	l.size = Vector2(600, 60)
+	shade.add_child(l)
+	return shade
+
+
+func _sorry(why: String) -> void:
+	Sfx.play("deny")
+	var v: VBoxContainer = m._popup()
+	v.add_child(UiKit.center(UiKit.label(why, 44, UiKit.AMBER, true)))
+	if int(Meta.w().cap) > 0:
+		v.add_child(UiKit.button("Đổi giới hạn nạp", history, true))
+	v.add_child(UiKit.button("Đóng", m._close_pop, false))
 
 
 func history() -> void:
 	var v: VBoxContainer = m._popup()
-	v.add_child(UiKit.center(UiKit.label("Lịch sử nạp", 56, UiKit.AMBER, true)))
-	v.add_child(UiKit.center(UiKit.label("Tháng này: %s%s" % [Shop.money(Shop.month_spent()), " (thử)" if Shop.TEST else ""], 40, UiKit.BONE, true)))
+	v.add_child(UiKit.center(UiKit.label("Gói đã nhận", 56, UiKit.AMBER, true)))
+	v.add_child(UiKit.center(UiKit.label("Tổng giá gói tháng này: %s" % Shop.money(Shop.month_spent()), 38, UiKit.BONE, true)))
 	var all := Shop.orders().filter(func(o: Dictionary) -> bool: return o.state == "given")
 	all.reverse()
 	for o: Dictionary in all.slice(0, 6):
 		var r: HBoxContainer = m.pages.row()
-		var t := _wrap("%s\n%s · mã %s" % [Shop.PACKS[o.sku].name if Shop.PACKS.has(o.sku) else o.sku, Time.get_date_string_from_unix_time(int(o.at)), o.id], 32, UiKit.BONE)
+		var t := _wrap("%s\n%s · mã %s" % [Shop.title(o.sku), Time.get_date_string_from_unix_time(int(o.at)), o.id], 32, UiKit.BONE)
 		r.add_child(t)
 		r.add_child(UiKit.label(Shop.money(int(o.price)), 36, UiKit.AMBER, true))
 		v.add_child(r)
 	if all.is_empty():
-		v.add_child(UiKit.center(UiKit.label("Chưa mua gói nào.", 36, UiKit.MUTED)))
+		v.add_child(UiKit.center(UiKit.label("Chưa có gói nào", 36, UiKit.MUTED)))
 	v.add_child(UiKit.center(UiKit.label("Giới hạn nạp mỗi tháng", 34, UiKit.TEAL)))
 	var g := GridContainer.new()
 	g.columns = 2
@@ -285,6 +519,7 @@ func crew() -> void:
 		s.try_hero = look_hero
 		s.try_outfit = look_outfit
 		s.near = true
+		s.ready.connect(func() -> void: s.camera.h_offset -= 0.22)      # nguoi dung lech phai, chua cho cho ten ben trai
 		port.add_child(s)
 		seen[0] = s
 	var cover := Control.new()           # lop hung ngon tay nam tren khung nguoi
@@ -296,10 +531,12 @@ func crew() -> void:
 	hand.size = Vector2(1040, 570)
 	cover.add_child(hand)
 	# ten va viec, goc tren trai cua khung nguoi
-	var name_of := UiKit.label(h.name, 84, h.tone, true)
+	var name_of := UiKit.label(h.name, 76, h.tone, true)
 	name_of.position = Vector2(8, 4)
 	var job := UiKit.label(h.role, 36, UiKit.BONE, true)
-	job.position = Vector2(12, 112)
+	job.position = Vector2(12, 104)
+	job.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	job.size.x = 325
 	for l: Label in [name_of, job]:
 		l.add_theme_constant_override("outline_size", 18)
 		l.add_theme_color_override("font_outline_color", UiKit.INK)
@@ -317,9 +554,9 @@ func crew() -> void:
 	# nut dung / mua
 	var b: Button
 	if Crew.hero() == look_hero:
-		b = m.pages.small("Đang dùng", func() -> void: pass, false)
+		b = m.pages.small("Đang chọn", func() -> void: pass, false)
 	elif mine:
-		b = m.pages.small("Dùng", func() -> void:
+		b = m.pages.small("Chọn", func() -> void:
 			Meta.w().hero = look_hero
 			Progress.save()
 			Sfx.play("repair")
@@ -360,13 +597,10 @@ func crew() -> void:
 	r.add_theme_constant_override("separation", 10)
 	top.add_child(r)
 	for o: Array in [["info", "Thông tin"], ["skills", "Kỹ năng"], ["wear", "Trang phục"]]:
-		var t := UiKit.button(o[1], func() -> void:
+		var t := UiKit.tab(o[1], func() -> void:
 			page = o[0]
 			m.show_screen("crew"), page == o[0])
 		t.name = "Page_" + o[0]
-		t.custom_minimum_size.y = 100
-		t.add_theme_font_size_override("font_size", 36)
-		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		r.add_child(t)
 	var v: VBoxContainer = m._scroll(top)
 	match page:
@@ -381,7 +615,7 @@ func _about(v: VBoxContainer, id: String) -> void:
 	if not Crew.has_hero(id):
 		var by: Dictionary = {"stars": Progress.war_total(), "best": int(Progress.war.best), "cups": int(m.arena.Ranks.book().top)}
 		var free: PanelContainer = m.pages.plate(UiKit.TEAL, 0.9)
-		free.add_child(UiKit.center(UiKit.label("Lấy miễn phí: %s (đang %d / %d)" % [h.by[2], by[h.by[0]], h.by[1]], 34, UiKit.TEAL, true)))
+		free.add_child(UiKit.center(UiKit.label("Miễn phí: %s (%d / %d)" % [h.by[2], by[h.by[0]], h.by[1]], 34, UiKit.TEAL, true)))
 		v.add_child(free)
 	var box: PanelContainer = m.pages.plate(h.tone, 0.7)
 	v.add_child(box)
@@ -404,8 +638,8 @@ func _about(v: VBoxContainer, id: String) -> void:
 		n.custom_minimum_size.x = 170
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		r.add_child(n)
-	v.add_child(_fact("arena/fury_" + id, "Đòn nộ: %s" % h.fury[0], h.fury[1], h.tone))
-	v.add_child(_fact("relic/badge", "Nét riêng", h.trait, UiKit.TEAL))
+	v.add_child(_fact("arena/fury_" + id, "Nộ: %s" % h.fury[0], h.fury[1], h.tone))
+	v.add_child(_fact("relic/badge", "Đặc điểm", h.trait, UiKit.TEAL))
 	v.add_child(_fact("icon_blueprint", "Tiểu sử", h.bio, UiKit.MUTED))
 
 
@@ -466,12 +700,13 @@ func _outfit(id: String) -> Control:
 	c.add_child(name_of)
 	var b: Button
 	if on:
-		b = m.pages.small("Đang mặc", func() -> void: pass, false)
+		b = m.pages.small("Đang dùng", func() -> void: pass, false)
+	elif not Crew.has_hero(look_hero) and (mine or o.size() > 6):      # chua co nguoi thi chua mac, cung chua ban bo do rieng cua nguoi do
+		b = m.pages.small("Cần có %s" % Crew.HEROES[look_hero].name, func() -> void: pass, false)
 	elif mine:
-		b = m.pages.small("Mặc", func() -> void:
+		b = m.pages.small("Trang bị", func() -> void:
 			Meta.w().outfit = id
-			if Crew.has_hero(look_hero):
-				Meta.w().hero = look_hero
+			Meta.w().hero = look_hero
 			look_outfit = id
 			Progress.save()
 			Sfx.play("repair")
@@ -492,12 +727,18 @@ func _outfit(id: String) -> Control:
 	return p
 
 
-## Thieu Pha Le: noi thieu bao nhieu va hai cach co them.
+## Thieu Pha Le: noi thieu bao nhieu va cac cach co them.
 func short(price: int) -> void:
 	Sfx.play("deny")
 	var v: VBoxContainer = m._popup()
 	v.add_child(UiKit.icon("relic/gem", 170))
 	v.add_child(UiKit.center(UiKit.label("Còn thiếu %d Pha Lê" % (price - Meta.gems()), 54, UiKit.AMBER, true)))
 	v.add_child(UiKit.button("Làm nhiệm vụ", m.show_screen.bind("quests"), true))
+	var left := Ads.left("gems")
+	if left > 0:
+		var b := UiKit.button(("Nhận %d Pha Lê" if Ads.free_pass() else "Xem quảng cáo, nhận %d Pha Lê") % Shop.ad_gems(left), free_gems, false)
+		b.add_theme_font_size_override("font_size", 40)
+		b.name = "Free_gems"
+		v.add_child(b)
 	v.add_child(UiKit.button("Nạp Pha Lê", m.show_screen.bind("treasury"), false))
 	v.add_child(UiKit.button("Đóng", m._close_pop, false))

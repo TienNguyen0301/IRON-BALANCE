@@ -280,7 +280,7 @@ func _campaign(p: Node) -> void:
 	for id: String in story:
 		ok(int(id.get_slice("_", 1)) in range(1, 31), "canh truyen " + id)
 		for l: Array in story[id]:
-			ok(names_of.has(l[0]) and l[1].length() < 170, "cau thoai trong " + id)
+			ok((names_of.has(l[0]) or load("res://game/flail/crew.gd").HEROES.has(l[0])) and l[1].length() < 170, "cau thoai trong " + id)
 	# luu
 	p.war = {"stars": {}, "up": {}, "weapon": "gear", "best": 0, "seen": []}; p.iron = 0
 	ok(Campaign.weapon() == "hammer", "chua mo thi khong dung duoc bua do")
@@ -898,10 +898,8 @@ func _menu(p: Node) -> void:
 	m.show_screen("treasury")
 	for i in 2: await process_frame
 	(m._root.find_child("Pack_gem_1", true, false) as Button).pressed.emit()
-	ok(m._pop != null and int(p.war.gems) == had, "bam gia thi hoi lai truoc, chua giao gi")
-	(m._pop.find_child("Buy_now", true, false) as Button).pressed.emit()
 	for i in 2: await process_frame
-	ok(int(p.war.gems) == had + 120 and p.war.orders.size() == 1 and m._pop != null, "xac nhan roi moi giao")
+	ok(int(p.war.gems) == had + 120 and p.war.orders.size() == 1 and m._pop != null, "bam gia la giao luon, mot don")
 	m.vault.history(); ok(m._pop.find_child("Cap_200000", true, false) != null, "bang lich su nap")
 	p.war.skill_xp = {"an": 60}; m.vault.page = "wear"; m.show_screen("crew")
 	for i in 2: await process_frame

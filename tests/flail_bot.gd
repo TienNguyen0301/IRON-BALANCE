@@ -14,7 +14,7 @@ static func act(sim: Sim, kind: String) -> void:
 	var big := sim.boss()
 	for b in sim.balls:
 		if b.loose and kind != "idle":   # dut xich: chay toi nhat
-			sim.drag((b.at - sim.an).limit_length(0.12))
+			sim.drag((sim.land.toward(sim.an, b.at) - sim.an).limit_length(0.12))
 			return
 		if b.held:                       # trum giu bua: giat nguoc lai
 			sim.drag((sim.an - b.held.at).normalized() * 0.12)

@@ -10,46 +10,46 @@ const ENDLESS_FROM := 5                  ## qua man nay thi mo vo tan
 const BOSSES := ["captain", "bronze", "warden", "shatter", "overseer", "fortress"]
 ## Sau vung dat, moi vung nam man. `like`: man lay lam san cho vo tan.
 const REGIONS := [
-	{"name": "Sân Cổng", "text": "Sân đá có tường, học quay búa", "bg": "bg_chapter_1", "like": 2, "tone": Color(0.55, 0.78, 0.42)},
-	{"name": "Cầu Vực", "text": "Không tay vịn: hất địch xuống vực", "bg": "bg_chapter_2", "like": 7, "tone": Color(0.45, 0.66, 0.92)},
-	{"name": "Đèo Băng", "text": "Sàn trơn, cột băng làm đông cả đám", "bg": "bg_region_ice", "like": 11, "tone": Color(0.60, 0.92, 1.0)},
-	{"name": "Mỏ Pha Lê", "text": "Nấm nảy như bi, pha lê nổ dây chuyền", "bg": "bg_region_crystal", "like": 18, "tone": Color(0.78, 0.52, 1.0)},
+	{"name": "Sân Cổng", "text": "Tường đá bao quanh, tập quay búa", "bg": "bg_chapter_1", "like": 2, "tone": Color(0.55, 0.78, 0.42)},
+	{"name": "Cầu Vực", "text": "Không tay vịn, hất lính xuống vực", "bg": "bg_chapter_2", "like": 7, "tone": Color(0.45, 0.66, 0.92)},
+	{"name": "Đèo Băng", "text": "Sàn trơn, vỡ cột băng là đóng băng cả đám", "bg": "bg_region_ice", "like": 11, "tone": Color(0.60, 0.92, 1.0)},
+	{"name": "Mỏ Pha Lê", "text": "Nấm hất văng lính, pha lê nổ dây chuyền", "bg": "bg_region_crystal", "like": 18, "tone": Color(0.78, 0.52, 1.0)},
 	{"name": "Xưởng Máy", "text": "Băng chuyền, máy dập, lưỡi cưa", "bg": "bg_chapter_3", "like": 22, "tone": Color(1.0, 0.72, 0.28)},
 	{"name": "Lòng Lò", "text": "Hồ dung nham và trùm cuối", "bg": "bg_region_lava", "like": 26, "tone": Color(1.0, 0.42, 0.22)},
 ]
 ## Kieu nhiem vu: [ten, viec phai lam]
 const MISSIONS := {
 	"wipe": ["Quét sạch", "Hạ hết từng đợt lính"],
-	"march": ["Mở đường", "Thắp đài lửa để mở cổng, đi tới cổng lớn"],
-	"keys": ["Tìm chìa", "Lấy đủ mảnh chìa rồi thoát qua cổng lớn"],
-	"core": ["Bảo vệ", "Đừng để lính đập hỏng"],
+	"march": ["Mở đường", "Thắp hết đài lửa rồi đi qua cổng"],
+	"keys": ["Gom bánh răng", "Lấy đủ bánh răng để mở cổng rồi đi qua"],
+	"core": ["Bảo vệ", "Canh giữ cho tới khi hạ hết lính"],
 	"camps": ["Phá trại", "Đập nát mọi lều trại"],
-	"fall": ["Hất xuống vực", "Hất đủ số lính rơi khỏi sàn"],
+	"fall": ["Hất văng", "Hất đủ số lính rơi khỏi sàn"],
 	"cart": ["Hộ tống", "Đưa xe tới tận cổng"],
-	"survive": ["Cầm cự", "Sống tới khi hết giờ"],
+	"survive": ["Cầm cự", "Trụ vững tới khi hết giờ"],
 	"line": ["Chặn đường", "Không để lính chạy lọt vạch đỏ"],
 	"boss": ["Đấu trùm", "Hạ trùm của vùng"],
 }
 const UPGRADES := {
-	"power": {"name": "Búa nặng", "icon": "gear", "prices": [120, 200, 320, 480, 700]},
-	"spin":  {"name": "Cổ tay dẻo", "icon": "relic/oil", "prices": [80, 150, 260, 420, 650]},
-	"run":   {"name": "Giày nhẹ", "icon": "relic/boots", "prices": [80, 150, 260, 420, 650]},
-	"len":   {"name": "Xích dài", "icon": "chain", "prices": [120, 220, 360, 540]},
-	"heart": {"name": "Áo giáp da", "icon": "gate", "prices": [200, 450, 800]},
-	"fury":  {"name": "Tay nóng", "icon": "brake", "prices": [120, 220, 360, 540]},
-	"start": {"name": "Túi đồ nghề", "text": "Vào trận có sẵn thẻ nâng cấp", "icon": "blueprint", "prices": [400, 900]},
+	"power": {"name": "Đập mạnh", "icon": "up/power", "prices": [120, 200, 320, 480, 700]},
+	"spin":  {"name": "Quay nhanh", "icon": "up/spin", "prices": [80, 150, 260, 420, 650]},
+	"run":   {"name": "Chạy nhanh", "icon": "up/run", "prices": [80, 150, 260, 420, 650]},
+	"len":   {"name": "Xích dài", "icon": "skill/long_chain", "prices": [120, 220, 360, 540]},
+	"heart": {"name": "Thêm máu", "icon": "up/life", "prices": [200, 450, 800]},
+	"fury":  {"name": "Nộ nhanh", "icon": "up/fury", "prices": [120, 220, 360, 540]},
+	"start": {"name": "Thẻ mở màn", "text": "Mỗi cấp thêm 1 thẻ khi vào trận", "icon": "up/cards", "prices": [400, 900]},
 }
 ## head: co dau bua; plus: cong tru chi so; loss: hao da; keep: mat da moi cu dap; crack: de vo giap; burn: no lan
 const LIFE := Crew.LIFE
 const WEAPONS := {
-	"hammer":  {"name": "Búa đối trọng", "text": "Cân bằng, dễ dùng", "from": 0},
-	"mace":    {"name": "Chùy đội trưởng", "text": "Nhỏ mà nhanh, phá giáp dễ", "from": 5, "head": 0.86, "plus": {"spin": 8}, "crack": 5.0},
-	"gear":    {"name": "Bánh răng tời", "text": "To bản, đập không mất đà", "from": 15, "head": 1.26, "plus": {"power": -3, "spin": -4}, "keep": 0.35},
-	"furnace": {"name": "Lò than", "text": "Đập mạnh là nổ lửa", "from": 25, "head": 1.05, "plus": {"power": -2, "spin": -2}, "burn": 20.0},
-	"star":    {"name": "Chùy sao băng", "text": "Cứ 5 cú đập mạnh, một sao rơi nổ tung", "from": 20, "head": 1.05, "plus": {"power": -2, "spin": 3}, "star": 5},
-	"drum":    {"name": "Trống đồng", "text": "Mỗi cú đập mạnh dội sóng đẩy lùi cả đám", "from": 0, "stars": 40, "head": 1.16, "plus": {"spin": -3}, "drum": 1},
-	"dragon":  {"name": "Đầu rồng", "text": "Đập mạnh là rồng phun lửa tới trước", "from": 0, "gems": 380, "head": 1.10, "plus": {"power": 2}, "flame": 1},
-	"anchor":  {"name": "Neo bão", "text": "Nặng và to, đập xuống là hút lính lại gần", "from": 0, "cups": 700, "head": 1.28, "plus": {"power": 7, "spin": -6}, "hook": 1},
+	"hammer":  {"name": "Búa Sắt", "text": "Cân bằng, hợp mọi lối đánh", "from": 0},
+	"mace":    {"name": "Chùy Gai", "text": "Nhỏ, quay nhanh, phá giáp tốt", "from": 5, "head": 0.86, "plus": {"spin": 8}, "crack": 5.0},
+	"gear":    {"name": "Bánh Răng", "text": "Bản to, đập trúng vẫn giữ đà", "from": 15, "head": 1.26, "plus": {"power": -3, "spin": -4}, "keep": 0.35},
+	"furnace": {"name": "Lò Lửa", "text": "Đập mạnh là bùng nổ lửa", "from": 25, "head": 1.05, "plus": {"power": -2, "spin": -2}, "burn": 20.0},
+	"star":    {"name": "Sao Băng", "text": "Cứ 5 cú đập mạnh, một ngôi sao rơi nổ tung", "from": 20, "head": 1.05, "plus": {"power": -2, "spin": 3}, "star": 5},
+	"drum":    {"name": "Trống Đồng", "text": "Đập mạnh là dội sóng, đẩy lùi cả đám", "from": 0, "stars": 40, "head": 1.16, "plus": {"spin": -3}, "drum": 1},
+	"dragon":  {"name": "Đầu Rồng", "text": "Đập mạnh là phun lửa về phía trước", "from": 0, "gems": 380, "head": 1.10, "plus": {"power": 2}, "flame": 1},
+	"anchor":  {"name": "Neo Bão", "text": "Nặng và to, đập mạnh là hút lính lại gần", "from": 0, "cups": 700, "head": 1.28, "plus": {"power": 7, "spin": -6}, "hook": 1},
 }
 
 

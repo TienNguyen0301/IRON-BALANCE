@@ -9,6 +9,9 @@ const MUTED := Color(0.70, 0.66, 0.64)
 const AMBER := Color(1.0, 0.70, 0.28)
 const TEAL := Color(0.25, 0.85, 0.88)
 const RED := Color(1.0, 0.36, 0.26)
+const BRONZE := Color(0.55, 0.42, 0.25)
+## Thang co chu: moi nhan tu tron ve nac gan nhat, nen ca game chi con chung nay co.
+const STEPS := [24, 28, 32, 36, 42, 50, 60, 76]
 
 ## Moi khung: moc cat ngang, moc cat doc, co mac dinh, le noi dung [trai, tren, phai, duoi], long trong.
 const KIT := {
@@ -32,17 +35,81 @@ const KIT := {
 	"sign": [[0, 140, 180, 485, 525, 669], [0, 250, 300, 363], 1.0, [90, 150, 90, 50], Rect2(90, 170, 490, 150)],
 }
 
+static var notch := -1.0                 ## bai kiem tra dat so nay de gia lam may co tai tho
 static var _kit := {}
-static var _bold: FontVariation
+static var _plain: Font                  ## phong co san cua may choi, lam nen khi chua co phong rieng va do cho ky tu phong rieng thieu
+static var _font: Font
+static var _bold: Font
+static var _title: Font
 static var _tex := {}                    ## giu tham chieu, neu khong tranh bi giai phong truoc khi ve
 
 
+# --- phong chu: ca game lay o day
+const FACE := "res://assets/fonts/chu.ttf"
+
+
+static func _static_init() -> void:
+	dress()
+
+
+## Chu thuong.
+static func font() -> Font:
+	return _font
+
+
+## Chu dam: ten, so, nut.
 static func bold() -> Font:
-	if _bold == null:
-		_bold = FontVariation.new()
-		_bold.base_font = ThemeDB.fallback_font
-		_bold.variation_embolden = 0.9
 	return _bold
+
+
+## Tieu de va so lon.
+static func title() -> Font:
+	return _title
+
+
+## Thay phong cho ca game. Bo trong thi lay FACE, chua co tep thi giu phong co san. Bai kiem tra dua phong rong hon vao day.
+static func dress(own: Font = null) -> void:
+	if _plain == null:
+		_plain = ThemeDB.fallback_font
+	if own == null:
+		own = load(FACE) if ResourceLoader.exists(FACE) else _plain
+	_font = _cut(own, 500, 0.0, 6)
+	_bold = _cut(own, 700, 0.9, 7)
+	_title = _cut(own, 800, 0.9, 16)
+	ThemeDB.fallback_font = _font                # nhan khong dat phong rieng cung an theo
+	ThemeDB.get_default_theme().default_font = _font
+
+
+## Mot do dam: phong bien thien thi keo truc wght, phong thuong thi to vien cho day len.
+## `trim`: phong rieng cao dong gap ruoi phong co san, bot chung nay diem anh chia deu tren duoi; dau thanh van ve du vi nhan khong cat theo dong.
+static func _cut(own: Font, weight: int, thick: float, trim: int) -> Font:
+	var tag := TextServerManager.get_primary_interface().name_to_tag("wght")
+	var many := own.get_supported_variation_list().has(tag)
+	if not many and thick == 0.0:
+		return own
+	var f := FontVariation.new()
+	f.base_font = own
+	if many:
+		f.variation_opentype = {tag: weight}
+	else:
+		f.variation_embolden = thick
+	if own != _plain:
+		f.fallbacks = [_plain]
+		f.spacing_top = -(trim / 2)
+		f.spacing_bottom = -(trim - trim / 2)
+	return f
+
+
+## Nhan mot dong trong o hep: chu dai qua `room` thi nho lai cho vua.
+static func snug(l: Label, room: float) -> Label:
+	l.add_theme_font_size_override("font_size", fit(l.text, l.get_theme_font_size("font_size"), room, l.get_theme_font("font")))
+	return l
+
+
+## Co chu lon nhat khong qua `size` ma `text` van nam gon mot dong trong be ngang `room`.
+static func fit(text: String, size: int, room: float, f: Font = null) -> int:
+	var wide := (f if f else bold()).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return size if wide <= room or wide <= 0.0 else maxi(20, floori(size * room / wide))
 
 
 static func box(color: Color, radius := 22, border := 0, border_color := Color.BLACK) -> StyleBoxFlat:
@@ -59,8 +126,10 @@ static func box(color: Color, radius := 22, border := 0, border_color := Color.B
 
 
 static func tex(id: String) -> Texture2D:
+	if id.begins_with("bg_"):                # tranh nen moi tam vai MB: roi trang thi tra bo nho
+		return load("res://assets/ui/%s.jpg" % id)
 	if not _tex.has(id):
-		_tex[id] = load("res://assets/ui/%s" % (id + (".jpg" if id.begins_with("bg_") else ".png")))
+		_tex[id] = load("res://assets/ui/%s.png" % id)
 	return _tex[id]
 
 
@@ -75,7 +144,108 @@ static func art(id: String, edge: int, pad := 34, tint := Color.WHITE) -> StyleB
 
 
 static func sheet(id: String) -> Texture2D:
+	if id == "sym_next" and not _tex.has("kit/sym_next"):      # mui ten sang phai la mui ten lui lat nguoc
+		var i := tex("kit/sym_back").get_image()
+		if i.is_compressed():
+			i.decompress()
+		i.flip_x()
+		i.generate_mipmaps()
+		_tex["kit/sym_next"] = ImageTexture.create_from_image(i)
 	return tex("kit/" + id)
+
+
+## Co chu gan nhat trong thang; bang nhau thi lay co lon.
+static func step(size: int) -> int:
+	if size <= STEPS[0] or size >= STEPS[-1]:
+		return size
+	var best: int = STEPS[0]
+	for n: int in STEPS:
+		if absi(n - size) <= absi(best - size):
+			best = n
+	return best
+
+
+## So co dau cham hang nghin: 1.234.567.
+static func num(n: int) -> String:
+	var t := str(absi(n))
+	var out := ""
+	while t.length() > 3:
+		out = "." + t.right(3) + out
+		t = t.left(-3)
+	return ("-" if n < 0 else "") + t + out
+
+
+## So tien tren thanh: tu mot trieu thi viet gon "1,23 Tr".
+static func coin(n: int) -> String:
+	if n < 1000000:
+		return num(n)
+	var m := n / 1000000.0
+	return (String.num(floorf(m * 100.0) / 100.0, 2) if m < 100.0 else num(int(m))).replace(".", ",") + " Tr" if m < 1000.0 else num(int(m)) + " Tr"
+
+
+## Nut lun xuong khi bam, nay len khi tha. Nhin trang thai ve cua nut nen luc bam bi huy (chuyen sang cuon) no cung tu nay len.
+static func springy(b: BaseButton, deep := 0.95) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var now := {"down": false, "run": null}
+	b.draw.connect(func() -> void:
+		var down := b.get_draw_mode() in [BaseButton.DRAW_PRESSED, BaseButton.DRAW_HOVER_PRESSED]
+		if down == now.down:
+			return
+		now.down = down
+		if now.run:
+			(now.run as Tween).kill()
+		b.pivot_offset = b.size * 0.5
+		var t := b.create_tween()
+		now.run = t
+		if down:
+			t.tween_property(b, "scale", Vector2.ONE * deep, 0.05)
+		else:
+			t.tween_property(b, "scale", Vector2.ONE, 0.20).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+
+
+## The chuyen trang: khung phang, the dang mo sang len va co gach vang. Khong giong nut hanh dong (vang) de moi man chi co mot nut noi.
+static func tab(text: String, action: Callable, on: bool) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 100)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_font_override("font", bold())
+	b.add_theme_font_size_override("font_size", 36)
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(state, AMBER if on else BONE)
+	for state: String in ["normal", "hover", "pressed"]:
+		var s := box(Color(IRON_LIGHT, 0.98) if on else Color(INK, 0.90 if state != "pressed" else 1.0), 22, 3, Color(AMBER, 0.9) if on else Color(MUTED, 0.35))
+		s.border_width_bottom = 9 if on else 3
+		s.content_margin_left = 12
+		s.content_margin_right = 12
+		b.add_theme_stylebox_override(state, s)
+	springy(b)
+	b.pressed.connect(func() -> void:
+		Sfx.play("tap")
+		action.call())
+	return b
+
+
+## Dau tich ngoc: viec da xong, qua da nhan.
+static func tick(size := 64.0, tone := TEAL) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2.ONE * size
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func() -> void:
+		var o := c.size * 0.5
+		var p := PackedVector2Array([o + Vector2(-0.32, 0.02) * size, o + Vector2(-0.08, 0.26) * size, o + Vector2(0.34, -0.24) * size])
+		c.draw_polyline(p, INK, size * 0.30, true)
+		c.draw_polyline(p, tone, size * 0.16, true))
+	return c
+
+
+## Vien chu toi de doc duoc tren nen tranh.
+static func outline(l: Label, wide := 14) -> Label:
+	l.add_theme_constant_override("outline_size", wide)
+	l.add_theme_color_override("font_outline_color", INK)
+	return l
 
 
 ## Hinh nho theo ten: "relic/gem" va "icon_iron" nam ngoai thu muc kit, con lai la hinh cua kit.
@@ -128,13 +298,14 @@ static func _states(b: Button, id: String, scale := 0.0, pad := -1.0) -> void:
 	b.add_theme_stylebox_override("normal", kit(id, scale, Color.WHITE, pad))
 	b.add_theme_stylebox_override("hover", kit(id, scale, Color(1.08, 1.08, 1.08), pad))
 	b.add_theme_stylebox_override("pressed", kit(id, scale, Color(0.7, 0.7, 0.7), pad))
-	b.add_theme_stylebox_override("disabled", kit(id, scale, Color(0.55, 0.55, 0.55), pad))
+	b.add_theme_stylebox_override("disabled", kit(id, scale, Color(0.62, 0.62, 0.62), pad))
+	springy(b)
 
 
 static func _ink(b: Button, ink: Color) -> void:
 	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
 		b.add_theme_color_override("icon_%s_color" % state, ink)
-	b.add_theme_color_override("icon_disabled_color", Color(MUTED, 0.7))
+	b.add_theme_color_override("icon_disabled_color", Color(MUTED, 0.95))
 
 
 ## Nut vuong chi co ky hieu trang.
@@ -179,12 +350,14 @@ static func image_button(face: String, text: String, action: Callable) -> Button
 static func switch_row(sym: String, text: String, is_on: Callable, flip: Callable) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, 124)
-	_states(b, "tab", 0.8)
+	b.custom_minimum_size = Vector2(0, 120)
+	for state: String in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(state, box(Color(INK, 0.92 if state != "pressed" else 1.0), 26, 4, Color(MUTED, 0.35)))
+	springy(b, 0.97)
 	var row := HBoxContainer.new()
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 52
-	row.offset_right = -44
+	row.offset_left = 32
+	row.offset_right = -24
 	row.add_theme_constant_override("separation", 26)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(row)
@@ -254,6 +427,15 @@ static func icon(id: String, size: float) -> TextureRect:
 	return r
 
 
+## Thu khung giua `box` cho bang `inside` vua cho cao `room`, nam giua cho do. Khung giua no theo noi dung nen khong tu biet
+## minh qua cao, `room` phai do tu man hinh. `k`: ti le cua hieu ung bat ra.
+static func squeeze(box: Control, inside: Control, room: float, k := 1.0) -> void:
+	var s := minf(1.0, minf((box.size.x - 16.0) / maxf(inside.size.x, 1.0), room * 0.965 / maxf(inside.size.y, 1.0))) * k
+	var mid := box.size.y * 0.5
+	box.pivot_offset = Vector2(box.size.x * 0.5, mid if absf(1.0 - s) < 0.001 else (room * 0.5 - mid * s) / (1.0 - s))
+	box.scale = Vector2.ONE * s
+
+
 static func center(l: Label) -> Label:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -263,10 +445,9 @@ static func center(l: Label) -> Label:
 static func label(text: String, size: int, color := BONE, strong := false) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", step(size))
 	l.add_theme_color_override("font_color", color)
-	if strong:
-		l.add_theme_font_override("font", bold())
+	l.add_theme_font_override("font", (title() if size >= 50 else bold()) if strong else font())
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
@@ -282,11 +463,12 @@ static func button(text: String, action: Callable, primary := false, sym := "") 
 	var ink := INK if primary else BONE
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
 		b.add_theme_color_override(state, ink)
-	b.add_theme_color_override("font_disabled_color", Color(MUTED, 0.7))
+	b.add_theme_color_override("font_disabled_color", Color(MUTED, 0.95))
 	b.add_theme_stylebox_override("normal", art(id, 52, 30))
 	b.add_theme_stylebox_override("hover", art(id, 52, 30, Color(1.08, 1.08, 1.08)))
 	b.add_theme_stylebox_override("pressed", art(id, 52, 30, Color(0.75, 0.75, 0.75)))
-	b.add_theme_stylebox_override("disabled", art("button_iron", 52, 30, Color(0.6, 0.6, 0.6)))
+	b.add_theme_stylebox_override("disabled", art("button_iron", 52, 30, Color(0.72, 0.72, 0.74)))
+	springy(b)
 	if sym != "":
 		face(b, sheet("sym_" + sym), 58.0, 22, true)
 	b.pressed.connect(func() -> void:
@@ -321,7 +503,7 @@ static func face(b: Button, pic: Texture2D, wide: float, gap := 14, tinted := fa
 	i.custom_minimum_size = Vector2(wide, wide)
 	i.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(i)
-	var l := label("", 40, ink, true)
+	var l := label("", 42, ink, true)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.size_flags_vertical = Control.SIZE_FILL
@@ -343,6 +525,8 @@ static func star(canvas: CanvasItem, at: Vector2, radius: float, on: bool) -> vo
 
 ## Khoang tranh tai tho / thanh he thong, tinh theo toa do giao dien.
 static func safe_top(node: Node) -> float:
+	if notch >= 0.0:
+		return notch
 	if not OS.has_feature("mobile"):
 		return 0.0
 	var win := DisplayServer.window_get_size()

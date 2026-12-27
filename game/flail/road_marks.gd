@@ -3,6 +3,7 @@ extends Node3D
 
 const Sim := preload("res://game/flail/flail_sim.gd")
 const Maps := preload("res://game/flail/maps.gd")
+const Batch := preload("res://game/flail/batch.gd")
 const LIGHT := Color(0.20, 0.95, 0.82)
 const GOLD := Color(0.50, 0.32, 0.11)
 const WARM := Color(1.0, 0.72, 0.22)
@@ -104,7 +105,7 @@ func _progress(a: Array, now: bool) -> void:
 	var ink := (arc.mesh as PlaneMesh).material as ShaderMaterial
 	ink.set_shader_parameter("fill", clampf(g.heat, 0.0, 1.0))
 	ink.set_shader_parameter("tint", tone)
-	var text: String = "ĐỨNG VÀO VÒNG" if not near else "ĐÁNH LUI LÍNH!" if g.blocked else "ĐANG THẮP LỬA" if g.kind == "beacon" else "ĐANG GỠ"
+	var text: String = "ĐỨNG VÀO VÒNG" if not near else "ĐÁNH LUI LÍNH!" if g.blocked else "ĐANG THẮP LỬA" if g.kind == "beacon" else "ĐANG LẤY"
 	if note.text != text:
 		note.text = text
 	note.modulate = tone if near else Color.WHITE
@@ -190,28 +191,39 @@ func _beacon(g: Sim.Goal) -> Array:
 	for i in 4:
 		var horn := _solid(n, _drum(0.10, 0.02, 0.42, 5), stone.lightened(0.05), Vector3(0.56, 1.42, 0).rotated(Vector3.UP, i * PI * 0.5 + PI * 0.25))
 		horn.rotation.y = i * PI * 0.5
+	Batch.fuse(n, "beacon")
 	var flame := CPUParticles3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2.ONE * 0.75
+	q.size = Vector2(0.62, 0.86)
+	var soft := GradientTexture2D.new()      # dom lua tron mem; hinh cuc khoi cong sang chong len nhau thanh qua bong trang
+	soft.width = 64
+	soft.height = 64
+	soft.fill = GradientTexture2D.FILL_RADIAL
+	soft.fill_from = Vector2(0.5, 0.5)
+	soft.fill_to = Vector2(0.5, 0.0)
+	soft.gradient = Gradient.new()
+	soft.gradient.set_color(0, Color.WHITE)
+	soft.gradient.set_color(1, Color(1, 1, 1, 0))
+	soft.gradient.add_point(0.4, Color(1, 1, 1, 0.45))
 	var ink := StandardMaterial3D.new()
 	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ink.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	ink.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	ink.vertex_color_use_as_albedo = true
-	ink.albedo_texture = load("res://assets/textures/vfx/puff_a.png")
+	ink.albedo_texture = soft
 	q.material = ink
 	flame.mesh = q
-	flame.amount = 14
-	flame.lifetime = 0.75
+	flame.amount = 16
+	flame.lifetime = 0.8
 	flame.position.y = 1.35
 	flame.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	flame.emission_sphere_radius = 0.24
+	flame.emission_sphere_radius = 0.26
 	flame.direction = Vector3.UP
 	flame.spread = 9.0
 	flame.gravity = Vector3(0, 2.2, 0)
 	flame.initial_velocity_min = 0.9
-	flame.initial_velocity_max = 1.7
+	flame.initial_velocity_max = 2.1
 	flame.scale_amount_min = 0.6
 	flame.scale_amount_max = 1.1
 	var shrink := Curve.new()
@@ -258,6 +270,7 @@ func _portcullis(at: Vector2) -> Node3D:
 	var gem := BoxMesh.new()
 	gem.size = Vector3(0.4, 0.4, 0.12)
 	_solid(n, gem, Color(0.75, 0.45, 0.12), Vector3(0, 0.95, 0.22), 0.3).rotation.z = PI * 0.25
+	Batch.fuse(n, "portcullis")
 	for s: float in [-1.0, 1.0]:         # hai tru da giu song
 		var post := BoxMesh.new()
 		post.size = Vector3(0.55, 2.3, 0.7)
@@ -301,28 +314,36 @@ func react(ev: Dictionary) -> void:
 			var g: Sim.Goal = ev.goal
 			var fx: Node = view.fx
 			fx.play("seal", view.spot(g.at, 0.12), 5.0, 0.9, {"way": 1, "spin": 3.0})
-			fx.play("shock", view.spot(g.at, 0.14), 9.0, 0.6, {"way": 1, "start": 0.1, "tint": LIGHT})
+			fx.play("ring", view.spot(g.at, 0.14), 9.0, 0.6, {"way": 1, "start": 0.1, "tint": LIGHT, "power": 1.5})
+			fx.play("flare", view.spot(g.at, 1.5), 4.5, 0.35, {"tint": Color(0.75, 1.0, 0.95)})
+			if g.kind == "beacon":           # lua bung len thanh cot roi tan
+				for i in 3:
+					fx.play("boom", view.spot(g.at, 1.5), 2.4 - 0.4 * i, 0.5, {"roll": i * 2.0, "hold": 0.3, "wait": 0.07 * i, "to": view.spot(g.at, 2.2 + 1.0 * i), "tint": Color(0.25, 0.95, 0.85)})
 			fx.burst("sparks", view.spot(g.at, 1.4), 1.5)
-			view.popup({"beacon": "ĐÃ THẮP LỬA!", "key": "CÓ BÁNH RĂNG!"}.get(g.kind, "MỞ ĐƯỜNG!"), view.spot(g.at, 3.2), LIGHT, 130)
+			view.popup({"beacon": "ĐÃ THẮP LỬA!", "key": "LẤY ĐƯỢC BÁNH RĂNG!"}.get(g.kind, "MỞ ĐƯỜNG!"), view.spot(g.at, 3.2), view.AMBER, 130)
 			view._say("ready", 1.0, 2.0, 0)
 			for a: Array in _goals:
 				if a[0] == g and g.kind == "key":
 					(a[1] as Node3D).visible = false
 		"leave":
-			view.fx.play("shock", view.spot(ev.at, 0.08), 4.6, 0.35, {"way": 1, "start": 0.2, "tint": Color(LIGHT, 0.6)})
-			view.popup("QUA CỔNG!", view.spot(ev.at, 3.0), LIGHT, 130)
+			view.fx.play("ring", view.spot(ev.at, 0.08), 7.0, 0.5, {"way": 1, "start": 0.15, "tint": LIGHT, "power": 1.5})
+			view.fx.play("flare", view.spot(ev.at, 1.2), 5.0, 0.4, {"tint": Color(0.75, 1.0, 0.95)})
+			view.popup("QUA CỔNG!", view.spot(ev.at, 3.0), view.AMBER, 130)
 			view.fx.burst("sparks", view.spot(ev.at, 1.0), 1.4)
 			view._say("ready", 1.2, 2.0, 0)
 			create_tween().tween_property(_gate[1], "scale", Vector3(1.5, 1.6, 1.5), 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		"shut":
-			view.popup({"keys": "CÒN THIẾU BÁNH RĂNG", "camps": "CÒN TRẠI CHƯA PHÁ", "cart": "ĐỢI XE TỚI"}.get(war.land.plan.task, "CÒN ĐÀI CHƯA THẮP"), view.spot(ev.at, 2.6), WARM, 110)
+			view.popup({"keys": "THIẾU BÁNH RĂNG", "camps": "CÒN TRẠI CHƯA PHÁ", "cart": "CHỜ XE TỚI"}.get(war.land.plan.task, "CÒN ĐÀI CHƯA THẮP"), view.spot(ev.at, 2.6), WARM, 110)
 			view._say("warn", 0.9, -6.0, 0)
 		"opened":
 			for k: int in _bars:
 				var n: Node3D = _bars[k]
 				if view.spot(ev.at).distance_to(n.position) < 0.5:
 					create_tween().tween_property(n, "position:y", n.position.y - 2.3, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-					view.fx.burst("dust", view.spot(ev.at), 2.0)
+					for x: float in [-1.6, 0.0, 1.6]:
+						view.fx.burst("dust", view.spot(ev.at + Vector2(x, 0)), 1.3)
+					view.fx.burst("chips", view.spot(ev.at, 0.3), 1.2)
+					view.fx.play("ring", view.spot(ev.at, 0.1), 6.0, 0.45, {"way": 1, "start": 0.2, "tint": LIGHT})
 			view._say("gate", 0.8, 2.0, 0)
 			view.shake(0.25)
 		"backup":

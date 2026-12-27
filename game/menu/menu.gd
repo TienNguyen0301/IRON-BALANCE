@@ -15,6 +15,10 @@ const Lobby := preload("res://game/menu/lobby.gd")
 const Veil := preload("res://game/core/veil.gd")
 const Profile := preload("res://game/menu/profile.gd")
 const Fly := preload("res://game/menu/fly.gd")
+const Juice := preload("res://game/core/juice.gd")
+const Ads := preload("res://game/core/ads.gd")
+const Gfx := preload("res://game/flail/gfx.gd")
+const TURN := 0.17                       ## giay doi trang
 const SPOTS := [Vector2(0.50, 0.83), Vector2(0.52, 0.66), Vector2(0.47, 0.51), Vector2(0.53, 0.37), Vector2(0.47, 0.235), Vector2(0.52, 0.10)]
 
 var screen := ""
@@ -30,8 +34,17 @@ var spots := {}                          ## vat pham -> o se bay vao, tung man h
 var pending := {}                        ## dang bay, chua cong vao so tren thanh
 var _coins := {}                         ## "iron", "gems" -> chu so tren thanh
 var _hard := false                       ## ban do vung dang xem o che do Kho
+var same := false                        ## dang dung lai dung trang cu (vua mua, vua nhan): khong chay hieu ung vao trang, giu cho cuon
 var _root: Control
 var _pop: Control
+var _born := 0                           ## luc bang noi hien len, de cu bam thu hai cua bam dup khong dong mat no
+var _going := false                      ## da bam vao tran, dang doi canh
+var _key := ""                           ## trang va the dang mo
+var _list: ScrollContainer
+var _keep := 0                           ## cho cuon can tra lai
+var _shown := {}                         ## so tien dang hien, chay dan toi so that
+var _runs := {}
+var _word: Control                       ## loi nhan ngan o day man
 
 
 func _ready() -> void:
@@ -47,12 +60,14 @@ func _ready() -> void:
 		_hold(got)
 		_launch.call_deferred(got, {})
 	if late > 0:
-		_popup().add_child(UiKit.center(UiKit.label("Đã giao %d gói bạn mua lần trước." % late, 48, UiKit.AMBER, true)))
+		var given := _popup()
+		given.add_child(UiKit.center(UiKit.label("Đã nhận %d gói mua lần trước" % late, 48, UiKit.AMBER, true)))
+		given.add_child(UiKit.button("Đóng", _close_pop, true))
 	if Updater.apk_url != "" and not Updater.told:
 		Updater.told = true
 		var v := _popup()
 		v.add_child(UiKit.center(UiKit.label("Có bản cài mới", 60, UiKit.AMBER, true)))
-		v.add_child(UiKit.center(UiKit.label("Bản này thay đổi lớn nên cần tải APK. Cài đè lên bản đang có, không phải gỡ, tiến trình vẫn còn.", 42)))
+		v.add_child(UiKit.center(UiKit.label("Bản này cần tải và cài lại. Cài đè lên bản đang có, tiến trình vẫn giữ nguyên.", 42)))
 		v.add_child(UiKit.button("Tải về", func() -> void: OS.shell_open(Updater.apk_url), true))
 		v.add_child(UiKit.button("Để sau", _close_pop, false))
 
@@ -68,18 +83,44 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func back() -> void:
+	if _going or Ads.on():               # dang doi canh hay dang chieu quang cao thi menu phia sau dung yen
+		return
 	if _pop:
 		_close_pop()
 	elif screen == "home":
-		get_tree().quit()
+		_leave()
 	else:
 		show_screen("map" if screen == "chapter" else "home")
 
 
+## Nut lui o sanh: hoi mot cau roi moi thoat.
+func _leave() -> void:
+	var v := _popup()
+	v.add_child(UiKit.center(UiKit.label("Thoát game?", 60, UiKit.AMBER, true)))
+	var r: HBoxContainer = pages.row()
+	v.add_child(r)
+	for o: Array in [["Thoát", get_tree().quit, false], ["Chơi tiếp", _close_pop, true]]:
+		var b := UiKit.button(o[0], o[1], o[2])
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		r.add_child(b)
+
+
 func show_screen(id: String) -> void:
+	if _going:
+		return
+	fly.settle()
+	_hush()
 	_close_pop()
-	if _root:
-		_root.queue_free()
+	var key := "%s %s %s %s %d %s" % [id, vault.page, pages.feats, arena.table, _region, _hard]
+	same = key == _key
+	_keep = _list.scroll_vertical if same and is_instance_valid(_list) else 0
+	_key = key
+	_list = null
+	var old := _root
+	var moved := id != screen and old != null and DisplayServer.get_name() != "headless"
+	var way := -1.0 if id == "home" or screen == "chapter" and id == "map" else 1.0
+	if old and not moved:
+		_bury(old)
 	screen = id
 	spots.clear()
 	_coins.clear()
@@ -87,6 +128,8 @@ func show_screen(id: String) -> void:
 	_root = Control.new()
 	_root.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(_root)
+	if moved:
+		_turn(old, _root, way)
 	move_child(fly, -1)
 	match id:
 		"home": _home()
@@ -104,6 +147,78 @@ func show_screen(id: String) -> void:
 		"modes": arena.modes()
 		"arena": arena.duel()
 		"board": arena.board()
+
+
+## Trang moi truot vao de len trang cu. Trang cu dung hinh va khong nhan cham nua.
+func _turn(old: Control, now: Control, way: float) -> void:
+	old.mouse_behavior_recursive = MOUSE_BEHAVIOR_DISABLED
+	for n in old.find_children("*", "SubViewport", true, false):
+		(n as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var gone := old.create_tween()
+	gone.tween_interval(TURN + 0.02)
+	gone.tween_callback(_bury.bind(old))
+	now.modulate.a = 0.0
+	now.position.x = 110.0 * way if screen != "home" else 0.0      # sanh co cach vao rieng: tung phan truot vao cho
+	var t := now.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(now, "modulate:a", 1.0, TURN * 0.8)
+	t.tween_property(now, "position:x", 0.0, TURN)
+
+
+func _bury(old: Control) -> void:
+	lobby.rescue(old)
+	old.queue_free()
+
+
+## Cac muc trong danh sach hien len lan luot khi vua vao trang.
+func _enter(n: Node) -> void:
+	var c := n as Control
+	if same or c == null or DisplayServer.get_name() == "headless" or c.get_index() > 8:
+		return
+	var full := c.modulate.a
+	c.modulate.a = 0.0
+	var t := c.create_tween()
+	t.tween_interval(0.04 + c.get_index() * 0.022)
+	t.tween_property(c, "modulate:a", full, 0.12)
+
+
+## Loi nhan ngan o day man, tu mat. Dung khi bam vao thu con khoa hoac thieu tien.
+func toast(text: String) -> void:
+	Sfx.play("deny", 1.0, -6.0)
+	_hush()
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.INK, 0.96), 30, 4, UiKit.AMBER))
+	p.mouse_filter = MOUSE_FILTER_IGNORE
+	p.z_index = 60
+	p.add_child(UiKit.label(text, 36, UiKit.BONE, true))
+	add_child(p)
+	_word = p
+	p.reset_size()
+	var size := get_viewport_rect().size
+	p.position = Vector2((size.x - p.size.x) * 0.5, size.y * 0.72)
+	p.modulate.a = 0.0
+	var t := p.create_tween()
+	t.tween_property(p, "modulate:a", 1.0, 0.10)
+	t.parallel().tween_property(p, "position:y", p.position.y - 30.0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_interval(1.5)
+	t.tween_property(p, "modulate:a", 0.0, 0.25)
+	t.tween_callback(p.queue_free)
+
+
+func _hush() -> void:
+	if is_instance_valid(_word):
+		_word.queue_free()
+
+
+## Nut dang mo van tra loi khi bam: noi vi sao chua dung duoc.
+func excuse(b: Button, text: String) -> void:
+	var c := Button.new()
+	c.flat = true
+	c.focus_mode = FOCUS_NONE
+	c.set_anchors_preset(PRESET_FULL_RECT)
+	for state: String in ["normal", "hover", "pressed"]:
+		c.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	c.pressed.connect(toast.bind(text))
+	b.add_child(c)
 
 
 # --- khung chung
@@ -150,17 +265,23 @@ func _header(title: String, to: String) -> void:
 	var l := UiKit.label(title, 42, UiKit.BONE, true)
 	l.position = Vector2(152, top + 48)
 	_root.add_child(l)
-	var row := _purse(210)
-	row.alignment = BoxContainer.ALIGNMENT_END
-	row.set_anchors_preset(PRESET_TOP_RIGHT)
-	row.offset_left = -560
-	row.offset_right = -20
-	row.offset_top = top + 36
-	row.offset_bottom = top + 114
+	_seat(_purse(), 20.0, top + 39)
+
+
+## Dat hang tien sat le phai; so dai ra thi hang no sang trai.
+func _seat(row: HBoxContainer, right: float, y: float) -> void:
+	var wide := get_viewport_rect().size.x
 	_root.add_child(row)
+	row.position = Vector2(wide - right - row.get_combined_minimum_size().x, y)
+	row.resized.connect(func() -> void: row.position.x = wide - right - row.size.x)
 
 
 func _close_pop() -> void:
+	_drop(false)
+
+
+## `now`: xoa ngay vi bang khac thay vao cho.
+func _drop(now: bool) -> void:
 	if _pop:
 		if _pop.has_meta("gift"):        # dong bang nhan qua thi qua bay di
 			var from := {}
@@ -168,8 +289,17 @@ func _close_pop() -> void:
 				var n: Control = _pop.get_meta("from")[k]
 				from[k] = n.get_global_rect().get_center()
 			_launch.call_deferred(_pop.get_meta("gift"), from)
-		_pop.queue_free()
+		var gone := _pop
 		_pop = null
+		if now or DisplayServer.get_name() == "headless":
+			gone.queue_free()
+			return
+		gone.mouse_behavior_recursive = MOUSE_BEHAVIOR_DISABLED
+		gone.mouse_filter = MOUSE_FILTER_IGNORE
+		var t := gone.create_tween()
+		t.tween_property(gone, "modulate:a", 0.0, 0.11)
+		t.parallel().tween_property(gone.get_child(0), "scale", (gone.get_child(0) as Control).scale * 0.94, 0.11)
+		t.tween_callback(gone.queue_free)
 
 
 ## So tren thanh chua cong phan sap bay toi.
@@ -182,14 +312,31 @@ func _hold(what: Dictionary) -> void:
 
 func _count_coins() -> void:
 	for k: String in _coins:
-		var have := Progress.iron if k == "iron" else Meta.gems()
-		(_coins[k] as Label).text = str(maxi(0, have - int(pending.get(k, 0)))) + (" +" if k == "gems" else "")
+		var goal := maxi(0, (Progress.iron if k == "iron" else Meta.gems()) - int(pending.get(k, 0)))
+		var was: int = _shown.get(k, goal)
+		if _runs.has(k):
+			(_runs[k] as Tween).kill()
+			_runs.erase(k)
+		_say_coin(was if DisplayServer.get_name() != "headless" else goal, k)
+		if _shown[k] != goal:
+			_runs[k] = create_tween()
+			(_runs[k] as Tween).tween_method(_say_coin.bind(k), was, goal, 0.40).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func _say_coin(n: int, k: String) -> void:
+	_shown[k] = n
+	if is_instance_valid(_coins.get(k)):
+		(_coins[k] as Label).text = UiKit.coin(n)
 
 
 ## Cho tung mon bay vao o cua no; `from`: cho xuat phat cua tung mon, thieu thi tu giua man hinh.
 func _launch(what: Dictionary, from: Dictionary) -> void:
 	await get_tree().process_frame
+	if not is_inside_tree():                 # da roi sang canh khac
+		return
 	await get_tree().process_frame
+	if not is_inside_tree():
+		return
 	var mid := get_viewport_rect().size * Vector2(0.5, 0.52)
 	for k: String in what:
 		var many := typeof(what[k]) in [TYPE_INT, TYPE_FLOAT]
@@ -207,18 +354,23 @@ func _launch(what: Dictionary, from: Dictionary) -> void:
 
 
 func _popup() -> VBoxContainer:
-	_close_pop()
+	var fresh := _pop == null
+	_hush()
+	_drop(true)
 	var shade := ColorRect.new()
-	shade.color = Color(0.04, 0.03, 0.04, 0.75)
+	shade.color = Color(0.04, 0.03, 0.04, 0.80)
 	shade.set_anchors_preset(PRESET_FULL_RECT)
 	shade.gui_input.connect(func(e: InputEvent) -> void:
-		if e is InputEventMouseButton and e.pressed:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and Time.get_ticks_msec() - _born > 300:
 			_close_pop())
 	add_child(shade)
 	move_child(fly, -1)
 	_pop = shade
+	if fresh:
+		_born = Time.get_ticks_msec()
 	var center := CenterContainer.new()
 	center.set_anchors_preset(PRESET_FULL_RECT)
+	center.offset_top = UiKit.safe_top(self)
 	center.mouse_filter = MOUSE_FILTER_IGNORE
 	shade.add_child(center)
 	var box := UiKit.panel("window")
@@ -228,7 +380,40 @@ func _popup() -> VBoxContainer:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 24)
 	box.add_child(v)
+	var look := {"k": 1.0}
+	var fit := func() -> void:           # bang cao hon man thi thu nho lai cho vua, khong bao gio mat nut
+		UiKit.squeeze(center, box, shade.size.y - center.offset_top + center.offset_bottom, look.k)
+	center.resized.connect(fit)
+	box.resized.connect(fit)
+	if fresh and DisplayServer.get_name() != "headless":
+		shade.modulate.a = 0.0
+		look.k = 0.86
+		var t := shade.create_tween().set_parallel()
+		t.tween_property(shade, "modulate:a", 1.0, 0.10)
+		t.tween_method(func(k: float) -> void:
+			look.k = k
+			fit.call(), 0.86, 1.0, 0.20).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_corner.call_deferred(box, v)
 	return v
+
+
+## Nut dong o goc bang, tru khi bang da co nut thoat rieng hoac chi la loi bao dang doi canh.
+func _corner(box: Control, v: Control) -> void:
+	if not is_instance_valid(v) or not is_instance_valid(box):
+		return
+	var all := v.find_children("*", "Button", true, false)
+	var going := v.get_child_count() == 1 and v.get_child(0) is Label and (v.get_child(0) as Label).text.ends_with("…")
+	if going or all.any(func(b: Button) -> bool: return b.text in ["Đóng", "Thôi", "Để sau", "Lấy", "Chơi tiếp"]):
+		return
+	var hold := Control.new()
+	hold.mouse_filter = MOUSE_FILTER_IGNORE
+	box.add_child(hold)
+	var x := UiKit.round_button("close", _close_pop, 108.0)
+	x.name = "Shut"
+	hold.add_child(x)
+	var put := func() -> void: x.position = Vector2(hold.size.x - 16.0, -92.0)
+	hold.resized.connect(put)
+	put.call()
 
 
 # --- sanh
@@ -252,42 +437,68 @@ func _player_bar(top: float) -> void:
 	gear.position = Vector2(wide - 136, top + 20)
 	_root.add_child(gear)
 	gear.size = Vector2(116, 116)
-	var row := _purse(196)
-	row.set_anchors_preset(PRESET_TOP_LEFT)
-	_root.add_child(row)
-	row.position = Vector2(wide - 150 - row.get_combined_minimum_size().x, top + 39)
-	row.resized.connect(func() -> void: row.position.x = wide - 150 - row.size.x)
+	_seat(_purse(), 148.0, top + 39)
 	profile.box(Rect2(20, top + 20, 344, 116))
 	spots["xp"] = _root.find_child("Me", false, false)
 
 
-func _purse(wide: float) -> HBoxContainer:
+## Sat va Pha Le: vien toi don gian, hinh, so; Pha Le co dau cong de toi cho nap.
+func _purse() -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	for p: Array in [["icon_iron", str(Progress.iron)], ["relic/gem", str(Meta.gems())]]:
-		var pill := UiKit.panel("pill")
-		pill.custom_minimum_size = Vector2(wide, 78)
+	row.add_theme_constant_override("separation", 10)
+	for kind: String in ["iron", "gems"]:
+		var gem := kind == "gems"
+		var pill := PanelContainer.new()
+		var skin := UiKit.box(Color(0.06, 0.05, 0.06, 0.92), 39, 3, UiKit.BRONZE if not gem else Color(UiKit.TEAL, 0.75))
+		skin.content_margin_left = 12
+		skin.content_margin_right = 20 if not gem else 8
+		skin.content_margin_top = 6
+		skin.content_margin_bottom = 6
+		pill.add_theme_stylebox_override("panel", skin)
+		pill.custom_minimum_size = Vector2(176 if not gem else 206, 78)
+		pill.mouse_filter = MOUSE_FILTER_IGNORE
 		row.add_child(pill)
-		var in_pill := HBoxContainer.new()
-		in_pill.alignment = BoxContainer.ALIGNMENT_CENTER
-		in_pill.add_theme_constant_override("separation", 4)
-		pill.add_child(in_pill)
-		in_pill.add_child(UiKit.icon(p[0], 44))
-		var n := UiKit.label(p[1], 32, UiKit.BONE, true)
-		var kind := "iron" if p[0] == "icon_iron" else "gems"
-		spots[kind] = pill
-		_coins[kind] = n
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 8)
+		line.mouse_filter = MOUSE_FILTER_IGNORE
+		pill.add_child(line)
+		line.add_child(UiKit.icon("icon_iron" if not gem else "relic/gem", 54))
+		var n := UiKit.label("", 36, UiKit.BONE, true)
+		n.size_flags_horizontal = SIZE_EXPAND_FILL
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		n.size_flags_vertical = SIZE_FILL
-		in_pill.add_child(n)
-		if p[0] == "relic/gem":              # bam vao Pha Le la toi Kho bau
-			n.text += " +"
-			n.add_theme_color_override("font_color", UiKit.TEAL)
-			pill.mouse_filter = MOUSE_FILTER_STOP
-			pill.gui_input.connect(func(e: InputEvent) -> void:
-				if e is InputEventMouseButton and e.pressed and screen != "treasury":
+		line.add_child(n)
+		spots[kind] = pill
+		_coins[kind] = n
+		if gem:
+			var plus := Control.new()
+			plus.custom_minimum_size = Vector2(54, 54)
+			plus.size_flags_vertical = SIZE_SHRINK_CENTER
+			plus.mouse_filter = MOUSE_FILTER_IGNORE
+			plus.draw.connect(func() -> void:
+				plus.draw_circle(Vector2(27, 27), 27, UiKit.TEAL)
+				plus.draw_rect(Rect2(23, 12, 8, 30), UiKit.INK)
+				plus.draw_rect(Rect2(12, 23, 30, 8), UiKit.INK))
+			line.add_child(plus)
+			var hit := Button.new()          # ca o la nut toi cho nap
+			hit.name = "Gems_plus"
+			hit.focus_mode = FOCUS_NONE
+			for state: String in ["normal", "hover", "pressed"]:
+				hit.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+			hit.pressed.connect(func() -> void:
+				if screen != "treasury":
 					Sfx.play("tap")
 					show_screen("treasury"))
+			var room := Control.new()        # vung bam cao hon vien de ngon tay khong truot
+			room.mouse_filter = MOUSE_FILTER_IGNORE
+			pill.add_child(room)
+			room.add_child(hit)
+			hit.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+			hit.offset_left = -12
+			hit.offset_right = 8
+			hit.offset_top = -20
+			hit.offset_bottom = 20
 	_count_coins()
 	return row
 
@@ -300,9 +511,10 @@ func dot(on: Control, n: int) -> void:
 	c.mouse_filter = MOUSE_FILTER_IGNORE
 	c.set_anchors_preset(PRESET_TOP_RIGHT)
 	c.draw.connect(func() -> void:
-		c.draw_circle(Vector2(-22, 20), 27, UiKit.INK)
-		c.draw_circle(Vector2(-22, 20), 22, UiKit.RED)
-		c.draw_string(UiKit.bold(), Vector2(-44, 32), str(n), HORIZONTAL_ALIGNMENT_CENTER, 44, 32, Color.WHITE))
+		var text := str(n) if n < 100 else "99+"
+		c.draw_circle(Vector2(-20, 18), 28, UiKit.INK)
+		c.draw_circle(Vector2(-20, 18), 23, UiKit.RED)
+		c.draw_string(UiKit.bold(), Vector2(-46, 28), text, HORIZONTAL_ALIGNMENT_CENTER, 52, 28 if n < 100 else 22, Color.WHITE))
 	on.add_child(c)
 
 
@@ -323,6 +535,7 @@ func badge(on: Control, text: String, tone: Color) -> void:
 ## Trang cuon duoc duoi thanh tren; `fixed` la phan dung yen o dau trang.
 func _scroll(fixed: Control = null) -> VBoxContainer:
 	var v := _column(206, 20)
+	(v.get_parent() as MarginContainer).add_theme_constant_override("margin_bottom", 0)      # danh sach chay toi mep man, khong bi cat ngang giua chung
 	if fixed:
 		v.add_child(fixed)
 	var s := ScrollContainer.new()
@@ -334,8 +547,22 @@ func _scroll(fixed: Control = null) -> VBoxContainer:
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 18)
-	s.add_child(list)
-	list.child_entered_tree.connect(func(n: Node) -> void: _let_through.call_deferred(n))
+	var tail := MarginContainer.new()        # cho tho o cuoi danh sach
+	tail.add_theme_constant_override("margin_bottom", 56)
+	tail.size_flags_horizontal = SIZE_EXPAND_FILL
+	tail.mouse_filter = MOUSE_FILTER_PASS
+	s.add_child(tail)
+	tail.add_child(list)
+	list.child_entered_tree.connect(func(n: Node) -> void:
+		_let_through.call_deferred(n)
+		_enter(n))
+	_list = s
+	if _keep > 0:                            # vua mua xong thi dung nguyen cho dang xem
+		var want := _keep
+		var until := Time.get_ticks_msec() + 120
+		s.get_v_scroll_bar().changed.connect(func() -> void:
+			if Time.get_ticks_msec() < until:
+				s.scroll_vertical = want)
 	return list
 
 
@@ -350,9 +577,9 @@ func _let_through(n: Node) -> void:
 
 ## Vao tran: man n, hoac 0 la vo tan.
 func _play(n: int, mode := "") -> void:
-	_popup().add_child(UiKit.center(UiKit.label("Đang ra sân…", 60, UiKit.AMBER, true)))
-	for k in 2:                          # cho chu hien len roi moi tai canh
-		await get_tree().process_frame
+	if _going:                           # bam dup thi chi vao mot lan
+		return
+	_going = true
 	var flail := load("res://game/flail/flail.gd") as GDScript
 	flail.current = n
 	flail.hard = _hard and n > 0
@@ -360,7 +587,10 @@ func _play(n: int, mode := "") -> void:
 	if mode != "":
 		_take.clear()
 	flail.take = _take.duplicate()
-	Veil.go(FLAIL)
+	if n > 0:
+		Veil.go(FLAIL, "MÀN %d%s" % [n, " KHÓ" if flail.hard else ""], Campaign.levels()[n - 1].title)
+	else:
+		Veil.go(FLAIL, {"daily": "THỬ THÁCH NGÀY", "hunt": "SĂN TRÙM"}.get(mode, "VÔ TẬN"))
 
 
 func _next_level() -> int:
@@ -385,11 +615,14 @@ func _map() -> void:
 		var b := Button.new()
 		b.name = "Region_%d" % r
 		b.focus_mode = FOCUS_NONE
-		b.disabled = not open
-		for state: String in ["normal", "hover", "pressed", "disabled"]:
+		UiKit.springy(b, 0.97)
+		for state: String in ["normal", "hover", "pressed"]:
 			var f := UiKit.box(Color(UiKit.INK, 0.90 if state != "pressed" else 1.0), 40, 5, Color(d.tone if open else UiKit.MUTED, 1.0 if r == here else 0.7))
 			b.add_theme_stylebox_override(state, f)
 		b.pressed.connect(func() -> void:
+			if not open:
+				toast("Qua màn %d để mở %s" % [r * 5, d.name])
+				return
 			Sfx.play("tap")
 			_region = r
 			show_screen("chapter"))
@@ -399,6 +632,12 @@ func _map() -> void:
 		node.position = Vector2(14, 12)
 		node.size = Vector2(128, 128)
 		b.add_child(node)
+		if open:
+			var no := UiKit.outline(UiKit.center(UiKit.label(str(r + 1), 50, UiKit.BONE, true)), 12)
+			no.position = Vector2(14, 12)
+			no.size = Vector2(128, 128)
+			no.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			b.add_child(no)
 		var name_of := UiKit.label(d.name, 44, d.tone if open else UiKit.MUTED, true)
 		name_of.position = Vector2(156, 14)
 		b.add_child(name_of)
@@ -414,7 +653,7 @@ func _map() -> void:
 # --- mot vung: nam man tren con duong, trum o cuoi
 func _spot(i: int) -> Vector2:
 	var s := get_viewport_rect().size
-	return Vector2(s.x * [0.32, 0.66, 0.34, 0.66, 0.50][i], lerpf(s.y - 330.0, UiKit.safe_top(self) + (600.0 if Campaign.hard_open(_region) else 460.0), i / 4.0))
+	return Vector2(s.x * [0.30, 0.70, 0.28, 0.75, 0.45][i], lerpf(s.y - 330.0, UiKit.safe_top(self) + (600.0 if Campaign.hard_open(_region) else 460.0), i / 4.0))
 
 
 func _chapter_screen() -> void:
@@ -430,19 +669,16 @@ func _chapter_screen() -> void:
 	_root.add_child(path)
 	_hard = _hard and Campaign.hard_open(_region)
 	_header("%d · %s" % [_region + 1, d.name], "map")
-	var note := UiKit.center(UiKit.label("%s   ·   %d / 15 sao" % [d.text, Meta.region_stars(_region, _hard)], 34, UiKit.BONE, true))
-	note.add_theme_constant_override("outline_size", 14)
-	note.add_theme_color_override("font_outline_color", UiKit.INK)
+	var note := UiKit.outline(UiKit.center(UiKit.label("%s   ·   %d / 15 sao" % [d.text, Meta.region_stars(_region, _hard)], 34, UiKit.BONE, true)))
 	note.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
 	note.offset_top = UiKit.safe_top(self) + 200
 	_root.add_child(note)
 	if Campaign.hard_open(_region):
 		for o: Array in [["Thường", false], ["Khó", true]]:
-			var b := UiKit.button(o[0], func() -> void:
+			var b := UiKit.tab(o[0], func() -> void:
 				_hard = o[1]
 				show_screen("chapter"), _hard == o[1])
 			b.name = "Mode_%s" % o[1]
-			b.add_theme_font_size_override("font_size", 36)
 			var half := get_viewport_rect().size.x * 0.5
 			_place(b, Rect2(half + (10 if o[1] else -270), UiKit.safe_top(self) + 256, 260, 104))
 		if _hard:
@@ -455,7 +691,7 @@ func _chapter_screen() -> void:
 		var to := _region + side
 		if to < 0 or to >= Campaign.REGIONS.size() or not Progress.war_open(to * 5 + 1):
 			continue
-		var b := UiKit.round_button("back" if side < 0 else "forward", func() -> void:
+		var b := UiKit.round_button("back" if side < 0 else "next", func() -> void:
 			_region = to
 			show_screen("chapter"))
 		b.position = Vector2(24 if side < 0 else size.x - 140, size.y - 150)
@@ -479,10 +715,12 @@ func _level_node(i: int, n: int) -> void:
 	b.stretch_mode = TextureButton.STRETCH_SCALE
 	b.size = pic.get_size() * k
 	b.position = _spot(i) - Vector2(b.size.x * 0.5, axis * k)
-	b.disabled = not open
-	b.button_down.connect(func() -> void: b.modulate = Color(0.75, 0.75, 0.75))
-	b.button_up.connect(func() -> void: b.modulate = Color.WHITE)
+	b.name = "Level_%d" % n
+	UiKit.springy(b, 0.92)
 	b.pressed.connect(func() -> void:
+		if not open:
+			toast("Thắng màn %d%s trước đã" % [n - 1, " Khó" if _hard else ""])
+			return
 		Sfx.play("tap")
 		_open_level(n))
 	_root.add_child(b)
@@ -498,8 +736,9 @@ func _level_node(i: int, n: int) -> void:
 			for j in 3:
 				UiKit.star(b, Vector2(b.size.x * 0.5 + (j - 1) * 54, y), 26, j < got)
 		var x := b.size.x * 0.5 - 260
+		var wide := maxf(f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x, f.get_string_size(job, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x) + 44.0
+		b.draw_style_box(UiKit.box(Color(UiKit.INK, 0.74), 20), Rect2(b.size.x * 0.5 - wide * 0.5, y + 34, wide, 94))      # nen toi de chu khong chim vao tranh
 		for o: Array in [[title, 36, 74, UiKit.BONE if open else UiKit.MUTED], [job, 32, 114, Campaign.REGIONS[_region].tone if open else UiKit.MUTED]]:
-			b.draw_string_outline(f, Vector2(x, y + o[2]), o[0], HORIZONTAL_ALIGNMENT_CENTER, 520, o[1], 14, UiKit.INK)
 			b.draw_string(f, Vector2(x, y + o[2]), o[0], HORIZONTAL_ALIGNMENT_CENTER, 520, o[1], o[3]))
 	if (n == _next_level() and not _hard or _hard and got == 0) and open:
 		var p := UiKit.pointer(84)
@@ -528,23 +767,25 @@ func _open_level(n: int) -> void:
 	pv.add_child(UiKit.center(UiKit.label("%s: %s" % [job[0], job[1].to_lower() if n % 5 else "hạ " + String(GameData.enemies()[Campaign.BOSSES[n / 5 - 1]].name)], 38, UiKit.TEAL, true)))
 	pv.add_child(UiKit.center(UiKit.label(level.tip, 34)))
 	if _hard:
-		pv.add_child(UiKit.center(UiKit.label("Lính đông, trâu và nhanh hơn. Thắng lần đầu: 2 Lõi rèn. Đủ 3 sao: 5 Pha Lê.", 32, UiKit.AMBER)))
+		pv.add_child(UiKit.center(UiKit.label("Lính đông, nhiều máu và nhanh hơn. Thắng lần đầu: 2 %s. Đủ 3 sao: 5 Pha Lê." % Meta.NAMES.core, 32, UiKit.AMBER)))
 	v.add_child(p)
-	var row := HFlowContainer.new()
-	row.alignment = FlowContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("h_separation", 6)
-	row.add_theme_constant_override("v_separation", 4)
-	for id: String in Campaign.cast(n):
+	var row: HBoxContainer = pages.row()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 6)
+	var cast := Campaign.cast(n)
+	var wide := minf(200.0, 806.0 / cast.size() - 6.0)      # dong linh luon nam gon mot hang; dong qua thi bo ten
+	for id: String in cast:
 		var look: Dictionary = View.LOOKS.get(id, {})
 		var type: Dictionary = types[look.get("like", id)]
 		var c := VBoxContainer.new()
 		c.add_theme_constant_override("separation", 0)
-		var pic := UiKit.slot("foe_" + (id if look.has("like") else String(type.model).get_file()), 124)
+		var pic := UiKit.slot("foe_" + (id if look.has("like") else String(type.model).get_file()), minf(124.0, wide))
 		pic.size_flags_horizontal = SIZE_SHRINK_CENTER
 		c.add_child(pic)
-		var t := UiKit.center(UiKit.label(look.get("name", type.name), 28, UiKit.MUTED))
-		t.custom_minimum_size.x = 152
-		c.add_child(t)
+		if cast.size() <= 5:
+			var t := UiKit.center(UiKit.label(look.get("name", type.name), 28, UiKit.MUTED))
+			t.custom_minimum_size.x = wide
+			c.add_child(t)
 		row.add_child(c)
 	v.add_child(row)
 	for g: String in ["Thắng màn", "Còn từ %d máu" % Campaign.strong(Campaign.LIFE + int(Campaign.kit().get("life", 0))), level.goal.text]:
@@ -556,19 +797,35 @@ func _open_level(n: int) -> void:
 		gt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		line.add_child(gt)
 		v.add_child(line)
-	v.add_child(_pack())
-	v.add_child(UiKit.button("VÀO TRẬN", _play.bind(n), true))
-	v.add_child(UiKit.button("Đóng", _close_pop, false))
+	_equip(v)
+	v.add_child(_go(n))
 
 
 func _open_endless() -> void:
 	_hard = false
 	var v := _popup()
 	v.add_child(UiKit.center(UiKit.label("VÔ TẬN", 66, UiKit.AMBER, true)))
-	v.add_child(UiKit.center(UiKit.label("Cứ 5 đợt gặp một trùm, hạ xong thì sang vùng đất khác.\nKỷ lục: đợt %d" % int(Progress.war.best), 40)))
-	v.add_child(_pack())
-	v.add_child(UiKit.button("VÀO TRẬN", _play.bind(0), true))
-	v.add_child(UiKit.button("Đóng", _close_pop, false))
+	v.add_child(UiKit.center(UiKit.label("Cứ 5 đợt có một trùm, hạ trùm thì sang vùng mới\nKỷ lục: đợt %d" % int(Progress.war.best), 40)))
+	_equip(v)
+	v.add_child(_go(0))
+
+
+func _go(n: int) -> Button:
+	var b := UiKit.button("VÀO TRẬN", _play.bind(n), true)
+	b.name = "Go"
+	b.custom_minimum_size.y = 148
+	b.add_theme_font_size_override("font_size", 60)
+	Juice.shine.call_deferred(b)
+	return b
+
+
+## Do mang theo; nguoi moi chua co gi va chua mua noi gi thi khong bay ra cho roi.
+func _equip(v: Container) -> void:
+	var row := _pack()
+	if Meta.GOODS.keys().all(func(id: String) -> bool: return Meta.stock(id) == 0 and Progress.iron < int(Meta.GOODS[id][3])):
+		row.free()
+		return
+	v.add_child(row)
 
 
 ## Hang chon do dung mot lan. Het hang thi bam la mua luon mot mon.
@@ -605,13 +862,13 @@ func _workshop() -> void:
 	_root.add_child(UiKit.picture("bg_workshop", 0.25))
 	_header("Xưởng", "home")
 	var v := _scroll(pages.tabs([["workshop", "Búa"], ["relics", "Di vật"]], "workshop"))
-	var arms := UiKit.panel("hint")
+	var arms: PanelContainer = pages.plate(UiKit.AMBER, 0.5)
 	v.add_child(arms)
 	var av := VBoxContainer.new()
 	av.add_theme_constant_override("separation", 8)
 	arms.add_child(av)
 	var using := Campaign.weapon()
-	av.add_child(UiKit.label("Đầu búa: %s" % Campaign.WEAPONS[using].name, 40, UiKit.TEAL, true))
+	av.add_child(UiKit.label(Campaign.WEAPONS[using].name, 40, UiKit.TEAL, true))
 	av.add_child(vault._wrap(Campaign.WEAPONS[using].text, 32, UiKit.MUTED))
 	var plus := Meta.Crew.plus_text(Campaign.WEAPONS[using])
 	if plus != "":
@@ -641,31 +898,45 @@ func _forge(id: String) -> Control:
 	t.size_flags_vertical = SIZE_SHRINK_CENTER
 	r.add_child(t)
 	t.add_child(UiKit.label("Rèn cấp %d / %d" % [n, Meta.Crew.FORGE_MAX], 38, UiKit.AMBER, true))
-	var note := UiKit.label("Sức đập +%d" % n if n > 0 else "+1 sức đập mỗi cấp", 30, UiKit.BONE)
+	var note := UiKit.label("Sức đập +%d" % n if n > 0 else "+1 sức đập mỗi cấp", 32, UiKit.BONE)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.add_child(note)
-	t.add_child(UiKit.label("Lõi rèn: có %d%s" % [Meta.Crew.cores(), "" if p.is_empty() else ", cần %d" % p[1]], 30, UiKit.MUTED))
-	var c := VBoxContainer.new()
-	c.size_flags_vertical = SIZE_SHRINK_CENTER
-	r.add_child(c)
-	var b: Button = pages.small("Tối đa" if p.is_empty() else str(p[0]), func() -> void:
-		if Meta.Crew.forge(id):
-			Sfx.play("plate")
-			Sfx.play("repair")
-			show_screen("workshop"), not p.is_empty() and Progress.iron >= p[0] and Meta.Crew.cores() >= p[1], "" if p.is_empty() else "iron")
-	b.name = "Forge"
-	c.add_child(b)
-	if not p.is_empty() and Meta.Crew.cores() < p[1]:
-		var more: Button = pages.small("%d lõi: %d" % Meta.CORE_PACK, func() -> void:
-			if Meta.core_buy():
-				Sfx.play("coin")
-				show_screen("workshop")
-			else:
-				vault.short(Meta.CORE_PACK[1]), true, "gems")
-		more.name = "Core"
-		more.custom_minimum_size.x = 280
-		c.add_child(more)
+	var short: bool = not p.is_empty() and Meta.Crew.cores() < p[1]
+	t.add_child(UiKit.label("%s: %d" % [Meta.NAMES.core, Meta.Crew.cores()] if p.is_empty() else "%s: %d / %d" % [Meta.NAMES.core, Meta.Crew.cores(), p[1]], 32, UiKit.RED if short else UiKit.MUTED, true))
+	var b: Button
+	if short:
+		b = pages.small("Mua Lõi", _sell_core, false)
+		b.disabled = false
+		b.name = "Core"
+	else:
+		b = pages.small("Tối đa" if p.is_empty() else UiKit.num(p[0]), func() -> void:
+			if Meta.Crew.forge(id):
+				Sfx.play("plate")
+				Sfx.play("repair")
+				show_screen("workshop"), not p.is_empty() and Progress.iron >= p[0], "" if p.is_empty() else "iron")
+		b.name = "Forge"
+		if not p.is_empty() and b.disabled:
+			excuse(b, "Còn thiếu %s Sắt" % UiKit.num(p[0] - Progress.iron))
+	b.custom_minimum_size.x = 218
+	b.size_flags_vertical = SIZE_SHRINK_CENTER
+	r.add_child(b)
 	return box
+
+
+func _sell_core() -> void:
+	var v := _popup()
+	v.add_child(UiKit.icon("shop/core", 240))
+	v.add_child(UiKit.center(UiKit.label("%d %s" % [Meta.CORE_PACK[0], Meta.NAMES.core], 60, UiKit.AMBER, true)))
+	v.add_child(UiKit.center(UiKit.label("Cũng có thưởng ở màn Khó, Thử thách ngày và Săn trùm", 36)))
+	var b := UiKit.button(str(Meta.CORE_PACK[1]), func() -> void:
+		if Meta.core_buy():
+			show_screen("workshop")
+			pages.reward({"core": Meta.CORE_PACK[0]})
+		else:
+			vault.short(Meta.CORE_PACK[1]), true)
+	UiKit.face(b, UiKit.tex("relic/gem"), 64.0)
+	b.name = "Buy_core"
+	v.add_child(b)
 
 
 func _arm(id: String, using: bool) -> Control:
@@ -677,6 +948,9 @@ func _arm(id: String, using: bool) -> Control:
 	b.focus_mode = FOCUS_NONE
 	var sold: bool = not open and Campaign.WEAPONS[id].has("gems")
 	b.disabled = not open and not sold
+	UiKit.springy(b)
+	if b.disabled:
+		excuse(b, "%s: %s" % [Campaign.WEAPONS[id].name, Campaign.how(id)])
 	b.custom_minimum_size = Vector2(176, 160)
 	b.size_flags_horizontal = SIZE_SHRINK_CENTER
 	var frame := UiKit.box(Color(UiKit.INK, 0.75), 24, 8 if using else 3, UiKit.AMBER if using else Color(UiKit.MUTED, 0.5))
@@ -723,7 +997,6 @@ func _sell_arm(id: String) -> void:
 	v.add_child(b)
 	if Shop.first_open():
 		v.add_child(UiKit.button("Hoặc nhận ở quà nạp lần đầu", vault.first))
-	v.add_child(UiKit.button("Đóng", _close_pop, false))
 
 
 ## "Sức đập 38 → 42" cua nhan vat dang dung.
@@ -740,10 +1013,9 @@ func _upgrade_row(id: String) -> Control:
 	var d: Dictionary = Campaign.UPGRADES[id]
 	var level := int(Progress.war.up.get(id, 0))
 	var price := Campaign.price(id, level)
-	var box := UiKit.panel("row")
-	box.custom_minimum_size.y = 190
+	var box: PanelContainer = pages.plate()
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 30)
+	row.add_theme_constant_override("separation", 24)
 	box.add_child(row)
 	row.add_child(UiKit.icon(d.icon if "/" in d.icon else "icon_" + d.icon, 100))
 	var v := VBoxContainer.new()
@@ -760,36 +1032,81 @@ func _upgrade_row(id: String) -> Control:
 		for i in d.prices.size():
 			pips.draw_texture_rect(UiKit.sheet("pip_on" if i < level else "pip_off"), Rect2(i * 84, 6, 78, 35), false))
 	v.add_child(pips)
-	var b := UiKit.button("Tối đa" if price < 0 else str(price), func() -> void:
+	var b: Button = pages.small("Tối đa" if price < 0 else UiKit.num(price), func() -> void:
 		if Progress.war_buy(id, price):
 			Sfx.play("repair")
-			show_screen("workshop"), price >= 0 and Progress.iron >= price)
-	b.custom_minimum_size = Vector2(218, 112)
-	b.add_theme_font_size_override("font_size", 36)
-	if price >= 0:
-		UiKit.face(b, UiKit.tex("icon_iron"), 52.0, 10)
+			show_screen("workshop")
+			_cheer("Buy_" + id), price >= 0 and Progress.iron >= price, "iron" if price >= 0 else "")
+	b.custom_minimum_size.x = 218
 	b.size_flags_vertical = SIZE_SHRINK_CENTER
-	b.disabled = price < 0 or Progress.iron < price
+	if price >= 0 and b.disabled:
+		excuse(b, "Còn thiếu %s Sắt" % UiKit.num(price - Progress.iron))
 	b.name = "Buy_" + id
 	row.add_child(b)
 	return box
 
 
+## Tia lua o hang vua nang cap.
+func _cheer(id: String) -> void:
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	var b := _root.find_child(id, true, false) as Control
+	if b:
+		Juice.burst(b, b.size * 0.5, "spark")
+
+
 # --- tuy chon
 func _settings() -> void:
-	_root.add_child(UiKit.picture("bg_lobby", 0.2))
-	_header("Tùy chọn", "home")
-	var v := _column(320, 30)
-	for o: Array in [["music", "Nhạc nền", "music"], ["sound", "Âm thanh", "sound"], ["shake", "Rung và lắc màn hình", "vibrate"]]:
-		v.add_child(UiKit.switch_row(o[2], o[1], func() -> bool: return Progress.get(o[0]), func() -> void:
+	_root.add_child(UiKit.picture("bg_lobby", 0.35))
+	_header("Cài đặt", "home")
+	var v := _scroll()
+	pages.title(v, "Âm thanh và cảm giác")
+	for o: Array in [["music", "Nhạc nền", "music"], ["sound", "Âm thanh", "sound"], ["shake", "Rung", "vibrate"]]:
+		var b := UiKit.switch_row(o[2], o[1], func() -> bool: return Progress.get(o[0]), func() -> void:
 			Progress.set(o[0], not Progress.get(o[0]))
 			Progress.save()
-			Sfx.refresh_music()))
-	v.add_child(UiKit.button("Xem lại cốt truyện", func() -> void:
+			Sfx.refresh_music()
+			if o[0] == "shake" and Progress.shake:
+				Input.vibrate_handheld(60))
+		b.name = "Set_" + o[0]
+		v.add_child(b)
+	pages.title(v, "Đồ họa")
+	var r: HBoxContainer = pages.row()
+	v.add_child(r)
+	Gfx.current()
+	var best := 1 if OS.has_feature("mobile") else 0
+	for o: Array in [["Đẹp", best], ["Vừa", 2], ["Mượt", 3]]:
+		var b := UiKit.tab(o[0], func() -> void:
+			_paint(o[1]), Gfx.level == o[1] or o[1] == best and Gfx.level < 2)
+		b.name = "Gfx_%d" % o[1]
+		r.add_child(b)
+	v.add_child(UiKit.center(UiKit.label("Máy nóng hoặc giật thì chọn Mượt", 32, UiKit.MUTED)))
+	pages.title(v, "Khác")
+	var story := UiKit.button("Xem lại cốt truyện", func() -> void:
 		Progress.war.seen = Progress.war.seen.filter(func(id: String) -> bool: return id.begins_with("foe_"))
 		Progress.save()
-		var pv := _popup()
-		pv.add_child(UiKit.center(UiKit.label("Các cảnh truyện sẽ hiện lại khi bạn vào màn.", 42)))
-		pv.add_child(UiKit.button("Đóng", _close_pop, true)), false))
-	_space(v)
-	v.add_child(UiKit.center(UiKit.label("CHAINFALL %s\nĐối thủ ở Đấu trường và tên trên bảng xếp hạng do máy tạo.\nTiến trình lưu trên máy này." % Updater.label(), 34, UiKit.MUTED)))
+		toast("Cốt truyện sẽ hiện lại khi vào màn"))
+	story.name = "Story"
+	v.add_child(story)
+	var info := pages.plate() as PanelContainer
+	v.add_child(info)
+	var iv := VBoxContainer.new()
+	iv.add_theme_constant_override("separation", 12)
+	info.add_child(iv)
+	for o: Array in [["Phiên bản", Updater.label()], ["Tiến trình", "Lưu trên máy này"], ["Đối thủ Đấu hạng", "Do máy điều khiển"]]:
+		var line: HBoxContainer = pages.row()
+		iv.add_child(line)
+		var a := UiKit.label(o[0], 32, UiKit.MUTED)
+		a.size_flags_horizontal = SIZE_EXPAND_FILL
+		line.add_child(a)
+		line.add_child(UiKit.label(o[1], 32, UiKit.BONE, true))
+
+
+## Chon muc do hoa va nho lai; tran sau dung muc nay.
+func _paint(level: int) -> void:
+	Gfx.level = level
+	var f := FileAccess.open(Gfx.FILE, FileAccess.WRITE) if Progress.keep else null
+	if f:
+		f.store_string(str(level))
+	show_screen("settings")

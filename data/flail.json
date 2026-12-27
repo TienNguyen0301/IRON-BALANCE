@@ -264,43 +264,43 @@
  },
  "cards": {
   "area": {
-   "name": "Búa to",
-   "text": "Đầu búa to ra",
+   "name": "Búa To",
+   "text": "Đầu búa to thêm",
    "max": 2
   },
   "combo": {
-   "name": "Búa đôi",
-   "text": "Thêm một quả búa nữa",
+   "name": "Song Búa",
+   "text": "Thêm một quả búa",
    "max": 1
   },
   "chain": {
-   "name": "Xích dài",
+   "name": "Xích Dài",
    "text": "+60 tầm xích",
    "max": 2
   },
   "damage": {
-   "name": "Búa lửa",
-   "text": "Đập mạnh thì nổ lan",
+   "name": "Búa Lửa",
+   "text": "Đập mạnh là nổ lan",
    "max": 2
   },
   "ready": {
-   "name": "Xích gai",
-   "text": "Dây xích quét cũng đau",
+   "name": "Xích Gai",
+   "text": "Dây xích quét trúng cũng làm mất máu",
    "max": 2
   },
   "cool": {
-   "name": "Dầu máy",
-   "text": "Búa giữ đà lâu, An chạy nhanh hơn",
+   "name": "Gió Lốc",
+   "text": "Búa giữ đà lâu, chạy nhanh hơn",
    "max": 1
   },
   "gate": {
-   "name": "Băng bó",
+   "name": "Băng Bó",
    "text": "Hồi 200 máu",
    "max": 9
   },
   "repair": {
-   "name": "Nộ khí",
-   "text": "Nộ đầy nhanh hơn hẳn",
+   "name": "Nộ Khí",
+   "text": "Nộ đầy nhanh gấp rưỡi",
    "max": 1
   }
  }

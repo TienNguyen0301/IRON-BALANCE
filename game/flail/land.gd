@@ -140,9 +140,11 @@ func struck(was: Vector2, now: Vector2) -> Vector2:
 func _keep_cells(p: Vector2, r: float) -> Vector2:
 	if code(cell(p)) != 0:
 		p = _nearest(p)
-	for i in 2:
+	for i in 3:                          # o gan nhat truoc: mat phang truoc goc, de truot doc tuong khong vap o mep ghep hai o
 		var a := cell(p - Vector2(r, r))
 		var b := cell(p + Vector2(r, r))
+		var near := r * r
+		var to := p
 		for y in range(a.y, b.y + 1):
 			for x in range(a.x, b.x + 1):
 				if code(Vector2i(x, y)) == 0:
@@ -150,8 +152,12 @@ func _keep_cells(p: Vector2, r: float) -> Vector2:
 				var mid := centre(Vector2i(x, y))
 				var q := p.clamp(mid - Vector2.ONE * Maps.CELL * 0.5, mid + Vector2.ONE * Maps.CELL * 0.5)
 				var d := p - q
-				if d.length_squared() < r * r and d != Vector2.ZERO:
-					p = q + d.normalized() * r
+				if d.length_squared() < near - 0.00001 and d != Vector2.ZERO:
+					near = d.length_squared()
+					to = q + d.normalized() * r
+		if to == p:
+			break
+		p = to
 	return p
 
 
@@ -203,6 +209,22 @@ func _field(to: Vector2i) -> PackedInt32Array:
 func steps(a: Vector2, b: Vector2) -> int:
 	var c := cell(_keep_cells(a, 0.05))
 	return _field(cell(_keep_cells(b, 0.05)))[c.y * _wide + c.x]
+
+
+## Cho gan `near` nhat ma di toi duoc `to`.
+func reach_from(to: Vector2, near: Vector2) -> Vector2:
+	if _wide == 0:
+		return keep(near)
+	var field := _field(cell(_keep_cells(to, 0.05)))
+	var best := INF
+	var out := to
+	for i in field.size():
+		if field[i] < 9999:
+			var p := centre(Vector2i(i % _wide, i / _wide))
+			if p.distance_squared_to(near) < best:
+				best = p.distance_squared_to(near)
+				out = p
+	return out
 
 
 func _see(a: Vector2, b: Vector2) -> bool:
