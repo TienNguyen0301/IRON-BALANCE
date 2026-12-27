@@ -18,6 +18,10 @@ var _bar_fill: MeshInstance3D
 var _weight: Label3D
 var _height: float
 var _flash := 0.0
+var _lit := false
+var _glow := -1.0                       ## con sang bao lau; am = da tat duoc bao lau
+var _skins: Array = []                  ## [mat luoi, so mat, vat lieu goc, ban sang choi]
+static var _bright := {}                ## vat lieu goc -> ban sang choi, dung chung ca dam
 var _beast := false
 var _say: Label3D
 var _say_left := 0.0
@@ -48,6 +52,16 @@ func setup(e: BattleSim.Enemy, def: Dictionary, scene: PackedScene) -> void:
 	for b: String in (["LeftFrontLeg", "RightFrontLeg", "LeftBackLeg", "RightBackLeg", "Neck", "Tail"] if _beast else ["LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftUpperArm", "RightUpperArm", "Spine"]):
 		var i := _skeleton.find_bone(b)
 		_bones[b] = [i, _skeleton.get_bone_rest(i).basis.get_rotation_quaternion(), _skeleton.get_bone_global_rest(i).basis.get_rotation_quaternion()]
+	for m: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		for i in m.mesh.get_surface_count():
+			var own := m.get_active_material(i) as ShaderMaterial
+			if own == null or not own.shader.resource_path.ends_with("ib_painted.gdshader"):
+				continue
+			if not _bright.has(own):
+				var hot := own.duplicate() as ShaderMaterial
+				hot.set_shader_parameter("hit", 1.0)
+				_bright[own] = hot
+			_skins.append([m, i, own, _bright[own]])
 	var disc := MeshInstance3D.new()
 	var plane := CylinderMesh.new()
 	plane.top_radius = 0.62 if e.weight >= 3.0 else 0.45
@@ -152,6 +166,8 @@ func _after(cam: Basis, delta: float) -> void:
 	if _flash > 0.0:
 		_flash -= delta
 		_model.position.x = sin(_flash * 90.0) * 0.08
+	_glow -= delta
+	_light_up(_glow > 0.0)
 
 
 func _bend(bone: String, angle: float) -> void:
@@ -165,8 +181,19 @@ func say(text: String, seconds: float) -> void:
 	_say_left = seconds
 
 
+## Loe sang mot nhip khi trung don.
+func _light_up(on: bool) -> void:
+	if on == _lit:
+		return
+	_lit = on
+	for s: Array in _skins:
+		(s[0] as MeshInstance3D).set_surface_override_material(s[1], s[3] if on else null)
+
+
 func hurt() -> void:
 	_flash = 0.35
+	if _glow < -0.22:                    # nhieu bay danh don dap thi khong nhap nhay lien tuc
+		_glow = 0.1
 
 
 ## Bi dap bep roi tan bien. Khong mau me.

@@ -1,0 +1,41 @@
+{
+  "version": "0.5",
+  "generator": "ChatGPT image generation",
+  "planned": 3,
+  "completed": 3,
+  "assets": [
+    {
+      "id": "vfx/impacts",
+      "name_vi": "Đòn đánh: đất nứt, sóng chấn, nổ, chớp ngọc, vệt chém, cột đất",
+      "path": "vfx/impacts.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "dcc4183f8f4946d4c5a1f5d3b352a0057d90052360c95fc0d34e973e82809fe3",
+      "bytes": 1321837
+    },
+    {
+      "id": "vfx/projectiles",
+      "name_vi": "Đường đạn và phép: mũi tên, sao chổi, luồng gió, ấn bánh răng, cột sáng, tia lửa",
+      "path": "vfx/projectiles.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "3de1d3a8b1ae675c3bf94cd6d7aa8324a9959faa0a57c756ed1db2f0236d02d3",
+      "bytes": 816431
+    },
+    {
+      "id": "vfx/particles",
+      "name_vi": "Hạt bay: 3 cụm bụi khói, 2 mảnh đá, mảnh ván gỗ",
+      "path": "vfx/particles.png",
+      "status": "concept_ready",
+      "stage": "MVP",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "ffd5bf74172c0896c7b3827506f4a55267d59d19288e3ecb5cca61d1d5a6d87e",
+      "bytes": 1468346
+    }
+  ]
+}

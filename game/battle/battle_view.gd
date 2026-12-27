@@ -368,21 +368,23 @@ func _build_gate() -> void:
 
 func _make_dust() -> CPUParticles3D:
 	var d := CPUParticles3D.new()
-	var ball := SphereMesh.new()
-	ball.radius = 0.2
-	ball.height = 0.4
-	ball.radial_segments = 6
-	ball.rings = 3
+	var ball := QuadMesh.new()
+	ball.size = Vector2.ONE * 0.75
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_texture = load("res://assets/textures/vfx/puff_a.png")
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.billboard_keep_scale = true
 	ball.material = mat
 	d.mesh = ball
+	d.angle_min = -180.0
+	d.angle_max = 180.0
 	d.emitting = false
 	d.one_shot = true
 	d.explosiveness = 0.95
-	d.amount = 26
+	d.amount = 18
 	d.lifetime = 0.7
 	d.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 	d.emission_ring_axis = Vector3.UP
@@ -396,7 +398,7 @@ func _make_dust() -> CPUParticles3D:
 	d.gravity = Vector3(0, -5, 0)
 	d.scale_amount_min = 0.5
 	d.scale_amount_max = 1.5
-	d.color = Color(0.72, 0.64, 0.56, 0.75)
+	d.color = Color(1, 1, 1, 0.9)
 	var fade := Curve.new()
 	fade.add_point(Vector2(0, 1))
 	fade.add_point(Vector2(1, 0))
@@ -420,6 +422,8 @@ func popup(text: String, at: Vector3, color: Color, size := 150) -> void:
 	l.no_depth_test = true
 	l.font_size = size
 	l.outline_size = 44
+	l.render_priority = 12                # chu luon nam tren hieu ung
+	l.outline_render_priority = 11
 	l.pixel_size = 0.0065
 	l.modulate = color
 	l.outline_modulate = Color(0.1, 0.07, 0.06)

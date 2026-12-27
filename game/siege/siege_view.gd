@@ -4,6 +4,7 @@ extends BattleView
 
 const Sim := preload("res://game/siege/siege_sim.gd")
 const TrapView := preload("res://game/siege/trap_view.gd")
+const Fx := preload("res://game/siege/fx.gd")
 const PAD_X := 3.72
 
 var war: Sim
@@ -19,6 +20,8 @@ var _deck_glow: ShaderMaterial
 var _deck_ring: MeshInstance3D
 var _deck_up := 0.0
 var _link: Mesh
+var fx: Fx
+var _seals := {}                         ## be -> [an dang quay duoi long, lan dung]
 var _last := {}                          ## tieng -> luc phat gan nhat
 var _cages := {}                         ## id dich -> be dang nhot
 
@@ -39,8 +42,11 @@ func open(w: Sim) -> void:
 	_build_pads()
 	_build_decks()
 	_build_scenery()
-	for i in 6:
-		_dust.append(_make_dust())
+	fx = Fx.new()
+	add_child(fx)
+	fx.setup(camera)
+	fx.play("puff_a", Vector3(0, LANE_Y, z_of(6.0)), 0.02, 0.1)      # may nap san bo ve o khung hinh dau
+	fx.burst("dust", Vector3(0, -6, 0), 0.05)
 
 
 func pad_at(pad: int) -> Vector3:
@@ -220,14 +226,18 @@ func react(ev: Dictionary) -> void:
 		"placed":
 			traps[ev.pad] = new_trap(war.pads[ev.pad].kind, 1, ev.pad)
 			traps[ev.pad].pop()
-			puff(pad_at(ev.pad) + Vector3(0, 0.1, 0))
+			fx.burst("dust", pad_at(ev.pad) + Vector3(0, 0.1, 0), 1.1)
+			fx.play("shock", pad_at(ev.pad) + Vector3(0, 0.12, 0), 3.0, 0.35, {"way": Fx.FLAT})
 			_say("drop", 1.1)
 		"merged":
 			_refresh()
 			traps[ev.pad].pop(true)
-			flash("ring_teal", pad_at(ev.pad) + Vector3(0, 1.0, 0), 5.0, 0.45)
+			var foot := pad_at(ev.pad) + Vector3(0, 0.12, 0)
+			fx.play("beam", foot + Vector3(0, 0, 0.7), 2.6 + 0.3 * ev.level, 0.75, {"way": Fx.STAND, "start": 0.7, "hold": 0.4, "near": 1.4})
+			fx.play("seal", foot, 3.2, 0.7, {"way": Fx.FLAT, "spin": 2.5, "hold": 0.4, "near": 1.0})
+			fx.play("shock", foot, 3.8, 0.4, {"way": Fx.FLAT})
 			flash("star", pad_at(ev.pad) + Vector3(0, 1.4, 0), 3.4, 0.5)
-			popup("CẤP %d!" % ev.level, pad_at(ev.pad) + Vector3(0, 2.0, 0), AMBER, 130)
+			popup("CẤP %d!" % ev.level, pad_at(ev.pad) * Vector3(0.72, 1, 1) + Vector3(0, 2.0, 0), AMBER, 130)
 			_say("ready", 0.9 + 0.12 * ev.level, 0.0, 0)
 			shake(0.05)
 		"moved", "sold":
@@ -237,8 +247,8 @@ func react(ev: Dictionary) -> void:
 			_hit(ev)
 		"land":
 			var spot := Vector3(0, LANE_Y + 0.1, z_of(ev.s))
-			puff(spot)
-			flash("dust", spot + Vector3(0, 0.6, 0), 4.6, 0.45)
+			_slam(spot, ev.level, 1.0)
+			fx.play("boom", spot + Vector3(0, 0.6, 0), 2.6 + 0.4 * ev.level, 0.42, {"roll": randf() * TAU, "hold": 0.25})
 			_say("strike", 1.25, -5.0)
 			shake(0.08)
 			_mark_hit(ev.hit)
@@ -249,20 +259,27 @@ func react(ev: Dictionary) -> void:
 		"charged":
 			_say("ready", 0.8, 0.0, 0)
 			popup("SÀN ĐÃ ĐẦY!", Vector3(0, LANE_Y + 1.6, z_of(Sim.PLATE)), TEAL, 120)
-			flash("ring_teal", Vector3(0, LANE_Y + 0.4, z_of(Sim.PLATE)), 6.0, 0.6)
+			var deck := Vector3(0, LANE_Y + 0.12, z_of(Sim.PLATE))
+			fx.play("seal", deck, 4.4, 1.0, {"way": Fx.FLAT, "spin": 2.0, "hold": 0.5, "near": 1.1})
+			for x: float in [-LANE_X, LANE_X]:
+				fx.play("geyser", deck + Vector3(x, 0, 0.5), 2.0, 0.6, {"way": Fx.STAND, "start": 0.3, "hold": 0.4, "near": 1.2})
 		"fling":
 			_fling(ev)
 		"dead":
 			_die(ev.enemy)
 		"freed":
+			if _cages.has(ev.enemy.id):
+				_open_seal(_cages[ev.enemy.id])
 			_cages.erase(ev.enemy.id)
 		"gate_hit":
 			var v: EnemyView = _views[ev.enemy.id]
 			_views.erase(ev.enemy.id)
 			v.enter_gate()
-			var spot := Vector3(LANE_X * (ev.enemy.lane * 2 - 1), LANE_Y + 1.2, z_of(sim.gate_at) - 0.3)
+			var spot := Vector3(LANE_X * (ev.enemy.lane * 2 - 1), LANE_Y + 1.2, z_of(sim.gate_at) - 1.7)
 			popup("−%d" % ev.damage, spot, RED)
 			flash("ring_red", spot, 3.0)
+			fx.play("boom", spot, 2.4, 0.4, {"roll": randf() * TAU, "tint": Color(1.0, 0.6, 0.5)})
+			fx.burst("wood", spot, 0.9)
 			_say("gate")
 			shake(0.18)
 			for d in _doors:
@@ -300,7 +317,7 @@ func _hit(ev: Dictionary) -> void:
 			for e: BattleSim.Enemy in hit:
 				_arrow(t.muzzle(), at(e, 0.9), ev.level)
 			_say("bolt", randf_range(1.1, 1.3), -11.0, 110)
-			_mark_hit(hit)
+			get_tree().create_timer(0.11, false).timeout.connect(_mark_hit.bind(hit))      # luc ten toi noi
 		"stone":
 			var goal := Vector3(0, LANE_Y + 0.3, z_of(ev.s))
 			t.strike()
@@ -309,48 +326,72 @@ func _hit(ev: Dictionary) -> void:
 		"hammer":
 			var wait := t.strike()
 			var ground := Vector3(0, LANE_Y + 0.1, pad_at(ev.pad).z)
-			get_tree().create_timer(wait).timeout.connect(func() -> void:
-				puff(ground)
-				flash("impact", ground + Vector3(0, 0.7, 0), 3.4 + 0.4 * ev.level, 0.25)
+			get_tree().create_timer(wait, false).timeout.connect(func() -> void:
+				_slam(ground, ev.level, 1.25)
+				fx.play("clash", ground + Vector3(0, 0.6, 0), 4.0 + 0.4 * ev.level, 0.3, {"roll": randf() * TAU})
+				if ev.level >= 3:
+					fx.play("boom", ground + Vector3(0, 0.4, 0), 2.2 + 0.4 * ev.level, 0.36, {"roll": randf() * TAU, "hold": 0.2})
 				_say("strike", 1.1 - 0.05 * ev.level, -4.0)
 				shake(0.06 + 0.03 * ev.level)
 				_mark_hit(hit))
 		"spikes":
 			t.strike()
 			_say("stab", 1.1, -8.0)
+			var lane := Vector3(LANE_X * (ev.pad % 2 * 2 - 1), LANE_Y + 0.1, pad_at(ev.pad).z)
+			fx.play("crack", lane, 2.2 + 0.2 * ev.level, 0.6, {"way": Fx.FLAT, "roll": randf() * TAU, "start": 0.6})
+			fx.play("geyser", lane + Vector3(0, 0, 0.7), 2.3 + 0.25 * ev.level, 0.42, {"way": Fx.STAND, "start": 0.35, "hold": 0.4, "near": 1.6})
+			fx.burst("chips", lane, 0.7)
+			for e: BattleSim.Enemy in hit.slice(0, 3):
+				fx.play("hit_teal", at(e, 0.9), 1.3, 0.2, {"roll": randf() * TAU, "wait": 0.04})
 			_mark_hit(hit)
 		"bridge":
 			t.strike()
 			_say("fling", 1.1, -5.0)
-			puff(Vector3(LANE_X * (ev.pad % 2 * 2 - 1), LANE_Y + 0.1, pad_at(ev.pad).z))
+			var lane := Vector3(LANE_X * (ev.pad % 2 * 2 - 1), LANE_Y + 0.1, pad_at(ev.pad).z)
+			# gio lua nguoc duong, day linh lui ve phia ho den
+			for x: float in [-0.45, 0.45]:
+				fx.play("gust", lane + Vector3(x, 0.7, 0.4), 3.6 + 0.3 * ev.level, 0.45, {"way": Fx.ALONG, "dir": Vector3(x * 0.3, 0, -1), "to": lane + Vector3(x * 1.4, 0.7, -2.6), "start": 0.5, "near": 0.8, "wait": 0.05, "tall": 1.0 if x < 0.0 else -1.0})
+			fx.play("shock", lane, 2.8 + 0.3 * ev.level, 0.35, {"way": Fx.FLAT, "wait": 0.06})
+			fx.burst("dust", lane)
+			fx.burst("wood", lane, 0.6)
 			_mark_hit(hit)
 		"cage":
 			t.strike(spot, ev.hold)
 			_cages[hit[0].id] = ev.pad
+			var seal := fx.play("seal", spot + Vector3(0, 0.1, 0), 2.6 + 0.2 * ev.level, ev.hold + 0.1, {"way": Fx.FLAT, "spin": 1.4, "hold": 0.85, "wait": 0.1, "near": 0.4})
+			_seals[ev.pad] = [seal, seal.born]
+			fx.play("hit_teal", spot + Vector3(0, 1.0, 0), 2.6, 0.26, {"roll": randf() * TAU, "wait": 0.13})
+			fx.play("clash", spot + Vector3(0, 0.6, 0), 2.6, 0.3, {"roll": randf() * TAU, "wait": 0.14})
+			fx.burst("dust", spot + Vector3(0, 0.1, 0), 0.7)
 			_say("snap", 1.3, -7.0)
 
 
+## Bua, da roi, trum guc: dat nut, song chan, da vun va bui; cap cang cao cang to.
+func _slam(spot: Vector3, level: int, big: float) -> void:
+	var size := (3.0 + 0.4 * level) * big
+	fx.play("crack", spot, size, 0.85, {"way": Fx.FLAT, "roll": randf() * TAU, "start": 0.65, "hold": 0.45})
+	fx.play("shock", spot + Vector3(0, 0.05, 0), size * 1.35, 0.42, {"way": Fx.FLAT, "start": 0.3, "hold": 0.2})
+	fx.burst("dust", spot, 0.9 * big)
+	fx.burst("chips", spot, (0.7 + 0.12 * level) * big)
+
+
+func _open_seal(pad: int) -> void:
+	if _seals.has(pad):
+		fx.stop(_seals[pad][0], _seals[pad][1])
+		_seals.erase(pad)
+
+
+## Mui ten sang bay kem vet; tu cap 3 thanh sao choi lua va no nho khi trung.
 func _arrow(from: Vector3, to: Vector3, level: int) -> void:
-	var b := MeshInstance3D.new()
-	var c := CylinderMesh.new()
-	c.top_radius = 0.0
-	c.bottom_radius = 0.07 + 0.03 * level
-	c.height = 1.1 + 0.3 * level
-	c.radial_segments = 5
-	c.rings = 1
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = TEAL if level < 3 else AMBER
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	c.material = mat
-	b.mesh = c
-	add_child(b)
-	b.look_at_from_position(from, to)
-	b.rotate_object_local(Vector3.RIGHT, -PI / 2)
-	var t := create_tween()
-	t.tween_property(b, "position", to, 0.12)
-	t.tween_callback(func() -> void:
-		flash("impact", to, 1.1 + 0.25 * level, 0.18)
-		b.queue_free())
+	var dir := to - from
+	var hot := level >= 3
+	var size := 2.0 + 0.3 * level
+	var tip := dir.normalized() * size * 0.42
+	fx.play("clash" if hot else "hit_teal", from + dir.normalized() * 0.7, 1.2 + 0.2 * level, 0.16, {"roll": randf() * TAU})
+	fx.play("comet" if hot else "bolt", from - tip * 0.4, size, 0.13, {"way": Fx.ALONG, "dir": dir, "to": to - tip, "start": 0.8, "hold": 1.0, "near": 0.8, "tall": 0.75 if hot else 1.5})
+	fx.play("comet" if hot else "bolt", (from + to) * 0.5, dir.length(), 0.24, {"way": Fx.ALONG, "dir": dir, "start": 0.9, "hold": 0.0, "near": 0.7, "tall": 0.3 if hot else 0.8, "wait": 0.09, "tint": Color(1, 1, 1, 0.75)})
+	fx.play("boom" if hot else "hit_teal", to, 1.5 + 0.2 * level, 0.26, {"roll": randf() * TAU, "wait": 0.12, "hold": 0.25})
+	fx.play("clash", to, 1.7 + 0.25 * level, 0.24, {"roll": randf() * TAU, "wait": 0.12})
 
 
 func _boulder(from: Vector3, to: Vector3, time: float, level: int) -> void:
@@ -361,9 +402,14 @@ func _boulder(from: Vector3, to: Vector3, time: float, level: int) -> void:
 	src.free()
 	add_child(b)
 	b.scale = Vector3.ONE * (0.8 + 0.25 * level)
+	fx.play("puff_a", from, 1.6, 0.3, {"roll": randf() * TAU, "hold": 0.1, "power": 1.0})
 	var t := create_tween()
+	var left := [0]
 	t.tween_method(func(k: float) -> void:
 		b.position = from.lerp(to, k) + Vector3(0, 3.2 * 4.0 * k * (1.0 - k), 0)
+		if int(k * 9.0) > left[0]:           # vet khoi (cap cao: lua) de lai doc duong bay
+			left[0] = int(k * 9.0)
+			fx.play("puff_a" if level < 3 else "boom", b.position, 0.75 + 0.15 * level, 0.38, {"roll": randf() * TAU, "start": 1.0, "hold": 0.0, "near": 0.0, "power": 1.0, "tint": Color(1, 1, 1, 0.8)})
 		b.rotation.x = -k * 7.0, 0.0, 1.0, time)
 	t.tween_callback(b.queue_free)
 
@@ -373,6 +419,7 @@ func _die(e: BattleSim.Enemy) -> void:
 		var pad: int = _cages[e.id]
 		if traps[pad]:
 			traps[pad].release()
+		_open_seal(pad)
 		_cages.erase(e.id)
 	if not _views.has(e.id):
 		return
@@ -380,9 +427,13 @@ func _die(e: BattleSim.Enemy) -> void:
 	_views.erase(e.id)
 	if e.boss:
 		flash("star", v.position + Vector3(0, 1.5, 0), 7.0, 0.7)
-		flash("smoke", v.position + Vector3(0, 1.0, 0), 6.0, 0.8)
+		_slam(v.position + Vector3(0, 0.1, 0), 4, 1.6)
+		fx.play("boom", v.position + Vector3(0, 1.2, 0), 5.2, 0.6, {"roll": randf() * TAU})
+		fx.burst("smoke", v.position + Vector3(0, 0.6, 0), 1.6)
 		_say("snap", 0.7)
 		shake(0.35)
+	else:
+		fx.play("puff_a", v.position + Vector3(0, 0.6, 0), 1.7, 0.4, {"roll": randf() * TAU, "hold": 0.1, "near": 0.4, "wait": 0.06, "to": v.position + Vector3(0, 1.3, 0), "power": 1.0})
 	v.squash()
 	_say("hurt", randf_range(1.1, 1.4), -12.0, 120)
 
@@ -391,9 +442,15 @@ func _die(e: BattleSim.Enemy) -> void:
 func _fling(ev: Dictionary) -> void:
 	_deck_up = 1.0
 	var mid := Vector3(0, LANE_Y + 0.6, z_of(Sim.PLATE))
-	flash("ring_teal", mid, 9.0, 0.5)
-	flash("dust", mid, 7.0, 0.6)
-	puff(mid)
+	var deck := mid - Vector3(0, 0.45, 0)
+	fx.play("crack", deck, 5.6, 1.1, {"way": Fx.FLAT, "roll": randf() * TAU, "start": 0.6, "hold": 0.5})
+	fx.play("shock", deck + Vector3(0, 0.05, 0), 10.0, 0.55, {"way": Fx.FLAT, "hold": 0.2, "start": 0.25})
+	flash("ring_teal", mid, 9.0, 0.45, true)
+	for x: float in [-LANE_X, LANE_X]:
+		fx.play("geyser", deck + Vector3(x, 0, 0.9), 3.4, 0.55, {"way": Fx.STAND, "start": 0.3, "hold": 0.45, "near": 0.6})
+		fx.play("gust", mid + Vector3(x, 0.8, 0), 4.2, 0.5, {"way": Fx.ALONG, "dir": Vector3(signf(x), 0.55, 0), "to": mid + Vector3(x * 4.0, 2.8, 0), "start": 0.4, "near": 1.0})
+		fx.burst("chips", deck + Vector3(x, 0, 0), 1.5)
+		fx.burst("dust", deck + Vector3(x, 0, 0), 1.5)
 	Sfx.play("fling", 0.8)
 	Sfx.play("strike", 0.85, -3.0)
 	shake(0.4)

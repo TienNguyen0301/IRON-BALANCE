@@ -446,7 +446,7 @@ func _work(t: Trap) -> void:
 				if n > best:
 					best = n
 					more = {"s": at, "lane": e.lane, "fly": d.fly}
-			_shots.append({"t": d.fly, "s": more.s, "damage": power(t)})
+			_shots.append({"t": d.fly, "s": more.s, "damage": power(t), "level": t.level})
 		"cage":
 			near = near.filter(func(e: BattleSim.Enemy) -> bool: return not held.has(e.id))
 			if near.is_empty():
@@ -480,6 +480,6 @@ func _land_shots() -> void:
 		for e in enemies:
 			if absf(e.s - q.s) <= float(data.traps.stone.splash) * area_up:
 				hit.append(e)
-		_emit("land", {"s": q.s, "hit": hit.duplicate()})
+		_emit("land", {"s": q.s, "level": q.level, "hit": hit.duplicate()})
 		for e in hit:
 			_damage(e, q.damage)

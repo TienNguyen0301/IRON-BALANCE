@@ -88,3 +88,9 @@ Lối chơi thay thế cho phanh và cân: kéo bẫy lên 10 bệ hai bên đư
 - `tests/test_siege.gd`: luật và độ khó. Đứng yên phải thua; không ghép (màn 3) hoặc không hất (màn 2, 3) phải thiệt rõ; chơi bình thường vẫn thắng.
 - `tests/test_siege_input.gd`: ngón tay thật trên cảnh chơi; hình trên bệ phải luôn khớp luật.
 - Hình thẻ mua: `godot --path . --resolution 512x512 -s tools/make_trap_icons.gd`.
+
+### Hiệu ứng đòn đánh
+
+- `game/siege/fx.gd` giữ kho 72 hình và các cụm hạt dựng sẵn; gọi `fx.play(tên, chỗ, cỡ, giây, {...})` và `fx.burst("dust"|"smoke"|"chips"|"wood", chỗ, cỡ)`. Không tạo vật mới giữa trận.
+- Hình lấy từ `concepts/v05/vfx`, cắt bằng `python tools/cut_vfx.py` vào `assets/textures/vfx/`.
+- Cấp 1–2 màu ngọc, từ cấp 3 thành lửa (nỏ, búa, vệt đá bay). Lính trúng đòn loé sáng qua tham số `hit` của `ib_painted.gdshader`, có nghỉ giữa hai lần để không nhấp nháy.
