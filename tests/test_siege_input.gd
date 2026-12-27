@@ -26,6 +26,13 @@ func frames(n := 3) -> void:
 		await process_frame
 
 
+## Cho toi khi dieu kien dung, khong phu thuoc may nhanh hay cham.
+func until(cond: Callable, seconds := 4.0) -> void:
+	var end := Time.get_ticks_msec() + seconds * 1000.0
+	while not cond.call() and Time.get_ticks_msec() < end:
+		await process_frame
+
+
 func shot(id: String) -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
@@ -113,12 +120,12 @@ func _run() -> void:
 	await drag(card(again), pad(4))
 	ok(sim.pads[4].level == 2, "keo chong len thi ghep cap 2")
 	ok(not g._frozen(), "xong thi tran chay")
-	sim.skip_prep(); await frames(4)
+	sim.skip_prep(); await until(func() -> bool: return sim.phase == Sim.Phase.WAVE)
 	ok(sim.tick > before and sim.phase == Sim.Phase.WAVE, "dich ra")
 	# san day lan dau thi day nguoi choi bam HAT
 	for i in 9:
 		sim._spawn({"type": "foot", "lane": i % 2}); sim.enemies.back().s = Sim.PLATE - Sim.PLATE_HALF - 0.05 - 0.02 * i; sim.enemies.back().hp = 999.0
-	await create_timer(1.0).timeout
+	await until(func() -> bool: return g.hud.hint == "fling")
 	ok(sim.charge > 0.999 and g._frozen() and g.hud.hint == "fling", "san day thi dung lai chi nut HAT")
 	await shot("hd_hat")
 	touch(g.hud.fling_rect.get_center(), true); touch(g.hud.fling_rect.get_center(), false)
@@ -171,19 +178,24 @@ func _run() -> void:
 	touch(card(0), true); await move(card(0), pad(9))
 	g.pause(); await frames(); before = sim.tick; await frames(10)
 	ok(g._paused and sim.tick == before and g.view.ghost == null and g.hud._modal != null, "tam dung giua luc keo: tha bay, dung tran")
-	g.resume(); await create_timer(1.7).timeout; ok(sim.tick > before, "choi tiep")
+	g.resume(); await until(func() -> bool: return sim.tick > before); ok(sim.tick > before, "choi tiep")
 	# the nang cap
-	sim.wave = 1; sim.enemies.clear(); sim._queue.clear(); await create_timer(0.3).timeout
+	sim.wave = 1; sim.enemies.clear(); sim._queue.clear(); await until(func() -> bool: return g.hud._modal != null); await create_timer(0.2).timeout
 	ok(sim.phase == Sim.Phase.CARDS and g.hud._modal != null, "sau dot 2 co the"); await shot("the")
 	g._pick(0); await frames(); ok(sim.taken.size() == 1 and g.hud._modal == null, "lay the")
 	# thang
-	sim.skip_prep(); await frames(6); sim.wave = sim.wave_count() - 1; sim.enemies.clear(); sim._queue.clear(); await create_timer(1.6).timeout
+	sim.skip_prep(); await until(func() -> bool: return sim.phase == Sim.Phase.WAVE); sim.wave = sim.wave_count() - 1; sim.enemies.clear(); sim._queue.clear(); await until(func() -> bool: return g.hud._modal != null); await create_timer(0.2).timeout
 	ok(g._ended and g.hud._modal != null and "siege_won_1" in progress.seen, "thang thi hien ket qua"); await shot("thang")
 	g._next(); await frames(5); ok(current_scene.sim.level.title == "Đoàn xe xích", "sang man 2")
 	g = current_scene; sim = g.sim; ok(g._steps.is_empty(), "man 2 khong day lai")
-	sim.gate_hp = 1.0; sim.skip_prep(); await frames(4); sim._spawn({"type": "foot", "lane": 0}); sim.enemies.back().s = 15.95; await create_timer(1.5).timeout
+	sim.gate_hp = 1.0; sim.skip_prep(); await until(func() -> bool: return sim.phase == Sim.Phase.WAVE); sim._spawn({"type": "foot", "lane": 0}); sim.enemies.back().s = 15.95; await until(func() -> bool: return g.hud._modal != null)
 	ok(g._ended and sim.phase == Sim.Phase.LOST, "thua")
 	g._to_menu(); await frames(5); ok(current_scene.name == "Menu" and current_scene.screen == "home", "ve sanh"); await shot("sanh")
 	current_scene._trial(); await create_timer(0.3).timeout; await shot("chon")
+	var go: Array = current_scene._pop.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text.begins_with("Màn 3"))
+	go[0].pressed.emit(); await process_frame; await shot("tai")
+	await until(func() -> bool: return current_scene != null and current_scene.name == "Siege")
+	ok(current_scene.name == "Siege" and current_scene.sim.level.title == "Giáp Đồng", "bam man 3 o sanh thi vao man 3")
+	await frames(3)
 	print("%d dat, %d hong" % [passed, failed])
 	quit(1 if failed else 0)

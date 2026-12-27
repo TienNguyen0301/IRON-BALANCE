@@ -180,6 +180,10 @@ func _trial() -> void:
 	for i in levels.size():
 		var done := "siege_won_%d" % (i + 1) in Progress.seen
 		v.add_child(UiKit.button("Màn %d: %s%s" % [i + 1, levels[i].title, " (xong)" if done else ""], func() -> void:
+			_close_pop()
+			_popup().add_child(UiKit.center(UiKit.label("Đang vào thành…", 60, UiKit.AMBER, true)))
+			for k in 2:                      # cho chu hien len roi moi tai canh
+				await get_tree().process_frame
 			(load("res://game/siege/siege.gd") as GDScript).current = i + 1
 			get_tree().change_scene_to_file("res://game/siege/siege.tscn"), not done, "play"))
 	v.add_child(UiKit.button("Để sau", _close_pop, false, "close"))

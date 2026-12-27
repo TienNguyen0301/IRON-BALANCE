@@ -60,6 +60,8 @@ func _ready() -> void:
 	view.paint()
 	Sfx.music("battle")
 	_teach()
+	view.tick(0.0, 0.0, false)           # khung hinh dau tien da phai dung cho
+	hud.update(0.0)
 
 
 func _busy() -> bool:

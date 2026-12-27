@@ -24,6 +24,13 @@ func frames(n := 3) -> void:
 		await process_frame
 
 
+## Cho toi khi dieu kien dung, khong phu thuoc may nhanh hay cham.
+func until(cond: Callable, seconds := 4.0) -> void:
+	var end := Time.get_ticks_msec() + seconds * 1000.0
+	while not cond.call() and Time.get_ticks_msec() < end:
+		await process_frame
+
+
 func touch(at: Vector2, down: bool, finger := 0) -> void:
 	var e := InputEventScreenTouch.new()
 	e.position = at
@@ -141,7 +148,7 @@ func _run() -> void:
 	await frames(6)
 	ok(battle._step.get("wait") == "hold", "dung lai cho giu phanh")
 	t = battle.sim.tick; await frames(10); ok(battle.sim.tick == t, "huong dan dung thoi gian")
-	touch(brake, true); await frames(6)
+	touch(brake, true); await until(func() -> bool: return battle.sim.tick > t)
 	ok(battle._step.is_empty() and battle.sim.tick > t, "giu phanh thi chay tiep")
 	touch(brake, false)
 	await _many(progress)
