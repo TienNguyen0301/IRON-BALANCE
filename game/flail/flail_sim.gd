@@ -778,7 +778,7 @@ func step() -> void:
 			_gather()
 			_emit("won")
 		else:
-			life = maxi(life, mini(life_max, life + 40))      # qua chang thi lai suc mot chut
+			life = maxi(life, mini(life_max, life + int(data.get("mend", 40))))      # qua chang thi lai suc mot chut
 			_deal()
 			shots.clear()
 			pools.clear()

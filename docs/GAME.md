@@ -1,4 +1,4 @@
-# IRON BALANCE: bản chơi được 30 màn
+# CHAINFALL (dự án IRON BALANCE): bản chơi được 30 màn
 
 Game chính bây giờ là **Búa Xích**, xem [mục bên dưới](#búa-xích-game-chính). Các mục trước đó mô tả lối chơi phanh và cân ban đầu.
 
@@ -88,7 +88,7 @@ bash tools/godot.sh --path . res://game/battle/battle.tscn -- --level=20 --bot=g
 
 An chạy theo ngón tay và kéo theo quả búa trên xích. Xoay ngón tay thì búa quay, quét càng nhanh đập càng đau và hất càng xa; lính bị hất văng vào nhau cũng ngã. Hạ đủ lính thì đầy nộ, bấm nút NỆN để hất tung cả vòng quanh An.
 
-- **Chiến dịch:** 6 vùng, mỗi vùng 5 màn và một trùm. Ba sao: thắng, còn từ 3 tim, và một mục tiêu riêng của màn.
+- **Chiến dịch:** 6 vùng, mỗi vùng 5 màn và một trùm. Ba sao: thắng, còn từ 240 máu, và một mục tiêu riêng của màn.
 
   | Vùng | Màn | Sàn đấu |
   |---|---|---|
@@ -99,7 +99,13 @@ An chạy theo ngón tay và kéo theo quả búa trên xích. Xoay ngón tay th
   | Xưởng Máy | 21–25 | Băng chuyền, máy dập, lưỡi cưa |
   | Lòng Lò | 26–30 | Hồ dung nham |
 
-- **Nhiệm vụ:** quét sạch, bảo vệ lò, phá trại, hất xuống vực, hộ tống xe, cầm cự, chặn đường, đấu trùm.
+- **Bản đồ quanh co:** phần lớn màn là một con đường dài ghép từ các đoạn trong `maps.gd`, chia chặng bằng cổng. Lính giữ từng chặng chứ không ùa ra từ bốn phía; người chơi đi theo mũi tên tới đài lửa, bánh răng rồi qua cổng (`road_marks.gd` vẽ mũi tên và mốc).
+- **Nhiệm vụ:** mở đường, lấy bánh răng, bảo vệ lò, phá trại, hất xuống vực, hộ tống xe, cầm cự, đấu trùm.
+- **Máu:** 400 lúc đầu, mỗi loại lính trừ một số riêng (`hit` trong `flail.json`). Cả game không dùng tim nữa.
+- **Độ khó:** `tough` (độ trâu), `pace` (tốc độ) từng màn, `bold` tăng dần tới màn 15 (đánh đau và ra đòn nhanh hơn), lính đông dần tới thêm 25%. Đo bằng bot: chơi giỏi thắng gần hết, chơi thường khoảng một nửa ở các màn cuối.
+- **Nộ riêng từng nhân vật:** An nện đất, Linh bão băng, Thiết búa thần, Lôi sấm trống, Dạ trăng ảnh.
+- **Đấu trường:** `duel*.gd` là trận một đấu một với đối thủ do máy điều khiển, `ranks.gd` giữ điểm, hạng và bảng xếp hạng. Phần Tùy chọn có ghi rõ đối thủ và tên trên bảng là do máy tạo.
+- **Cầm xích:** `wielder.gd` cho hai tay nắm chung một cán khi có một búa, mỗi tay một cán khi có hai búa. Dùng chung cho sảnh, chiến dịch và đấu trường.
 - **Vô tận:** mở sau màn 5, mỗi 5 đợt một trùm rồi sang vùng khác, lưu kỷ lục.
 - **Xưởng:** 5 nâng cấp mua bằng Sắt, 4 đầu búa mở theo trùm (chùy màn 5, bánh răng màn 15, lò than màn 25).
 - **Di vật:** 12 món, 6 món từ trùm và 6 món từ đủ 15 sao mỗi vùng. Đeo 1 món, 2 món sau màn 10, 3 món sau màn 20.
@@ -114,11 +120,11 @@ Mã nguồn (không file nào có `class_name`, để gói cập nhật chạy �
 - `game/flail/flail_sim.gd`: luật và vật lý, 60 nhịp/giây, không đụng tới hình. `_swing()` là xích và đà búa, `_blow()` là một cú đập, `_fly()` là lính bay xô nhau, `_scheme()`/`_act()` là chiêu của trùm và thú, `_cut()` là đứt xích, `_floor()` là bẫy sàn, than, lửa, đồ rơi, `warnings()` trả về mọi vòng đỏ báo đòn.
 - `game/flail/land.gd`: địa hình (hố, băng, băng chuyền, cột, gió) và tìm đường tránh hố. `land_view.gd` dựng hình của từng vùng, bảng `LOOKS` giữ màu và cảnh.
 - `game/flail/meta.gd`: di vật, đồ dùng một lần, vệt búa, nhiệm vụ ngày, thành tích, lộ trình, chợ. Giá và phần thưởng đều là bảng ở đầu file.
-- `game/menu/menu.gd` (sảnh, bản đồ, vùng, bảng màn), `pages.gd` (chợ, lộ trình, nhiệm vụ, di vật), `stage.gd` (An quay búa ở sảnh).
+- `game/menu/menu.gd` (sảnh, bản đồ, vùng, bảng màn), `lobby.gd` (sảnh), `arena.gd` (chế độ, đấu trường, xếp hạng), `vault.gd` (cửa hàng, nhân vật), `pages.gd` (chợ, lộ trình, nhiệm vụ, di vật), `fly.gd` (đồ nhận được bay vào thanh), `stage.gd` (nhân vật đứng ở sảnh).
 - `game/flail/campaign.gd`: đọc màn, xưởng, đầu búa, thưởng, sao, sinh đợt vô tận. Tiến trình nằm trong `Progress.war`.
 - `game/flail/flail.gd` (ngón tay, truyện, kết màn), `flail_view.gd`, `flail_hud.gd`, `trail.gd` (hình).
 - `data/flail.json`: chỉ số lính, trùm, thẻ. `data/flail_levels.json`: mỗi dòng một màn; một nhóm lính viết `loại số giãn_cách lúc_ra phía`; `land` là địa hình, `mission` là nhiệm vụ. `data/flail_story.json`: lời thoại.
-- `tests/test_flail.gd`: thêm `-- --part=rules`, `hands` hoặc `levels:1-10` để chạy song song từng phần. Bot `idle` phải thua mọi màn, `casual` và `good` phải thắng.
+- `tests/test_flail.gd`: thêm `-- --part=` với `rules`, `shop`, `skills`, `modes:a`, `modes:b`, `modes:hunt`, `hands` hoặc `levels:1-6` để chạy song song từng phần. Bot `idle` không được thắng màn nào, `casual` và `good` phải thắng được.
 - Xem một màn: `godot --path . res://game/flail/flail.tscn -- --bot=casual --level=20 --arm=mace --shots=DIR --at=10,30`.
 
 Hai lối chơi cũ (phanh và cân, Thủ Thành) còn trong mã nguồn nhưng sảnh không mở nữa.

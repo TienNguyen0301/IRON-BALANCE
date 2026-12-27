@@ -178,7 +178,7 @@ func modes() -> void:
 	var best := int(log.get("best", 0))
 	v.add_child(_mode("hunt", "shop/hard", "Săn trùm", UiKit.RED,
 		"Tuần này: %d / 6 trùm" % int(log.down) if open else "Sáu trùm liên tiếp",
-		"Đánh liền sáu trùm, mỗi trùm trên sân của nó. Máu không hồi giữa các trận.",
+		"Đánh liền sáu trùm, mỗi trùm trên sân của nó. Hạ một trùm hồi 200 máu.",
 		"Nhanh nhất: %s" % Modes.clock(best) if best > 0 else "", {} if int(log.down) >= 6 else Modes.HUNT_PAY, open, "Qua màn %d để mở" % Modes.HUNT_FROM, m._play.bind(0, "hunt"), "mỗi trùm"))
 	# vo tan
 	open = Progress.war_stars(Campaign.ENDLESS_FROM) > 0

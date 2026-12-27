@@ -634,7 +634,6 @@ func react(ev: Dictionary) -> void:
 			shake(0.45)
 			_say("hurt", 1.0, 2.0, 0)
 		"combo":
-			popup("×%d" % ev.n, spot(war.an, 3.0), AMBER, 130 + mini(ev.n, 40) * 3)
 			_say("coin", 0.8 + minf(ev.n, 40.0) * 0.02, -2.0, 0)
 		"boss_down":
 			var p := spot(ev.foe.at)

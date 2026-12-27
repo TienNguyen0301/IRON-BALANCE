@@ -1,4 +1,4 @@
-# IRON BALANCE: kế hoạch kinh doanh và lộ trình phát triển
+# CHAINFALL: kế hoạch kinh doanh và lộ trình phát triển
 
 Viết ngày 27/12/2026, cập nhật cho bản 1.14. Các con số có ghi "mục tiêu" là mốc tự đặt để đo, không phải dự báo.
 
@@ -22,7 +22,7 @@ Viết ngày 27/12/2026, cập nhật cho bản 1.14. Các con số có ghi "m�
 
 **Đường đi của tiền:** người chơi trả tiền thật, nhận **Pha Lê** hoặc một gói. Pha Lê đổi lấy thứ họ muốn trong game.
 
-### Các gói bán bằng tiền thật (trang Kho báu)
+### Các gói bán bằng tiền thật (trong Cửa hàng)
 
 | Gói | Giá | Người mua nhận | Vì sao họ mua |
 |---|---|---|---|
@@ -31,6 +31,7 @@ Viết ngày 27/12/2026, cập nhật cho bản 1.14. Các con số có ghi "m�
 | Gói Linh | 79.000đ, một lần | Nhân vật Linh, 100 Pha Lê, 6 Lõi rèn | Muốn nhân vật mới ngay |
 | Thẻ tháng | 59.000đ | 80 Pha Lê ngay, 15 mỗi ngày trong 30 ngày | Người chơi đều. Cũng là lý do mở game mỗi ngày |
 | Lộ trình vàng | 99.000đ, một lần | Hàng quà thứ hai của 30 bậc, 900 Pha Lê, áo Hoàng gia | Người đã chơi lâu, thấy quà đang chờ |
+| Quà nạp lần đầu | Kèm theo gói đầu tiên bất kỳ | Búa Đầu rồng, 5 Lõi rèn | Có biển ngay ở sảnh |
 | Pha Lê (6 gói) | 22.000–999.000đ | 60 đến 3.800 Pha Lê, gấp đôi lần đầu | Mua đúng thứ đang thiếu |
 
 ### Pha Lê tiêu vào đâu
@@ -39,6 +40,10 @@ Viết ngày 27/12/2026, cập nhật cho bản 1.14. Các con số có ghi "m�
 |---|---|---|
 | Nhân vật Linh | 240 | Đủ 45 sao |
 | Nhân vật Thiết | 420 | Tới đợt 12 ở Vô tận |
+| Nhân vật Lôi | 560 | Đủ 75 sao |
+| Nhân vật Dạ | 680 | Hạng Bạch Kim ở Đấu trường |
+| Bộ Đông Sơn, Áo dài sen | 360 | |
+| Búa Đầu rồng | 380 | Có sẵn trong quà nạp lần đầu |
 | Trang phục | 80–160 | Áo Than hồng: 45 sao ở chế độ Khó |
 | Lõi rèn | 24 cho 3 cái | Màn Khó, trùm, thử thách ngày, Săn trùm |
 | Rương vàng | 45 | |

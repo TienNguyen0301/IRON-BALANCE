@@ -559,14 +559,15 @@ func _news(list: Array) -> Control:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 8)
+	var wide := minf(132.0, 760.0 / list.size() - 8.0)      # mo khoa nhieu thu cung luc thi thu nho cho khoi tran bang
 	for o: Array in list:
 		var c := VBoxContainer.new()
 		c.add_theme_constant_override("separation", 2)
-		var pic := UiKit.slot(o[0], 132)
+		var pic := UiKit.slot(o[0], wide)
 		pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		c.add_child(pic)
-		var t := UiKit.center(UiKit.label(o[1], 30, UiKit.TEAL, true))
-		t.custom_minimum_size.x = minf(190.0, 740.0 / list.size())
+		var t := UiKit.center(UiKit.label(o[1], 30 if list.size() < 6 else 24, UiKit.TEAL, true))
+		t.custom_minimum_size.x = minf(190.0, 760.0 / list.size() - 8.0)
 		c.add_child(t)
 		row.add_child(c)
 	return row
@@ -575,7 +576,7 @@ func _news(list: Array) -> Control:
 func _why() -> String:
 	if sim.life > 0:
 		return "XE HỎNG RỒI" if sim.mission.type == "cart" else "KHÔNG GIỮ ĐƯỢC"
-	return "HẾT TIM RỒI"
+	return "HẾT MÁU RỒI"
 
 
 func _bot_card() -> void:

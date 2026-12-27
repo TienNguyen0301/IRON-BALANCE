@@ -106,8 +106,10 @@ static func hunt_data() -> Dictionary:
 	for r in Campaign.BOSSES.size():
 		var text := "%s 1 1 0 top,%s %d .3 7 any,foot %d .2 18 any" % [Campaign.BOSSES[r], ["foot", "runner", "runner", "armored", "foot", "armored"][r], [8, 9, 10, 4, 12, 5][r], 6 + r]
 		d.waves.append({"groups": Campaign.groups(text), "barrels": 2, "camps": []})
-	d.tough = 1.05
-	d.pace = 1.2
+	d.tough = 0.6
+	d.bold = 0.15
+	d.mend = 200
+	d.pace = 1.08
 	var ground := func(i: int) -> Dictionary:
 		var l: Dictionary = Campaign.levels()[i * 5 + 4]
 		return {"land": l.get("land", {}), "traps": l.get("traps", []), "region": i, "yard": Maps.ARENA[i]}

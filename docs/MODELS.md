@@ -1,4 +1,13 @@
-# Model 3D v0.2 (dựng lại theo sheet concept)
+# Model 3D (dựng lại theo sheet concept)
+
+**Từ bản 1.15**, nhân vật, quái, trùm và đầu búa dựng bằng khối đặc trong Blender rồi nung màu sạch từ bảng màu, **không** chiếu tranh concept lên model nữa (cách cũ gây nhòe và vỡ).
+
+- `tools/modelgen/cast.py`: 7 nhân vật, số đo lấy từ sheet. `anatomy.py`: tay, bàn tay, tóc, mặt, giày. `palette.py`: bảng màu. `faces.py`: mặt vẽ.
+- `tools/modelgen/forge.py`: gộp các phần có nhãn `fuse` (cánh tay, bàn tay, ngón) thành một khối liền, giảm lưới, nung màu và bóng đổ, xuất GLB.
+- Các bước cho một model: `stage1.py` → `paint.py --fit --soft` → `faces.py` → `forge.py` (`--test` để xuất vào thư mục tạm, `--tri N` để đặt số tam giác: nhân vật 26000, trùm 14000, lính 9000).
+- Sau khi đổi nhân vật: chạy `tools/make_hero_icons.gd`, đổi đầu búa: `tools/make_arm_icons.gd`, đổi lính ném đá hoặc lính húc: `tools/make_foe_icons.gd`.
+
+Phần dưới là ghi chú của bản v0.2, vẫn đúng cho bẫy, máy và cảnh vật.
 
 ![Tất cả model trong Godot](models_v01.png)
 
