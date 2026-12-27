@@ -15,6 +15,13 @@ func _ready() -> void:
 	Sfx.music("menu")
 	_chapter = GameData.chapter(Progress.current_level)
 	show_screen(Progress.open_screen)
+	if Updater.apk_url != "" and not Updater.told:
+		Updater.told = true
+		var v := _popup()
+		v.add_child(UiKit.center(UiKit.label("Có bản cài mới", 60, UiKit.AMBER, true)))
+		v.add_child(UiKit.center(UiKit.label("Bản này thay đổi lớn nên cần tải APK. Cài đè lên bản đang có, không phải gỡ, tiến trình vẫn còn.", 42)))
+		v.add_child(UiKit.button("Tải về", func() -> void: OS.shell_open(Updater.apk_url), true, "forward"))
+		v.add_child(UiKit.button("Để sau", _close_pop, false, "close"))
 
 
 func _notification(what: int) -> void:
@@ -420,4 +427,4 @@ func _settings() -> void:
 		pv.add_child(UiKit.center(UiKit.label("Các cảnh truyện sẽ hiện lại khi bạn vào màn.", 42)))
 		pv.add_child(UiKit.button("Đóng", _close_pop, true)), false, "book"))
 	_space(v)
-	v.add_child(UiKit.center(UiKit.label("IRON BALANCE\nTiến trình lưu trên máy này, chơi không cần mạng.", 34, UiKit.MUTED)))
+	v.add_child(UiKit.center(UiKit.label("IRON BALANCE\nPhiên bản %s. Tiến trình lưu trên máy này, chơi không cần mạng.\nCó mạng thì game tự tải bản mới khi mở." % Updater.label(), 34, UiKit.MUTED)))

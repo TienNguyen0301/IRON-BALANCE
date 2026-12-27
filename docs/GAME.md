@@ -69,3 +69,10 @@ bash tools/godot.sh --path . res://game/battle/battle.tscn -- --level=20 --bot=g
 - Chữ từ cỡ 32 trở lên (khoảng 12sp), tương phản ít nhất 4,5. Riêng tên người nói trong cảnh truyện là 30.
 - Bấm khi bẫy chưa đánh được thì phải có tiếng, rung và nút lắc (`_deny` trong `battle.gd`).
 - Khi địch còn xa và không bẫy nào đang nạp, thời gian trôi nhanh hơn (`QUIET_PACE` và `BattleSim.quiet()`), không đổi kết quả mô phỏng.
+
+## Phát hành cho điện thoại
+
+- Mở game, `game/boot/updater.gd` đọc `update.json` ở nhánh `release`, tải gói `.pck` chỉ chứa phần thay đổi, kiểm mã SHA-256 rồi dùng ngay. Không có mạng thì vào game bình thường. Gói làm game không lên được 3 lần liền thì tự bỏ, quay về bản trong APK.
+- `python tools/release.py patch "ghi chú"`: phát hành code, màn chơi, hình, tiếng mới. Không cần cài lại.
+- `python tools/release.py apk "ghi chú"`: chỉ cần khi thêm lớp `class_name` mới, đổi `project.godot`, đổi `updater.gd` hoặc nâng bản Godot; công cụ tự báo. Tăng `BUILD` và `version/code` trước. Cài đè được, miễn là ký cùng một khóa.
+- `build/` không đưa lên git: khóa ký, `android.json` và gói gốc `base_N.pck` (cần để làm gói cập nhật cho APK số N). Phải giữ bản sao của thư mục này.

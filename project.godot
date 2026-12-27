@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Iron Balance"
-run/main_scene="res://game/menu/menu.tscn"
+run/main_scene="res://game/boot/boot.tscn"
 config/icon="res://assets/ui/app_icon.jpg"
 config/quit_on_go_back=false
 boot_splash/bg_color=Color(0.105, 0.09, 0.1, 1)
@@ -12,6 +12,7 @@ config/features=PackedStringArray("4.8", "Mobile")
 
 [autoload]
 
+Updater="*res://game/boot/updater.gd"
 Progress="*res://game/core/progress.gd"
 Sfx="*res://game/core/sfx.gd"
 
