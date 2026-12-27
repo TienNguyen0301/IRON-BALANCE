@@ -270,8 +270,10 @@ func crew() -> void:
 	top.add_theme_constant_override("separation", 12)
 	var frame := SubViewportContainer.new()
 	frame.stretch = true
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.custom_minimum_size.y = 580
+	var seen := [null]
+	var hand: Control = m.lobby.spinner(func() -> Node3D: return seen[0])
+	hand.set_anchors_preset(Control.PRESET_FULL_RECT)
 	top.add_child(frame)
 	if DisplayServer.get_name() != "headless":
 		var port := SubViewport.new()
@@ -284,6 +286,15 @@ func crew() -> void:
 		s.try_outfit = look_outfit
 		s.near = true
 		port.add_child(s)
+		seen[0] = s
+	var cover := Control.new()           # lop hung ngon tay nam tren khung nguoi
+	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cover.custom_minimum_size.y = 0
+	top.add_child(cover)
+	hand.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	hand.position = Vector2(0, -592)
+	hand.size = Vector2(1040, 570)
+	cover.add_child(hand)
 	# ten va viec, goc tren trai cua khung nguoi
 	var name_of := UiKit.label(h.name, 84, h.tone, true)
 	name_of.position = Vector2(8, 4)
@@ -301,7 +312,7 @@ func crew() -> void:
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.custom_minimum_size.y = 0
 	top.add_child(holder)
-	over.position.y = -592
+	over.position.y = -604
 	holder.add_child(over)
 	# nut dung / mua
 	var b: Button
@@ -322,7 +333,7 @@ func crew() -> void:
 				short(h.gems), true, "gems")
 	b.name = "Hero_go"
 	b.size = Vector2(250, 100)
-	b.position = Vector2(734, -116)
+	b.position = Vector2(734, -128)
 	holder.add_child(b)
 	# nam nguoi
 	var r: HBoxContainer = m.pages.row()

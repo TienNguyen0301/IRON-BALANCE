@@ -8,6 +8,7 @@ const Crew := preload("res://game/flail/crew.gd")
 
 const FROM := 3                          ## qua man nay thi mo
 ## Hang: [ten, tu bao nhieu cup, mau, Pha Le thuong khi len hang]
+const Me := preload("res://game/flail/me.gd")
 const RANKS := [
 	["Đồng", 0, Color(0.80, 0.50, 0.32), 0],
 	["Bạc", 300, Color(0.72, 0.74, 0.86), 20],
@@ -133,7 +134,7 @@ static func board(kind: String) -> Array:
 		var drift := sin((Meta.today() + i * 3) * 0.7) * 0.015
 		var v := roundi(top * clampf(pow(1.0 - (i + k) / 100.0, 1.7) + drift, 0.005, 1.0))
 		out.append({"name": name_of, "hero": who, "value": v, "me": false})
-	out.append({"name": "Bạn", "hero": Crew.hero(), "value": mine, "me": true})
+	out.append({"name": Me.title(), "pic": Me.pic(), "hero": Crew.hero(), "value": mine, "me": true})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.value > b.value or a.value == b.value and a.me and not b.me)
 	for i in out.size():
 		out[i].place = i + 1

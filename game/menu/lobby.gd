@@ -9,6 +9,7 @@ const Crew := preload("res://game/flail/crew.gd")
 const Stage := preload("res://game/menu/stage.gd")
 
 var m: Control
+var stage: Node3D                        ## san khau co nguoi dang dung
 
 
 func _init(menu: Control) -> void:
@@ -16,6 +17,7 @@ func _init(menu: Control) -> void:
 
 
 func home() -> void:
+	stage = null
 	m._root.add_child(UiKit.picture("bg_menu"))
 	var size: Vector2 = m.get_viewport_rect().size
 	var top := UiKit.safe_top(m)
@@ -29,8 +31,8 @@ func home() -> void:
 	var frame := SubViewportContainer.new()
 	frame.stretch = true
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.position = Vector2(0, floor_y - 860.0)
-	frame.size = Vector2(size.x, 900)
+	frame.position = Vector2(0, floor_y - 900.0)
+	frame.size = Vector2(size.x, 1000)
 	m._root.add_child(frame)
 	if DisplayServer.get_name() != "headless":
 		var port := SubViewport.new()
@@ -38,7 +40,8 @@ func home() -> void:
 		port.transparent_bg = true
 		port.msaa_3d = Viewport.MSAA_2X
 		frame.add_child(port)
-		port.add_child(Stage.new())
+		stage = Stage.new()
+		port.add_child(stage)
 	# trai: viec moi ngay
 	var y := top + 500.0
 	var i := 0
@@ -53,17 +56,7 @@ func home() -> void:
 	for sku: String in _offers():
 		_banner(sku, Rect2(size.x - 256, y + i * 262, 236, 248))
 		i += 1
-	# cham vao nguoi thi mo trang Nhan vat
-	var body := Button.new()
-	body.name = "Crew"
-	body.flat = true
-	body.focus_mode = Control.FOCUS_NONE
-	for state: String in ["normal", "hover", "pressed"]:
-		body.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	body.pressed.connect(func() -> void:
-		Sfx.play("tap")
-		m.show_screen("crew"))
-	m._place(body, Rect2(230, floor_y - 640.0, 580, 640))
+	m._place(spinner(func() -> Node3D: return stage), Rect2(230, floor_y - 700.0, 580, 760))
 	# mot nut choi duy nhat; dau hang nam trong muc Xep hang
 	var next: int = m._next_level()
 	var play := UiKit.button("MÀN %d" % next, m._open_level.bind(next), true)
@@ -89,6 +82,29 @@ func home() -> void:
 	m.spots["bag"] = m._root.find_child("Nav_shop", true, false)
 	m.spots["core"] = m._root.find_child("Nav_workshop", true, false)
 	m.spots["hero"] = m._root.find_child("Nav_crew", true, false)
+
+
+## Vung cham de giu va keo cho nguoi xoay; cham nhanh thi vung bua.
+static func spinner(of: Callable) -> Control:
+	var c := Control.new()
+	c.name = "Spinner"
+	c.mouse_filter = Control.MOUSE_FILTER_STOP
+	var went := [0.0]
+	c.gui_input.connect(func(e: InputEvent) -> void:
+		var s: Node3D = of.call()
+		if s == null or not is_instance_valid(s):
+			return
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			s.held = e.pressed
+			if e.pressed:
+				went[0] = 0.0
+			elif went[0] < 18.0 and not s.near:
+				Sfx.play("whirl")
+				s.whirl()
+		elif e is InputEventMouseMotion and s.held:
+			went[0] += absf(e.relative.x)
+			s.turn(e.relative.x))
+	return c
 
 
 func _face() -> String:

@@ -6,7 +6,7 @@ const Campaign := preload("res://game/flail/campaign.gd")
 const Crew := preload("res://game/flail/crew.gd")
 
 const FRESH := {"gems": 0, "xp": 0, "worn": [], "skins": [], "skin": "", "bag": {}, "stats": {}, "claimed": [], "day": {},
-	"hard": {}, "hero": "an", "heroes": [], "outfit": "", "outfits": [], "forge": {}, "orders": [], "card": {}, "cap": 0, "dry": 0, "skills": {}, "skill_xp": {}, "hunt": {}, "duel": {}, "arms": []}
+	"hard": {}, "hero": "an", "heroes": [], "outfit": "", "outfits": [], "forge": {}, "orders": [], "card": {}, "cap": 0, "dry": 0, "skills": {}, "skill_xp": {}, "hunt": {}, "duel": {}, "arms": [], "me": {}}
 
 ## Di vat: [ten, tac dung, vung, cach lay]. boss = ha trum cua vung, stars = du 15 sao cua vung.
 const RELICS := {

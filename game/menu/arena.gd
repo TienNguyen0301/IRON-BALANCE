@@ -129,7 +129,7 @@ func board() -> void:
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		c.size_flags_vertical = Control.SIZE_SHRINK_END
 		c.add_theme_constant_override("separation", 2)
-		c.add_child(UiKit.icon("hero/" + String(p.hero), 210 if k == 0 else 160))
+		c.add_child(UiKit.icon(p.get("pic", "hero/" + String(p.hero)), 210 if k == 0 else 160))
 		c.add_child(UiKit.center(UiKit.label(p.name, 30, UiKit.BONE, true)))
 		c.add_child(UiKit.center(UiKit.label(("%d %s" % [p.value, unit]).strip_edges(), 34, tone, true)))
 		var block := PanelContainer.new()
@@ -159,7 +159,7 @@ func _rank_row(p: Dictionary, unit: String) -> Control:
 	n.custom_minimum_size.x = 80
 	n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.add_child(n)
-	r.add_child(UiKit.icon("hero/" + String(p.hero), 80))
+	r.add_child(UiKit.icon(p.get("pic", "hero/" + String(p.hero)), 80))
 	var t := UiKit.label(p.name, 36, UiKit.BONE, true)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER

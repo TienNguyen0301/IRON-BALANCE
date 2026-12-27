@@ -109,6 +109,8 @@ An chạy theo ngón tay và kéo theo quả búa trên xích. Xoay ngón tay th
 - **Vô tận:** mở sau màn 5, mỗi 5 đợt một trùm rồi sang vùng khác, lưu kỷ lục.
 - **Chỉ số:** sáu số thật ở `STATS` trong `crew.gd`: máu, sức đập, tốc quay, tốc chạy, tầm xích, tốc nộ. Mỗi nhân vật có số khởi đầu riêng; xưởng, loại búa, rèn và kỹ năng cộng trừ thẳng vào đó, màn hình hiện đúng số dùng trong trận.
 - **Độ mượt:** `gfx.gd` tự hạ mức hình khi máy chậm; lính đứng canh ở xa được dựng hình dần mỗi khung vài tên.
+- **Hồ sơ người chơi:** `game/flail/me.gd` giữ tên, ảnh, khung; ô ở góc phải sảnh và bảng thông tin ở `game/menu/profile.gd`.
+- **Người đứng ở sảnh:** `game/menu/stage.gd`. Giữ và kéo để xoay, chạm để vung búa.
 - **Xưởng:** 7 nâng cấp mua bằng Sắt, 4 đầu búa mở theo trùm (chùy màn 5, bánh răng màn 15, lò than màn 25).
 - **Di vật:** 12 món, 6 món từ trùm và 6 món từ đủ 15 sao mỗi vùng. Đeo 1 món, 2 món sau màn 10, 3 món sau màn 20.
 - **Chợ, lộ trình thưởng, nhiệm vụ ngày, thành tích:** `game/flail/meta.gd`, trang ở `game/menu/pages.gd`.

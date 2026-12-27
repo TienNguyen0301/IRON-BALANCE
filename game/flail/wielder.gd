@@ -213,7 +213,7 @@ func _grab(i: int, two: bool, taut: float) -> void:
 
 
 ## Hai khuc tay toi mot diem: khuyu chui xuong va ra ngoai.
-func _reach(side: String, goal: Vector3) -> void:
+func _reach(side: String, goal: Vector3, bow := Vector3.ZERO) -> void:
 	var bones := body._skeleton
 	var a: Dictionary = _arms[side]
 	var to: Vector3 = bones.global_transform.affine_inverse() * goal
@@ -222,7 +222,7 @@ func _reach(side: String, goal: Vector3) -> void:
 	var far := clampf(d.length(), absf(a.l_up - a.l_low) + 0.01, (a.l_up + a.l_low) * 0.995)
 	d = d.normalized()
 	var along: float = (a.l_up * a.l_up - a.l_low * a.l_low + far * far) / (2.0 * far)
-	var pole := Vector3(0.55 if side == "Left" else -0.55, -1.0, -0.35)
+	var pole := bow if bow != Vector3.ZERO else Vector3(0.55 if side == "Left" else -0.55, -1.0, -0.35)
 	pole = (pole - d * pole.dot(d)).normalized()
 	var elbow := from + d * along + pole * sqrt(maxf(0.0, a.l_up * a.l_up - along * along))
 	_turn(a.up, Quaternion(a.d_up, (elbow - from).normalized()), a.r_up)

@@ -848,6 +848,24 @@ func _menu(p: Node) -> void:
 		for i in 2: await process_frame
 		ok(m.screen == id and m._root.get_child_count() > 1, "mo man hinh " + id)
 	ok((m._root.find_child("Nav_modes", true, false) as Button).disabled, "nguoi moi chua vao duoc cac che do")
+	var Me: GDScript = load("res://game/flail/me.gd")      # ho so
+	(m._root.find_child("Me", true, false) as Button).pressed.emit()
+	ok(m._pop.find_child("Road", true, false) != null and Me.title() == "Bạn", "o ho so mo bang thong tin")
+	(m._pop.find_child("Me_name", true, false) as Button).pressed.emit()
+	(m._pop.find_child("Name", true, false) as LineEdit).text = "   "
+	(m._pop.find_child("Name_save", true, false) as Button).pressed.emit(); ok(Me.title() == "Bạn", "ten trong thi khong luu")
+	(m._pop.find_child("Name", true, false) as LineEdit).text = " Cọp  Mê Búa"
+	(m._pop.find_child("Name_save", true, false) as Button).pressed.emit(); ok(Me.title() == "Cọp Mê Búa", "doi ten")
+	ok(Me.clean("x".repeat(50)).length() == Me.LONGEST and Me.clean(" a \n  b ") == "a b", "ten dai thi cat bot")
+	(m._pop.find_child("Me_look", true, false) as Button).pressed.emit()
+	(m._pop.find_child("Pic_fortress", true, false) as Button).pressed.emit(); ok(Me.pic() == "hero/an", "anh con khoa thi khong doi")
+	(m._pop.find_child("Pic_elder", true, false) as Button).pressed.emit(); ok(Me.pic() == "face_elder", "doi anh dai dien")
+	(m._pop.find_child("Look_frames", true, false) as Button).pressed.emit()
+	(m._pop.find_child("Frame_legend", true, false) as Button).pressed.emit(); ok(Me.frame() == "iron", "khung con khoa thi khong doi")
+	for pic: Array in Me.pics(): ok(ResourceLoader.exists("res://assets/ui/%s.png" % pic[1]), "anh dai dien %s" % pic[0])
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(p.to_dict())); p.war.me = {}
+	ok(p.load_from(saved) and Me.title() == "Cọp Mê Búa" and Me.pic() == "face_elder", "ho so luu roi doc lai duoc")
+	m._close_pop()
 	m.show_screen("workshop")
 	for i in 2: await process_frame
 	ok((m._root.find_child("Arm_mace", true, false) as Button).disabled, "bua moi con khoa")

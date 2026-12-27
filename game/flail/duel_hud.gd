@@ -50,7 +50,7 @@ func _draw_all() -> void:
 	var top := UiKit.safe_top(self)
 	_canvas.draw_rect(Rect2(0, 0, size.x, top + 190), Color(UiKit.INK, 0.93))
 	_canvas.draw_style_box(UiKit.kit("topbar"), Rect2(-6, top + 182, size.x + 12, 36))
-	_fighter(0, Rect2(20, top + 24, 370, 140), my_face, "Bạn", UiKit.TEAL)
+	_fighter(0, Rect2(20, top + 24, 370, 140), my_face, Ranks.Me.title(), UiKit.TEAL)
 	_fighter(1, Rect2(size.x - 390 - 140, top + 24, 370, 140), foe_face, foe.name, UiKit.RED)
 	var left := ceili(maxf(0.0, Duel.TIME - duel.clock))
 	var c := Vector2((390.0 + size.x - 530.0) * 0.5, top + 94)
@@ -156,7 +156,7 @@ func versus() -> void:
 	var c := _sheet()
 	var size := get_viewport().get_visible_rect().size
 	var half := size.y * 0.5
-	var mine := {"name": "Bạn", "cups": Ranks.cups(), "hero": war.kit.get("hero", "an"), "arm": Campaign.weapon()}
+	var mine := {"name": Ranks.Me.title(), "cups": Ranks.cups(), "hero": war.kit.get("hero", "an"), "arm": Campaign.weapon()}
 	var cards := []
 	for i in 2:
 		var who: Dictionary = mine if i == 0 else foe

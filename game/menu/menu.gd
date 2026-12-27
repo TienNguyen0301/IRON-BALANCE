@@ -12,6 +12,7 @@ const Arena := preload("res://game/menu/arena.gd")
 const Modes := preload("res://game/flail/modes.gd")
 const Shop := preload("res://game/flail/shop.gd")
 const Lobby := preload("res://game/menu/lobby.gd")
+const Profile := preload("res://game/menu/profile.gd")
 const Fly := preload("res://game/menu/fly.gd")
 const SPOTS := [Vector2(0.50, 0.83), Vector2(0.52, 0.66), Vector2(0.47, 0.51), Vector2(0.53, 0.37), Vector2(0.47, 0.235), Vector2(0.52, 0.10)]
 
@@ -22,6 +23,7 @@ var pages := Pages.new(self)
 var vault := Vault.new(self)
 var arena := Arena.new(self)
 var lobby := Lobby.new(self)
+var profile := Profile.new(self)
 var fly := Fly.new()
 var spots := {}                          ## vat pham -> o se bay vao, tung man hinh tu dien
 var pending := {}                        ## dang bay, chua cong vao so tren thanh
@@ -242,38 +244,19 @@ func _place(c: Control, r: Rect2) -> void:
 	_root.add_child(c)
 
 
-## Hang tren cung cua sanh: cap va kinh nghiem (bam vao mo lo trinh), Sat, Pha Le, tuy chon.
+## Hang tren cung cua sanh: tuy chon, Sat, Pha Le, ho so nguoi choi o goc phai.
 func _player_bar(top: float) -> void:
-	var at := Meta.road()
-	var b := Button.new()
-	b.name = "Road"
-	b.focus_mode = FOCUS_NONE
-	for state: String in ["normal", "hover", "pressed"]:
-		b.add_theme_stylebox_override(state, UiKit.box(Color(UiKit.INK, 0.9 if state != "pressed" else 1.0), 26, 4, Color(UiKit.TEAL, 0.8)))
-	b.pressed.connect(func() -> void:
-		Sfx.play("tap")
-		show_screen("road"))
-	_place(b, Rect2(20, top + 20, 390, 116))
-	var cup := UiKit.icon("relic/trophy", 84)
-	cup.position = Vector2(14, 16)
-	b.add_child(cup)
-	var l := UiKit.label("Cấp %d" % at[0], 38, UiKit.TEAL, true)
-	l.position = Vector2(112, 8)
-	b.add_child(l)
-	var bar: Control = pages.meter(float(at[1]) / at[2])
-	bar.position = Vector2(112, 68)
-	bar.size = Vector2(254, 26)
-	b.add_child(bar)
-	dot(b, Meta.road_ready())
-	spots["xp"] = b
-	var row := _purse(196)
-	row.set_anchors_preset(PRESET_TOP_LEFT)
-	row.position = Vector2(424, top + 39)
-	_root.add_child(row)
+	var wide := get_viewport_rect().size.x
 	var gear := UiKit.round_button("gear", show_screen.bind("settings"), 116)
-	gear.position = Vector2(get_viewport_rect().size.x - 136, top + 20)
+	gear.position = Vector2(20, top + 20)
 	_root.add_child(gear)
 	gear.size = Vector2(116, 116)
+	var row := _purse(196)
+	row.set_anchors_preset(PRESET_TOP_LEFT)
+	row.position = Vector2(146, top + 39)
+	_root.add_child(row)
+	profile.box(Rect2(wide - 20 - 344, top + 20, 344, 116))
+	spots["xp"] = _root.find_child("Me", false, false)
 
 
 func _purse(wide: float) -> HBoxContainer:
