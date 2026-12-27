@@ -8,6 +8,7 @@ var _bar: ProgressBar
 
 
 func _ready() -> void:
+	DisplayServer.window_set_title("CHAINFALL: Hammer Heroes")
 	if not Updater.on:
 		_go.call_deferred()
 		return

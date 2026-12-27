@@ -4,7 +4,7 @@ extends Node
 ## Tep nay KHONG tu cap nhat duoc (da chay truoc khi goi duoc gan): sua no thi phai xuat APK moi.
 ## Khong nhac toi lop nao cua game o day, neu khong lop do bi nap ban cu.
 
-const BUILD := 1                        ## so cua APK; goi cap nhat chi dung cho dung so nay
+const BUILD := 2                        ## so cua APK; goi cap nhat chi dung cho dung so nay
 const FEED := "https://raw.githubusercontent.com/TienNguyen0301/IRON-BALANCE/release/update.json"
 const DIR := "user://update/"
 const STATE := DIR + "state.json"
@@ -71,7 +71,12 @@ func label() -> String:
 func check() -> bool:
 	apk_url = ""
 	error = ""
-	var body := await _fetch(_feed, "", 4.0)
+	var body := PackedByteArray()
+	for turn in 3:                           # vua mo may hay song yeu: lan hoi dau hay bi cham
+		body = await _fetch(_feed, "", 5.0)
+		if not body.is_empty():
+			break
+		await get_tree().create_timer(0.6).timeout
 	if body.is_empty():
 		error = "Không kết nối được"
 		return false
@@ -87,8 +92,11 @@ func check() -> bool:
 		return false
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var path := DIR + "patch_%d.pck" % v
-	progress = 0.0
-	await _fetch(String(d.url), path, 0.0, float(d.get("size", 0)))
+	for turn in 2:
+		progress = 0.0
+		await _fetch(String(d.url), path, 0.0, float(d.get("size", 0)))
+		if FileAccess.get_sha256(path) == String(d.sha256):
+			break
 	progress = -1.0
 	if FileAccess.get_sha256(path) != String(d.sha256):
 		DirAccess.remove_absolute(path)

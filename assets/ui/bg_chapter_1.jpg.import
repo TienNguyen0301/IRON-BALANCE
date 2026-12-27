@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/bg_chapter_1.jpg-7b76d13f89f907796cfff09e5bbb
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -1,13 +1,14 @@
 """Phat hanh game cho dien thoai.
   python tools/release.py patch "ghi chu"   goi cap nhat nho, may da cai APK tu tai khi mo game
   python tools/release.py apk "ghi chu"     APK moi (tang BUILD trong game/boot/updater.gd truoc), nguoi choi cai de len ban cu
-Them --dry de chi dung thu, khong day len GitHub. Tep nam o nhanh `release`, nhanh nay luon chi co mot commit.
+Them --built de day dung APK vua dung thu, khong dung lai. Them --dry de chi dung thu, khong day len GitHub. Tep nam o nhanh `release`, nhanh nay luon chi co mot commit.
 Can: khoa ky va duong dan cong cu trong build/android.json (khong dua len git), xem docs/GAME.md.
 """
 import hashlib, json, os, re, subprocess, sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..")); os.chdir(ROOT)
 REPO = "https://raw.githubusercontent.com/TienNguyen0301/IRON-BALANCE/release/"
-APK = "IronBalance.apk"
+APK = "Chainfall.apk"
+OLD = "IronBalance.apk"                    # duong link cu, tro toi cung mot tep
 LIMIT = 100 * 1024 * 1024                    # GitHub tu choi tep lon hon trong git
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -65,12 +66,13 @@ def main():
             sys.exit("APK so %d da phat hanh: tang BUILD trong game/boot/updater.gd va version/code trong export_presets.cfg" % build)
         if "version/code=%d\n" % build not in open("export_presets.cfg").read():
             sys.exit("version/code trong export_presets.cfg phai bang BUILD = %d" % build)
-        godot("--export-pack", "Android", base); json.dump(frozen(), open(info, "w"))
-        godot("--export-release", "Android", "build/" + APK, env=dict(os.environ, **json.load(open("build/android.json"))["env"]))
+        if "--built" not in sys.argv:
+            godot("--export-pack", "Android", base); json.dump(frozen(), open(info, "w"))
+            godot("--export-release", "Android", "build/" + APK, env=dict(os.environ, **json.load(open("build/android.json"))["env"]))
         size = os.path.getsize("build/" + APK); print("APK %.1f MB" % (size / 2**20))
         if size > LIMIT:
             sys.exit("APK qua 100 MB, GitHub khong nhan trong git")
-        publish({APK: "build/" + APK}, {"base": build, "version": 0, "apk": REPO + APK, "note": note}, note)
+        publish({APK: "build/" + APK, OLD: "build/" + APK}, {"base": build, "version": 0, "apk": REPO + APK, "note": note}, note)
         return
     if int(old.get("base", 0)) != build or not os.path.exists(base):
         sys.exit("Khong co goi goc cua APK so %d (%s)" % (build, base))
@@ -80,7 +82,7 @@ def main():
     v = int(old["version"]) + 1; name = "patch_%d_%d.pck" % (build, v); path = "build/" + name
     godot("--export-patch", "Android", path, "--patches", base)
     data = open(path, "rb").read(); print("goi %s: %.2f MB" % (name, len(data) / 2**20))
-    files = {APK: kept[APK], name: path}
+    files = {APK: kept[APK], OLD: kept[APK], name: path}
     before = "patch_%d_%d.pck" % (build, v - 1)            # giu ban truoc cho may dang doc update.json cu
     if before in kept:
         files[before] = kept[before]
