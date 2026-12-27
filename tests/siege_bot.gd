@@ -1,6 +1,7 @@
 extends RefCounted
 ## Nguoi choi gia lap cho che do Thu Thanh.
 ## idle: khong lam gi. good: mua, ghep, hat dung luc. casual: cham hon va dat be bua. nomerge / nofling: nhu good nhung bo mot thao tac.
+## tap: nhu good nhung chi cham HAT, khong ngam.
 
 const Sim := preload("res://game/siege/siege_sim.gd")
 const WHERE := {"ballista": [6, 7, 8, 9, 2, 3, 4, 5], "hammer": [4, 5, 6, 7, 2, 3], "spikes": [6, 7, 4, 5, 8, 9], "stone": [8, 9, 6, 7, 2, 3], "bridge": [8, 9, 6, 7], "cage": [6, 7, 4, 5]}
@@ -12,6 +13,22 @@ static func play(data: Dictionary, n: int, kind: String, shuffle := 0) -> Sim:
 		act(sim, kind)
 		sim.step()
 	return sim
+
+
+## Cho nem trung nhieu suc nang nhat; trum con khien duoc uu tien.
+static func best_aim(sim: Sim) -> Vector2:
+	var best := Sim.AIM_HOME
+	var top := 0.0
+	for i in range(1, 31):
+		for x: float in [-Sim.LANE, 0.0, Sim.LANE]:
+			var at := Vector2(x, i * 0.5)
+			var got := 0.0
+			for e in sim.in_reach(sim.volley(at)):
+				got += (12.0 if sim.guard.has(e.id) else e.weight) * (1.0 + e.s / 40.0)
+			if got > top + 0.01:
+				top = got
+				best = at
+	return best
 
 
 static func act(sim: Sim, kind: String) -> void:
@@ -27,7 +44,16 @@ static func act(sim: Sim, kind: String) -> void:
 		for e in sim.on_plate():
 			worth += e.weight
 		if worth >= (2.0 if slow else 4.0) or sim.boss() and worth > 0.0:
-			sim.fling()
+			if kind == "tap":
+				sim.fling()
+			else:
+				var at := best_aim(sim)
+				# chua co ai dang nem thi cho, tru khi dam tren san sap di qua
+				if not slow and sim.in_reach(sim.volley(at)).size() < 3 and not sim.on_plate().any(func(e: BattleSim.Enemy) -> bool: return e.s > Sim.PLATE + 1.5 or e.boss):
+					return
+				if slow:                 # tay thuong ngam lech
+					at += Vector2(sin(sim.tick) * 0.9, cos(sim.tick * 1.7) * 1.0)
+				sim.fling(at)
 	if kind != "nomerge":
 		for a in Sim.PADS:
 			for b in Sim.PADS:

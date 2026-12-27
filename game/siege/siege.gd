@@ -8,6 +8,9 @@ const SELF := "res://game/siege/siege.tscn"
 const MENU := "res://game/menu/menu.tscn"
 const LIFT := Vector2(0, -90)            ## bay hien cao hon ngon tay de khong bi che
 const CARRY_PACE := 0.45                 ## dang cam bay thi tran cham lai cho de tha
+const AIM_PACE := 0.18                   ## dang keo na thi tran gan nhu dung lai
+const PULL := 210.0                      ## keo xa chung nay la het co
+const PULL_MIN := 40.0                   ## keo it hon thi tha ra la huy
 const COUNT := 3
 const CARDS_WAIT := 1.2                  ## het dot thi cho chung nay giay roi moi mo bang the
 
@@ -25,6 +28,7 @@ var _cards_in := 0.0                     ## con bao lau thi mo bang chon the
 var _ended := false
 var _finger := -1
 var _hold := {}                          ## dang cam: {kind, level, card, from, at, start, moved}
+var _aim := {}                           ## dang keo HAT: {finger, start, at, moved, to, hits}
 var _picked := -1                        ## the da cham chon, cho cham be de dat
 var _steps: Array[String] = []
 var _bot: Script                         ## chi dung khi phat trien
@@ -49,7 +53,7 @@ func _ready() -> void:
 	hud.skip_pressed.connect(sim.skip_prep)
 	hud.card_picked.connect(_pick)
 	hud.reroll_pressed.connect(func() -> void:
-		if not _busy() and _steps.is_empty():
+		if not _busy() and _steps.size() <= 1:
 			sim.reroll())
 	hud.speed_pressed.connect(func() -> void:
 		speed = 3 - speed
@@ -57,7 +61,9 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(view.place_camera)
 	if current == 1 and not demo and "siege_taught" not in Progress.seen:
 		_steps = ["place", "merge", "fling"]
-	if _steps.is_empty():
+	elif not demo and "siege_aim" not in Progress.seen:
+		_steps = ["fling"]
+	if _steps.size() <= 1:
 		hud.banner("Màn %d: %s" % [current, sim.level.title])
 	view.paint()
 	Sfx.music("battle")
@@ -110,11 +116,13 @@ func _process(delta: float) -> void:
 			hud.show_cards(sim.cards, sim.data.cards)
 			if _bot:
 				_bot_card()
+	if not _aim.is_empty():
+		_draw_aim(delta)
 	var running := not _busy() and not _frozen()
 	if _stop > 0.0:
 		_stop -= delta
 	elif running:
-		_acc += delta * speed * (CARRY_PACE if not _hold.is_empty() and _hold.moved else 1.0)
+		_acc += delta * speed * (AIM_PACE if not _aim.is_empty() and _aim.moved else CARRY_PACE if not _hold.is_empty() and _hold.moved else 1.0)
 		while _acc >= Sim.DT and not _busy() and not _frozen() and _stop <= 0.0:
 			_acc -= Sim.DT
 			if _bot:
@@ -155,21 +163,34 @@ func _flush() -> void:
 				_buzz(30)
 			"fling":
 				_stop = 0.09
-				_buzz(90)
+				_buzz(60)
 				_learn("fling")
+			"crash":
+				_buzz(25)
+			"bowled":
+				_buzz(90)
+			"guard_broken":
+				_stop = 0.12
+				_buzz(120)
 			"gate_hit":
 				_buzz(70)
 			"cards":
 				_cancel()
+				_drop_aim()
 				_cards_in = CARDS_WAIT       # de kip xem cu danh cuoi cua dot
 			"won", "lost":
 				_finish()
 		if ev.name in ["placed", "merged", "moved", "sold"] and not (_steps.size() > 1):
 			view.paint()
-	if not _steps.is_empty() and _steps[0] == "fling" and hud.hint == "" and sim.charge >= 0.999 and sim.on_plate().size() >= 3:
-		_cancel()
-		hud.hint = "fling"
-		hud.tell("Lính giẫm lên sàn giữa đường làm sàn đầy sức nặng.\nBấm HẤT để cả đám bay khỏi thành!", "")
+	# day nem khi co ca dan tren san lan bia phia sau
+	if not _steps.is_empty() and _steps[0] == "fling" and hud.hint == "" and sim.charge >= 0.999 and sim.phase == Sim.Phase.WAVE and sim.on_plate().size() >= 3:
+		var behind := sim.enemies.filter(func(e: BattleSim.Enemy) -> bool: return e.s > 1.0 and e.s < Sim.PLATE - Sim.FLING_REACH - 0.3)
+		if behind.size() >= 2:
+			_cancel()
+			hud.hint = "fling"
+			hud.tell("Lính đứng đầy sàn: chúng là ĐẠN của bạn!\nKÉO nút HẤT xuống như kéo ná, ngắm vào đám phía sau rồi THẢ.", "")
+			var from := hud.fling_rect.get_center()
+			hud.glide = [from, from + Vector2(0, 200), ""]
 
 
 func _learn(step: String) -> void:
@@ -179,6 +200,7 @@ func _learn(step: String) -> void:
 	hud.hint = ""
 	if _steps.is_empty():
 		Progress.mark_seen("siege_taught")
+		Progress.mark_seen("siege_aim")
 	_teach()
 
 
@@ -200,12 +222,53 @@ func _pick(i: int) -> void:
 		hud.banner(sim.data.cards[sim.taken.back()].name, UiKit.TEAL)
 
 
-func fling() -> void:
+func fling(aim := Sim.AIM_HOME) -> void:
 	if _busy():
 		return
-	if not sim.fling():
+	if not sim.fling(aim):
 		hud.deny(0)
 		_deny()
+
+
+# --- keo na
+## Keo nguoc huong muon nem: keo xuong thi nem len phia dich ra, keo len thi nem ve phia cong.
+func _draw_aim(delta: float) -> void:
+	var p: Vector2 = _aim.at - _aim.start
+	if not _aim.moved or p.length() < PULL_MIN:
+		view.hide_aim()
+		hud.aiming = {"from": _aim.start, "at": _aim.at, "hits": -1} if _aim.moved else {}
+		return
+	# nut nam sat day: keo xuong thi het co truoc khi ngon tay cham mep man hinh
+	var room := clampf(hud.panel_rect.end.y - 50.0 - _aim.start.y, 90.0, PULL) if p.y > 0.0 else PULL
+	var want := Sim.clamp_aim(Vector2(-p.x / 170.0 * Sim.LANE, Sim.PLATE - p.y / room * (6.2 if p.y > 0.0 else 8.6)))
+	_aim.to = want if _aim.to == null else (_aim.to as Vector2).lerp(want, 1.0 - exp(-22.0 * delta))
+	var hits := view.show_aim(_aim.to, delta)
+	if hits != _aim.hits:
+		_aim.hits = hits
+		Sfx.play("tap", 0.8 + 0.06 * hits, -8.0)
+	view.pull = minf(1.0, p.length() / room)
+	hud.aiming = {"from": _aim.start, "at": _aim.at, "hits": hits}
+
+
+func _drop_aim() -> void:
+	_aim = {}
+	view.hide_aim()
+	hud.aiming = {}
+
+
+func _release() -> void:
+	var a := _aim
+	var far: bool = a.moved and (a.at as Vector2).distance_to(a.start) >= PULL_MIN
+	_draw_aim(1.0)                       # tha nhanh: lay dung cho ngon tay dang o
+	var to: Vector2 = a.to if a.to != null else Sim.AIM_HOME
+	_drop_aim()
+	if a.moved and not far:
+		return                           # keo ve cho cu la huy
+	if not a.moved and not _steps.is_empty():
+		_deny()
+		hud.banner("KÉO nút HẤT để ngắm", UiKit.TEAL)
+		return
+	fling(to)
 
 
 # --- ngon tay
@@ -213,8 +276,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			_down(event)
+		elif not _aim.is_empty() and event.index == _aim.finger:
+			_aim.at = event.position
+			_release()
 		elif event.index == _finger:
 			_up(event.position)
+	elif event is InputEventScreenDrag and not _aim.is_empty() and event.index == _aim.finger:
+		_aim.at = event.position
+		if not _aim.moved and event.position.distance_to(_aim.start) > 24.0:
+			_aim.moved = true
+			hud.hush()
+			Sfx.play("creak", 1.2, -4.0)
 	elif event is InputEventScreenDrag and event.index == _finger and not _hold.is_empty():
 		_hold.at = event.position
 		if not _hold.moved and event.position.distance_to(_hold.start) > 24.0:
@@ -238,9 +310,15 @@ func _unhandled_input(event: InputEvent) -> void:
 func _down(event: InputEventScreenTouch) -> void:
 	if _busy():
 		return
-	# ngon thu hai van bam HAT duoc trong khi ngon kia dang keo bay
-	if hud.fling_rect.has_point(event.position):
-		fling()
+	# ngon thu hai van keo HAT duoc trong khi ngon kia dang keo bay; san day thi keo thang tu san cung duoc
+	var armed := sim.charge >= 1.0 - Sim.EPS and sim.phase == Sim.Phase.WAVE
+	if hud.fling_rect.has_point(event.position) or armed and _picked < 0 and view.on_deck(event.position):
+		if not _aim.is_empty():
+			return
+		if armed:
+			_aim = {"finger": event.index, "start": event.position, "at": event.position, "moved": false, "to": null, "hits": -1}
+		else:
+			fling()
 		return
 	if _finger >= 0:
 		return
@@ -254,7 +332,7 @@ func _down(event: InputEventScreenTouch) -> void:
 			_buy(_picked, pad)
 			_unpick()
 			return
-		if pad >= 0 and sim.pads[pad] and _steps.is_empty():
+		if pad >= 0 and sim.pads[pad] and _steps.size() <= 1:
 			h = {"kind": sim.pads[pad].kind, "level": sim.pads[pad].level, "card": -1, "from": pad}
 	if h.is_empty():
 		_unpick()
@@ -368,7 +446,8 @@ func pause() -> void:
 	_resume = 0.0
 	hud.countdown("")
 	_cancel()
-	var body: Array[Control] = [BattleHud.goal_row("Hất bay %d lính (đã hất %d)" % [sim.level.fling_goal, sim.flung], sim.flung >= int(sim.level.fling_goal))]
+	_drop_aim()
+	var body: Array[Control] = [BattleHud.goal_row("Ném ngã %d lính (đã ngã %d)" % [sim.level.fling_goal, sim.felled], sim.felled >= int(sim.level.fling_goal))]
 	for o: Array in [["sound", "Âm thanh", "sound"], ["music", "Nhạc nền", "music"], ["vibrate", "Rung", "shake"]]:
 		body.append(UiKit.switch_row(o[0], o[1], func() -> bool: return Progress.get(o[2]), func() -> void:
 			Progress.set(o[2], not Progress.get(o[2]))
@@ -407,6 +486,7 @@ func _next() -> void:
 func _finish() -> void:
 	_ended = true
 	_cancel()
+	_drop_aim()
 	hud.hide_card()
 	var won := sim.phase == Sim.Phase.WON
 	var stars := sim.stars()
@@ -417,8 +497,8 @@ func _finish() -> void:
 	var body: Array[Control] = [
 		BattleHud.goal_row("Giữ được cổng" if won else "Giữ cổng qua %d đợt" % sim.wave_count(), stars[0]),
 		BattleHud.goal_row("Cổng còn từ 70%% máu (còn %d%%)" % roundi(100.0 * sim.gate_hp / sim.gate_max), stars[1]),
-		BattleHud.goal_row("Hất bay %d lính (đã hất %d)" % [sim.level.fling_goal, sim.flung], stars[2]),
-		UiKit.center(UiKit.label("Hạ %d địch · ghép %d lần · cú hất to nhất ×%d" % [sim.kills, sim.merges, sim.best_fling], 36, UiKit.MUTED))]
+		BattleHud.goal_row("Ném ngã %d lính (đã ngã %d)" % [sim.level.fling_goal, sim.felled], stars[2]),
+		UiKit.center(UiKit.label("Hạ %d địch · ghép %d lần · cú ném to nhất ngã %d" % [sim.kills, sim.merges, sim.best_chain], 36, UiKit.MUTED))]
 	if won and current == COUNT:
 		body.append(UiKit.center(UiKit.label("Hết 3 màn thử. Bạn thấy vui không?", 40, UiKit.TEAL, true)))
 	var buttons := []

@@ -1,7 +1,8 @@
 extends RefCounted
 ## Luat che do THU THANH (ban choi thu). Khong dinh hinh anh, buoc co dinh 30 Hz, cung thao tac = cung ket qua.
 ## Dich di tren hai lan toi cong. Nguoi choi mua bay, dat len 10 be hai ben duong, keo hai bay giong nhau
-## chong len nhau de ghep, va bam HAT khi san giua duong da du suc nang.
+## chong len nhau de ghep. San giua duong du suc nang thi keo HAT nhu keo na: ca dam tren san thanh dan,
+## roi xuong dau thi do o do, nguoi do lan nguoc len duong va xo nga nguoi phia sau.
 ## Khong co class_name de goi cap nhat phat hanh duoc cho APK dang cai.
 
 enum Phase { PREP, WAVE, CARDS, BREAK, WON, LOST }
@@ -15,6 +16,14 @@ const PLATE := 6.8                       ## tam san hat
 const PLATE_HALF := 1.15
 const FLING_REACH := 2.3                 ## hat ca dich sat hai mep san
 const MAX_LEVEL := 4
+const LANE := 1.2                        ## hai lan cach giua duong
+const THROW_R := 1.05                    ## tam nga quanh cho mot ten roi xuong
+const THROW_HIT := 0.6                   ## phan mau cua chinh ten bi nem thanh suc dap
+const ROLL_HIT := 0.3
+const ROLL_DRAG := 14.0
+const AIM_HOME := Vector2(0, PLATE - 3.4) ## chi cham nut, khong ngam
+const GUARDED := 0.25                    ## trum con khien: bay chi an bay nhieu
+const CALL_TIME := 7.0                   ## trum con khien goi them linh
 const CAGED := 1.5                       ## dich trong long chiu them don
 const REROLL := 5
 const PREP_TIME := 6.0
@@ -57,6 +66,17 @@ var area_up := 1.0
 var charge_up := 1.0
 var bolts := 1
 var caged_up := CAGED
+var guard := {}                          ## id trum -> suc nang con phai nem vao de vo khien
+var guard_max := 1.0
+var rolling := {}                        ## id dich -> van toc dang lan nguoc
+var dazed := {}                          ## id dich -> giay con choang
+var felled := 0                          ## tong so ten bi nem nga
+var best_chain := 0
+var thrown: Array[Dictionary] = []       ## dang bay: {enemy, x, s, fly, t}
+var _struck := {}                        ## da nga trong cu nem nay
+var _counting := false
+var _last_s := 0.0                       ## cho ten cuoi cung roi xuong
+var _call := CALL_TIME
 var _queue: Array[Dictionary] = []
 var _shots: Array[Dictionary] = []       ## da dang bay: {t, s, lane, trap...}
 var _crossed := {}
@@ -140,7 +160,7 @@ func fits(kind: String, lv: int, pad: int, from := -1) -> String:
 
 func stars() -> Array[bool]:
 	var won := phase == Phase.WON
-	return [won, won and gate_hp >= gate_max * 0.7 - EPS, won and flung >= int(level.fling_goal)]
+	return [won, won and gate_hp >= gate_max * 0.7 - EPS, won and felled >= int(level.fling_goal)]
 
 
 # --- thao tac cua nguoi choi
@@ -210,31 +230,146 @@ func reroll() -> bool:
 	return true
 
 
-## San bat len: linh trong vung bay khoi thanh, trum bi day lui va mat mau.
-func fling() -> bool:
+static func clamp_aim(aim: Vector2) -> Vector2:
+	return Vector2(clampf(aim.x, -1.7, 1.7), clampf(aim.y, 0.6, GATE - 0.6))
+
+
+## Ai se bay va roi xuong dau neu nem ve `aim` (x ngang duong, y doc duong). Nhe bay xa, nang roi gan.
+func volley(aim: Vector2) -> Array[Dictionary]:
+	aim = clamp_aim(aim)
+	var out: Array[Dictionary] = []
+	for e in on_plate():
+		if e.boss:
+			continue
+		var i := out.size()
+		var far := clampf(1.11 - 0.11 * e.weight, 0.68, 1.05)
+		var home := Vector2(0, PLATE)
+		var land := home + (aim - home) * far + Vector2.from_angle(i * 2.4) * Vector2(0.10, 0.24) * sqrt(i)
+		land = Vector2(clampf(land.x, -2.0, 2.0), clampf(land.y, 0.4, GATE - 0.4))
+		var fly := 0.5 + 0.045 * land.distance_to(home) + 0.025 * i
+		out.append({"enemy": e, "x": land.x, "s": land.y, "fly": fly, "t": fly})
+	return out
+
+
+## Nhung ten dang dung trong tam nga cua cu nem (chua tinh nga day chuyen).
+func in_reach(shots: Array[Dictionary]) -> Array[BattleSim.Enemy]:
+	var gone := {}
+	for q in shots:
+		gone[q.enemy.id] = true
+	var out: Array[BattleSim.Enemy] = []
+	for e in enemies:
+		if not gone.has(e.id) and shots.any(func(q: Dictionary) -> bool: return _gap(e, q, q.fly) <= THROW_R):
+			out.append(e)
+	return out
+
+
+## Khoang cach toi cho roi; `ahead`: tinh truoc quang duong dich con di trong luc dan bay.
+func _gap(e: BattleSim.Enemy, q: Dictionary, ahead := 0.0) -> float:
+	var still: bool = held.get(e.id, 0.0) > ahead or dazed.has(e.id) or rolling.has(e.id)
+	return Vector2(LANE * (e.lane * 2 - 1) - q.x, e.s + (0.0 if still else e.speed * ahead) - q.s).length()
+
+
+## Nem ca dam tren san ve cho dang ngam. Trum dung tren san thi bi hat lui.
+func fling(aim := AIM_HOME) -> bool:
 	if charge < 1.0 - EPS or phase != Phase.WAVE:
 		return false
 	var hit := on_plate()
 	if hit.is_empty():
 		return false
+	var shots := volley(aim)
 	var gone: Array[BattleSim.Enemy] = []
-	for e in hit:
-		if not e.boss:
-			gone.append(e)
+	for q in shots:
+		gone.append(q.enemy)
 	var bonus := maxi(0, gone.size() - 2) * 2
+	_struck.clear()
+	_counting = true
 	# bao HAT truoc khi bao tung ten guc, de hinh cho ho bay di chu khong nga tai cho
-	_emit("fling", {"gone": gone, "hit": hit, "bonus": bonus})
+	_emit("fling", {"gone": gone, "hit": hit, "bonus": bonus, "shots": shots, "aim": clamp_aim(aim)})
 	for e in hit:
 		if e.boss:
-			_damage(e, e.max_hp * 0.12, true)
+			_ram(e, 3.0, e.max_hp * 0.12)
 			e.s = maxf(0.5, e.s - 2.5)
 		else:
 			_kill(e)
+	thrown.append_array(shots)
 	charge = 0.0
 	flung += gone.size()
 	best_fling = maxi(best_fling, gone.size())
 	iron += bonus
 	return true
+
+
+## Mot khoi nang dap vao dich: khien trum chi vo vi cai nay.
+func _ram(e: BattleSim.Enemy, weight: float, amount: float) -> void:
+	if guard.has(e.id):
+		guard[e.id] -= weight
+		if guard[e.id] <= EPS:
+			guard.erase(e.id)
+			dazed[e.id] = 3.0
+			_emit("guard_broken", {"enemy": e})
+		else:
+			_emit("guard_hit", {"enemy": e})
+	else:
+		_damage(e, amount, true)
+
+
+func _land_thrown() -> void:
+	for q: Dictionary in thrown.duplicate():
+		q.t -= DT
+		if q.t > EPS:
+			continue
+		thrown.erase(q)
+		var body: BattleSim.Enemy = q.enemy
+		_last_s = q.s
+		var hit: Array[BattleSim.Enemy] = []
+		for e in enemies:
+			if _gap(e, q) <= THROW_R:
+				hit.append(e)
+		_emit("crash", {"shot": q, "hit": hit.duplicate()})
+		for e in hit:
+			_knock(e, 7.5 * minf(1.0, sqrt(body.weight)))
+			_ram(e, body.weight, body.max_hp * THROW_HIT)
+	if _counting and thrown.is_empty() and rolling.is_empty():
+		_counting = false
+		var n := _struck.size()
+		felled += n
+		best_chain = maxi(best_chain, n)
+		if n > 0:
+			var bonus := n / 2
+			iron += bonus
+			_emit("bowled", {"n": n, "bonus": bonus, "at": _last_s})
+
+
+## Xo nga: lan nguoc len duong. Xe cong thanh va trum qua nang, chi chiu don.
+func _knock(e: BattleSim.Enemy, v: float) -> void:
+	_struck[e.id] = true
+	if e.boss or e.weight >= 4.0:
+		return
+	v /= 0.7 + 0.3 * e.weight
+	if v < 1.5:
+		return
+	if held.has(e.id):
+		held.erase(e.id)
+		_emit("freed", {"enemy": e, "forced": true})
+	dazed.erase(e.id)
+	rolling[e.id] = maxf(rolling.get(e.id, 0.0), v)
+
+
+func _roll_back(e: BattleSim.Enemy) -> void:
+	var v: float = rolling[e.id]
+	e.s = maxf(0.3, e.s - v * DT)
+	v -= ROLL_DRAG * DT
+	for o: BattleSim.Enemy in enemies.duplicate():
+		if o.lane == e.lane and not _struck.has(o.id) and absf(o.s - e.s) < 0.5:
+			_emit("bump", {"enemy": o, "by": e})
+			_knock(o, v * 1.05)
+			_ram(o, e.weight * 0.5, e.max_hp * ROLL_HIT)
+			v *= 0.8
+	if v <= 0.8 or e.s <= 0.3:
+		rolling.erase(e.id)
+		dazed[e.id] = 0.6
+	else:
+		rolling[e.id] = v
 
 
 func skip_prep() -> void:
@@ -304,11 +439,13 @@ func step() -> void:
 	_move()
 	if phase == Phase.LOST:
 		return
+	_land_thrown()
 	_land_shots()
+	_call_more()
 	for t in pads:
 		if t:
 			_work(t)
-	if enemies.is_empty() and _queue.is_empty():
+	if enemies.is_empty() and _queue.is_empty() and thrown.is_empty():
 		_end_wave()
 
 
@@ -364,12 +501,25 @@ func _spawn(q: Dictionary) -> void:
 	e.armor = d.get("armor", 1.0)
 	e.gate_damage = d.gate
 	e.boss = d.get("boss", false)
+	if d.has("guard"):
+		guard_max = float(d.guard)
+		guard[e.id] = guard_max
 	enemies.append(e)
 	_emit("spawn", {"enemy": e})
 
 
 func _move() -> void:
 	for e: BattleSim.Enemy in enemies.duplicate():
+		if e.hp <= 0.0:
+			continue                     # vua guc vi bi nguoi khac lan trung
+		if rolling.has(e.id):
+			_roll_back(e)
+			continue
+		if dazed.has(e.id):
+			dazed[e.id] -= DT
+			if dazed[e.id] <= 0.0:
+				dazed.erase(e.id)
+			continue
 		if held.has(e.id):
 			held[e.id] -= DT
 			if held[e.id] <= 0.0:
@@ -390,6 +540,19 @@ func _move() -> void:
 		_emit("lost")
 
 
+## Trum con khien thi cu mot luc lai goi them linh, de luc nao cung co cai ma nem vao no.
+func _call_more() -> void:
+	if guard.is_empty():
+		_call = CALL_TIME
+		return
+	_call -= DT
+	if _call <= 0.0:
+		_call = CALL_TIME
+		_emit("called")
+		for i in 6:
+			_queue.push_front({"t": _clock, "type": "foot", "lane": i % 2})
+
+
 func _load(weight: float) -> void:
 	var was := charge
 	charge = minf(1.0, charge + weight * charge_up / float(level.charge))
@@ -400,6 +563,8 @@ func _load(weight: float) -> void:
 func _damage(e: BattleSim.Enemy, amount: float, pierce := false) -> void:
 	if e.hp <= 0.0:
 		return
+	if guard.has(e.id):
+		amount *= GUARDED
 	e.hp -= amount * (1.0 if pierce else e.armor) * (caged_up if held.has(e.id) else 1.0)
 	if e.hp <= EPS:
 		e.hp = 0.0
@@ -410,6 +575,9 @@ func _kill(e: BattleSim.Enemy) -> void:
 	kills += 1
 	enemies.erase(e)
 	held.erase(e.id)
+	guard.erase(e.id)
+	rolling.erase(e.id)
+	dazed.erase(e.id)
 	var got := int(data.foes[e.type].iron)
 	iron += got
 	_emit("dead", {"enemy": e, "iron": got})

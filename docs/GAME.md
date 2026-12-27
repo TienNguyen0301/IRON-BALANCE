@@ -81,13 +81,20 @@ bash tools/godot.sh --path . res://game/battle/battle.tscn -- --level=20 --bot=g
 
 ## Thủ Thành (bản chơi thử)
 
-Lối chơi thay thế cho phanh và cân: kéo bẫy lên 10 bệ hai bên đường, kéo hai bẫy cùng loại cùng cấp chồng lên nhau để ghép (tối đa cấp 4), bấm HẤT khi sàn giữa đường đầy sức nặng. Vào từ nút "CHƠI THỬ" ở sảnh, có 3 màn, không ghi vào sao hay Sắt của chiến dịch.
+Lối chơi thay thế cho phanh và cân: kéo bẫy lên 10 bệ hai bên đường, kéo hai bẫy cùng loại cùng cấp chồng lên nhau để ghép (tối đa cấp 4), và khi sàn giữa đường đầy sức nặng thì kéo nút HẤT như kéo ná để ném lính trên sàn vào đám phía sau. Vào từ nút "CHƠI THỬ" ở sảnh, có 3 màn, không ghi vào sao hay Sắt của chiến dịch.
 
 - `data/siege.json`: chỉ số bẫy, lính, thẻ và 3 màn. `game/siege/siege_sim.gd`: luật. `siege_view.gd`, `trap_view.gd`, `siege_hud.gd`: hình và bảng điều khiển, kế thừa BattleView và BattleHud. `siege.gd`: ngón tay và hướng dẫn.
 - Các file này không có `class_name` để gói cập nhật chạy được trên APK đang cài.
 - `tests/test_siege.gd`: luật và độ khó. Đứng yên phải thua; không ghép (màn 3) hoặc không hất (màn 2, 3) phải thiệt rõ; chơi bình thường vẫn thắng.
 - `tests/test_siege_input.gd`: ngón tay thật trên cảnh chơi; hình trên bệ phải luôn khớp luật.
 - Hình thẻ mua: `godot --path . --resolution 512x512 -s tools/make_trap_icons.gd`.
+
+### Ném lính
+
+- Luật nằm trong `siege_sim.gd`: `volley()` tính chỗ rơi của từng tên (nhẹ bay xa, nặng rơi gần), `fling(aim)` ném, `_land_thrown()` tính trúng, `_roll_back()` tính lăn ngược và xô ngã dây chuyền. Xe công thành và trùm quá nặng nên chỉ chịu đòn, không lăn.
+- Đường ngắm (`aim_view.gd`) dùng chính `volley()` và có tính trước quãng lính đi trong lúc đạn bay, nên số "TRÚNG" gần đúng với kết quả.
+- Trùm có `guard` trong `data/siege.json` ra trận với khiên: bẫy chỉ ăn 1/4 sát thương tới khi ném đủ sức nặng vào nó. Còn khiên thì nó gọi thêm lính mỗi 7 giây, nên không bao giờ hết đạn.
+- Sao thứ ba tính theo số lính bị ném ngã (`fling_goal`). Bot `tap` (chỉ chạm, không ngắm) phải mất sao ở màn 2 và 3.
 
 ### Hiệu ứng đòn đánh
 

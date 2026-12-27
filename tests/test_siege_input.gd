@@ -125,11 +125,25 @@ func _run() -> void:
 	# san day lan dau thi day nguoi choi bam HAT
 	for i in 9:
 		sim._spawn({"type": "foot", "lane": i % 2}); sim.enemies.back().s = Sim.PLATE - Sim.PLATE_HALF - 0.05 - 0.02 * i; sim.enemies.back().hp = 999.0
+	for i in 4:
+		sim._spawn({"type": "foot", "lane": 0}); sim.enemies.back().s = 1.6 + 0.4 * i
 	await until(func() -> bool: return g.hud.hint == "fling")
 	ok(sim.charge > 0.999 and g._frozen() and g.hud.hint == "fling", "san day thi dung lai chi nut HAT")
 	await shot("hd_hat")
-	touch(g.hud.fling_rect.get_center(), true); touch(g.hud.fling_rect.get_center(), false)
+	var nut: Vector2 = g.hud.fling_rect.get_center()
+	touch(nut, true); touch(nut, false); await frames()
+	ok(sim.flung == 0 and g.hud.hint == "fling", "chi cham thi chua nem: phai hoc keo")
+	touch(nut, true); await move(nut, nut + Vector2(120, 170)); await frames(4)
+	ok(g.view.aim.visible and g.hud.aiming.hits >= 2, "keo xuong thi hien duong ngam (%s)" % g.hud.aiming)
+	ok(g._aim.to.x < -0.5 and g._aim.to.y < Sim.PLATE - 2.0, "keo xuong phai thi ngam len trai (%s)" % g._aim.to)
+	await shot("ngam")
+	await move(nut + Vector2(120, 170), nut + Vector2(4, 6)); await frames()
+	ok(not g.view.aim.visible, "keo ve cho cu thi tat duong ngam")
+	touch(nut, false); await frames()
+	ok(sim.flung == 0 and g._aim.is_empty(), "tha o cho cu la huy")
+	touch(nut, true); await move(nut, nut + Vector2(120, 170)); touch(nut + Vector2(120, 170), false)
 	await frames(1)
+	ok(not g.view.aim.visible and g.view._flying.size() >= 9, "tha tay thi bay")
 	var flying := 0
 	for c in g.view.get_children():
 		flying += int(c.get("lane_x") != null and c.rotation != Vector3.ZERO or c.get("lane_x") != null and not sim.enemies.has(c.data) and c.scale.y > 0.5)
@@ -138,6 +152,10 @@ func _run() -> void:
 	await shot("hat")
 	ok(sim.flung >= 9 and g._steps.is_empty(), "bam HAT thi linh bay va xong huong dan")
 	ok("siege_taught" in progress.seen, "lan sau khong day lai")
+	ok("siege_aim" in progress.seen, "buoc ngam cung nho rieng")
+	await until(func() -> bool: return sim.thrown.is_empty() and sim.rolling.is_empty())
+	ok(sim.felled >= 2 and g.view._flying.is_empty(), "nem trung dam sau (%d)" % sim.felled)
+	await shot("nga")
 	# cham the roi cham be
 	sim.iron = 300
 	sim.shop[0] = "hammer"
@@ -170,6 +188,24 @@ func _run() -> void:
 	ok(sim.flung >= was + 5, "ngon thu hai bam HAT khi dang keo")
 	touch(pad(2), false); await frames()
 	ok(sim.pads[2] != null, "keo van tha duoc sau do")
+	# keo thang tu san cung nem duoc
+	sim.charge = 1.0
+	for i in 5:
+		sim._spawn({"type": "foot", "lane": i % 2}); sim.enemies.back().s = Sim.PLATE
+	was = sim.flung
+	var san: Vector2 = g.view.camera.unproject_position(Vector3(0, 0, g.view.z_of(Sim.PLATE)))
+	touch(san, true); await move(san, san + Vector2(0, 160)); touch(san + Vector2(0, 160), false); await frames()
+	ok(sim.flung >= was + 5, "keo thang tu san cung nem duoc")
+	# dang ngam ma tam dung thi huy, khong nem bay
+	sim.charge = 1.0
+	sim._spawn({"type": "foot", "lane": 0}); sim.enemies.back().s = Sim.PLATE
+	was = sim.flung
+	touch(nut, true); await move(nut, nut + Vector2(0, 170)); g.pause(); await frames()
+	touch(nut + Vector2(0, 170), false); await frames()
+	ok(sim.flung == was and g._aim.is_empty() and not g.view.aim.visible, "tam dung luc dang ngam thi huy")
+	g.resume(); sim.charge = 0.0
+	await until(func() -> bool: return sim.thrown.is_empty() and sim.rolling.is_empty())
+	sim.enemies.clear(); await frames()
 	# het tien
 	sim.iron = 0; await drag(card(0), pad(9)); ok(sim.pads[9] == null, "het Sat thi khong dat")
 	sim.iron = 50; var old := sim.shop.duplicate(); g.hud._reroll.pressed.emit(); await frames(); ok(sim.iron == 45 and old.size() == 3, "doi the ton 5 Sat")

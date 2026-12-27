@@ -27,6 +27,7 @@ var _card_text: Label
 var _card_foot: Label
 var _modal: Control
 var _banner: Label
+var _banner_run: Tween
 var _count: Label
 var _time := 0.0
 var _gate_shown := 1.0
@@ -145,7 +146,10 @@ func select(i: int) -> void:
 func banner(text: String, color := UiKit.AMBER) -> void:
 	_banner.text = text
 	_banner.add_theme_color_override("font_color", color)
+	if _banner_run:
+		_banner_run.kill()
 	var t := create_tween()
+	_banner_run = t
 	t.tween_property(_banner, "modulate:a", 1.0, 0.15)
 	t.tween_interval(1.1)
 	t.tween_property(_banner, "modulate:a", 0.0, 0.35)

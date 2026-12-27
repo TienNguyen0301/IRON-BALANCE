@@ -175,7 +175,7 @@ func _home() -> void:
 func _trial() -> void:
 	var v := _popup()
 	v.add_child(UiKit.center(UiKit.label("Thủ thành", 64, UiKit.AMBER, true)))
-	v.add_child(UiKit.center(UiKit.label("Kéo bẫy lên bệ, ghép hai cái giống nhau, hất lính bay khỏi thành.", 40)))
+	v.add_child(UiKit.center(UiKit.label("Kéo bẫy lên bệ, ghép hai cái giống nhau, kéo ná ném lính địch vào nhau.", 40)))
 	var levels: Array = GameData._read("res://data/siege.json").levels
 	for i in levels.size():
 		var done := "siege_won_%d" % (i + 1) in Progress.seen

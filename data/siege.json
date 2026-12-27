@@ -111,13 +111,14 @@
    "boss": true
   },
   "bronze": {
-   "hp": 1300,
+   "hp": 1000,
    "speed": 0.4,
    "weight": 6,
    "gate": 100,
    "iron": 40,
-   "armor": 0.75,
-   "boss": true
+   "armor": 1.0,
+   "boss": true,
+   "guard": 8
   }
  },
  "cards": {
@@ -170,10 +171,10 @@
    "title": "Giữ cổng",
    "theme": 0,
    "iron": 30,
-   "tough": 1.45,
+   "tough": 2.3,
    "grow": 0.3,
-   "charge": 9,
-   "fling_goal": 8,
+   "charge": 6,
+   "fling_goal": 10,
    "traps": [
     "ballista",
     "hammer"
@@ -186,77 +187,101 @@
    "waves": [
     [
      {
-      "t": 0,
+      "t": 0.0,
+      "type": "foot",
+      "n": 4,
+      "gap": 0.35
+     },
+     {
+      "t": 4.0,
+      "type": "foot",
+      "n": 4,
+      "gap": 0.35
+     }
+    ],
+    [
+     {
+      "t": 0.0,
+      "type": "foot",
+      "n": 7,
+      "gap": 0.3
+     },
+     {
+      "t": 4.0,
+      "type": "foot",
+      "n": 9,
+      "gap": 0.25
+     }
+    ],
+    [
+     {
+      "t": 0.0,
+      "type": "foot",
+      "n": 8,
+      "gap": 0.3
+     },
+     {
+      "t": 5.0,
       "type": "foot",
       "n": 6,
-      "gap": 1.0
-     }
-    ],
-    [
-     {
-      "t": 0,
-      "type": "foot",
-      "n": 12,
-      "gap": 0.6
-     }
-    ],
-    [
-     {
-      "t": 0,
-      "type": "foot",
-      "n": 10,
-      "gap": 0.5
+      "gap": 0.25
      },
      {
-      "t": 6,
+      "t": 8.0,
       "type": "runner",
       "n": 8,
-      "gap": 0.35
+      "gap": 0.25
      }
     ],
     [
      {
-      "t": 0,
-      "type": "foot",
-      "n": 14,
-      "gap": 0.4
-     },
-     {
-      "t": 6,
+      "t": 0.0,
       "type": "armored",
       "n": 3,
-      "gap": 1.2
+      "gap": 0.6
      },
      {
-      "t": 10,
+      "t": 3.0,
+      "type": "foot",
+      "n": 8,
+      "gap": 0.25
+     },
+     {
+      "t": 8.0,
       "type": "foot",
       "n": 10,
-      "gap": 0.35
+      "gap": 0.25
      }
     ],
     [
      {
-      "t": 0,
-      "type": "runner",
-      "n": 10,
-      "gap": 0.3
-     },
-     {
-      "t": 3,
-      "type": "armored",
-      "n": 4,
-      "gap": 1.0
-     },
-     {
-      "t": 7,
+      "t": 0.0,
       "type": "foot",
-      "n": 18,
-      "gap": 0.3
+      "n": 8,
+      "gap": 0.25
      },
      {
-      "t": 14,
+      "t": 3.0,
+      "type": "armored",
+      "n": 3,
+      "gap": 0.6
+     },
+     {
+      "t": 7.0,
+      "type": "foot",
+      "n": 10,
+      "gap": 0.25
+     },
+     {
+      "t": 13.0,
       "type": "runner",
       "n": 12,
+      "gap": 0.2
+     },
+     {
+      "t": 14.0,
+      "type": "foot",
+      "n": 8,
       "gap": 0.25
      }
     ]
@@ -266,10 +291,10 @@
    "title": "Đoàn xe xích",
    "theme": 1,
    "iron": 35,
-   "tough": 2.85,
+   "tough": 4.4,
    "grow": 0.34,
-   "charge": 12,
-   "fling_goal": 15,
+   "charge": 8,
+   "fling_goal": 22,
    "traps": [
     "ballista",
     "hammer",
@@ -279,110 +304,140 @@
    "waves": [
     [
      {
-      "t": 0,
+      "t": 0.0,
       "type": "foot",
-      "n": 10,
-      "gap": 0.7
+      "n": 6,
+      "gap": 0.3
+     },
+     {
+      "t": 4.5,
+      "type": "foot",
+      "n": 6,
+      "gap": 0.3
      }
     ],
     [
      {
-      "t": 0,
+      "t": 0.0,
       "type": "foot",
-      "n": 12,
-      "gap": 0.45
+      "n": 8,
+      "gap": 0.3
      },
      {
-      "t": 5,
+      "t": 3.0,
       "type": "armored",
       "n": 3,
-      "gap": 1.2
-     }
-    ],
-    [
-     {
-      "t": 0,
-      "type": "runner",
-      "n": 12,
-      "gap": 0.3
+      "gap": 0.6
      },
      {
-      "t": 4,
+      "t": 8.0,
       "type": "foot",
-      "n": 14,
-      "gap": 0.35
-     }
-    ],
-    [
-     {
-      "t": 0,
-      "type": "armored",
-      "n": 5,
-      "gap": 1.0
-     },
-     {
-      "t": 4,
-      "type": "support",
       "n": 8,
-      "gap": 0.45
-     },
-     {
-      "t": 8,
-      "type": "foot",
-      "n": 14,
-      "gap": 0.3
-     }
-    ],
-    [
-     {
-      "t": 0,
-      "type": "foot",
-      "n": 18,
-      "gap": 0.28
-     },
-     {
-      "t": 5,
-      "type": "siege",
-      "n": 2,
-      "gap": 2.5
-     },
-     {
-      "t": 9,
-      "type": "runner",
-      "n": 14,
       "gap": 0.25
      }
     ],
     [
      {
-      "t": 0,
+      "t": 0.0,
+      "type": "runner",
+      "n": 10,
+      "gap": 0.2
+     },
+     {
+      "t": 3.0,
+      "type": "foot",
+      "n": 10,
+      "gap": 0.25
+     },
+     {
+      "t": 8.0,
+      "type": "foot",
+      "n": 8,
+      "gap": 0.25
+     }
+    ],
+    [
+     {
+      "t": 0.0,
+      "type": "armored",
+      "n": 5,
+      "gap": 0.5
+     },
+     {
+      "t": 4.0,
+      "type": "support",
+      "n": 8,
+      "gap": 0.3
+     },
+     {
+      "t": 9.0,
+      "type": "foot",
+      "n": 12,
+      "gap": 0.25
+     }
+    ],
+    [
+     {
+      "t": 0.0,
+      "type": "foot",
+      "n": 12,
+      "gap": 0.25
+     },
+     {
+      "t": 4.0,
+      "type": "siege",
+      "n": 2,
+      "gap": 1.0
+     },
+     {
+      "t": 8.0,
+      "type": "runner",
+      "n": 12,
+      "gap": 0.2
+     },
+     {
+      "t": 13.0,
+      "type": "foot",
+      "n": 10,
+      "gap": 0.25
+     }
+    ],
+    [
+     {
+      "t": 0.0,
       "type": "armored",
       "n": 6,
-      "gap": 0.8
+      "gap": 0.5
      },
      {
-      "t": 3,
+      "t": 4.0,
       "type": "foot",
-      "n": 20,
-      "gap": 0.27
+      "n": 12,
+      "gap": 0.25
      },
      {
-      "t": 9,
+      "t": 8.0,
       "type": "siege",
       "n": 2,
       "gap": 2.0
      },
      {
-      "t": 13,
+      "t": 12.0,
       "type": "breaker",
       "n": 10,
-      "gap": 0.4
+      "gap": 0.3
      },
      {
-      "t": 17,
+      "t": 17.0,
       "type": "runner",
       "n": 14,
-      "gap": 0.22
+      "gap": 0.2
+     },
+     {
+      "t": 19.0,
+      "type": "foot",
+      "n": 10,
+      "gap": 0.25
      }
     ]
    ],
@@ -396,10 +451,10 @@
    "title": "Giáp Đồng",
    "theme": 2,
    "iron": 40,
-   "tough": 1.95,
+   "tough": 2.55,
    "grow": 0.32,
-   "charge": 14,
-   "fling_goal": 20,
+   "charge": 9,
+   "fling_goal": 28,
    "traps": [
     "ballista",
     "hammer",
@@ -411,111 +466,147 @@
    "waves": [
     [
      {
-      "t": 0,
+      "t": 0.0,
       "type": "foot",
-      "n": 12,
-      "gap": 0.55
+      "n": 7,
+      "gap": 0.3
+     },
+     {
+      "t": 4.5,
+      "type": "foot",
+      "n": 7,
+      "gap": 0.3
      }
     ],
     [
      {
-      "t": 0,
+      "t": 0.0,
       "type": "runner",
-      "n": 12,
-      "gap": 0.3
+      "n": 10,
+      "gap": 0.2
      },
      {
-      "t": 4,
+      "t": 3.0,
       "type": "armored",
       "n": 3,
-      "gap": 1.2
+      "gap": 0.6
+     },
+     {
+      "t": 7.0,
+      "type": "foot",
+      "n": 8,
+      "gap": 0.25
      }
     ],
     [
      {
-      "t": 0,
+      "t": 0.0,
       "type": "foot",
-      "n": 16,
-      "gap": 0.35
+      "n": 10,
+      "gap": 0.25
      },
      {
-      "t": 5,
+      "t": 5.0,
       "type": "breaker",
       "n": 8,
-      "gap": 0.5
-     }
-    ],
-    [
-     {
-      "t": 0,
-      "type": "siege",
-      "n": 2,
-      "gap": 2.0
-     },
-     {
-      "t": 3,
-      "type": "foot",
-      "n": 16,
       "gap": 0.3
      },
      {
-      "t": 8,
+      "t": 10.0,
+      "type": "foot",
+      "n": 8,
+      "gap": 0.25
+     }
+    ],
+    [
+     {
+      "t": 0.0,
+      "type": "siege",
+      "n": 2,
+      "gap": 1.0
+     },
+     {
+      "t": 3.0,
+      "type": "foot",
+      "n": 12,
+      "gap": 0.25
+     },
+     {
+      "t": 8.0,
       "type": "runner",
       "n": 12,
-      "gap": 0.28
+      "gap": 0.2
+     },
+     {
+      "t": 12.0,
+      "type": "foot",
+      "n": 8,
+      "gap": 0.25
      }
     ],
     [
      {
-      "t": 0,
+      "t": 0.0,
       "type": "armored",
       "n": 7,
-      "gap": 0.7
+      "gap": 0.5
      },
      {
-      "t": 4,
+      "t": 4.0,
       "type": "breaker",
       "n": 10,
-      "gap": 0.4
+      "gap": 0.3
      },
      {
-      "t": 9,
+      "t": 9.0,
       "type": "foot",
-      "n": 18,
-      "gap": 0.27
+      "n": 12,
+      "gap": 0.25
+     },
+     {
+      "t": 14.0,
+      "type": "foot",
+      "n": 10,
+      "gap": 0.25
      }
     ],
     [
      {
-      "t": 0,
+      "t": 0.0,
       "type": "foot",
-      "n": 14,
-      "gap": 0.35
+      "n": 10,
+      "gap": 0.25
      },
      {
-      "t": 5,
+      "t": 3.0,
       "type": "bronze",
       "n": 1,
-      "gap": 1,
+      "gap": 1.0,
       "lane": "R"
      },
      {
-      "t": 9,
+      "t": 8.0,
       "type": "foot",
-      "n": 14,
+      "n": 12,
+      "gap": 0.3
+     },
+     {
+      "t": 13.0,
+      "type": "armored",
+      "n": 5,
       "gap": 0.5
      },
      {
-      "t": 16,
-      "type": "armored",
-      "n": 5,
-      "gap": 0.9
-     },
-     {
-      "t": 22,
+      "t": 19.0,
       "type": "runner",
       "n": 14,
-      "gap": 0.3
+      "gap": 0.2
+     },
+     {
+      "t": 24.0,
+      "type": "foot",
+      "n": 10,
+      "gap": 0.25
      }
     ]
    ],

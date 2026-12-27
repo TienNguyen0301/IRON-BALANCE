@@ -10,6 +10,7 @@ var iron_at := Vector2.ZERO
 var held_card := -1                      ## the dang keo hoac dang chon
 var selling := -1                        ## gia ban khi dang cam mot bay da dat
 var glide := []                          ## huong dan: [tu, toi, hinh]
+var aiming := {}                         ## dang keo HAT: {from, at, hits}; hits < 0 la dang huy
 var _reroll: Button
 var _speed: Button
 var _iron_shown := 0.0
@@ -63,7 +64,8 @@ func layout() -> void:
 
 func _place_card() -> void:
 	_card.reset_size()
-	_card.position = Vector2(30, UiKit.safe_top(self) + 226)
+	# day ngam: khung chu nam duoi, chua phan duong co dam linh can nhin
+	_card.position = Vector2(30, panel_rect.position.y - _card.size.y - 40.0 if hint == "fling" else UiKit.safe_top(self) + 226)
 
 
 func tell(text: String, foot: String) -> void:
@@ -73,6 +75,13 @@ func tell(text: String, foot: String) -> void:
 	_card.visible = true
 	_place_card()
 	_place_card.call_deferred()
+
+
+## Tat dong chu lon giua man hinh, de nhin ro duong ngam.
+func hush() -> void:
+	if _banner_run:
+		_banner_run.kill()
+	_banner.modulate.a = 0.0
 
 
 func set_speed(k: int) -> void:
@@ -127,13 +136,17 @@ func _draw_all() -> void:
 		for i in 3:
 			_draw_card(i)
 	_draw_fling()
+	_draw_band()
 	if not glide.is_empty():
 		var k := fmod(_time, 1.5) / 1.1
 		if k < 1.0:
 			var e := smoothstep(0.0, 1.0, k)
 			var c := (glide[0] as Vector2).lerp(glide[1], e)
-			_icon(glide[2], c, 170.0, Color(1, 1, 1, 0.85))
-			_picture("mark_arrow", c + Vector2(0, -120), 90)
+			if glide[2] == "":               # day keo na: mot dau ngon tay keo day xuong
+				_rope(glide[0], c, UiKit.AMBER)
+			else:
+				_icon(glide[2], c, 170.0, Color(1, 1, 1, 0.85))
+				_picture("mark_arrow", c + Vector2(0, -120), 90)
 
 
 ## Thanh mau cong, dot va ngoi sao, lay so tu luat moi.
@@ -152,6 +165,11 @@ func _draw_foe() -> void:
 		return
 	_boss_shown = lerpf(_boss_shown, big.hp / big.max_hp, 0.15)
 	var bar := UiKit.bar(_canvas, "bar_boss", Rect2(40, UiKit.safe_top(self) + 204, panel_rect.size.x - 200, 112), _boss_shown, "red")
+	if war.guard.has(big.id):
+		# con khien thi thanh mau nhuong cho cho thanh khien
+		UiKit.bar(_canvas, "bar_boss", Rect2(40, UiKit.safe_top(self) + 204, panel_rect.size.x - 200, 112), war.guard[big.id] / war.guard_max, "amber")
+		_text(Vector2(bar.position.x + 26, bar.end.y - 11), "KHIÊN DÀY: ném lính vào để phá!", 36, UiKit.BONE, -1.0, HORIZONTAL_ALIGNMENT_LEFT, 14)
+		return
 	_text(Vector2(bar.position.x + 26, bar.end.y - 11), sim.enemy_types[big.type].name.to_upper(), 32, UiKit.BONE, -1.0, HORIZONTAL_ALIGNMENT_LEFT, 12)
 
 
@@ -190,6 +208,23 @@ func _draw_sell() -> void:
 	_text(Vector2(r.position.x, r.get_center().y + 58), "+%d Sắt" % selling, 48, UiKit.AMBER, r.size.x, HORIZONTAL_ALIGNMENT_CENTER, 14)
 
 
+func _rope(from: Vector2, to: Vector2, ink: Color) -> void:
+	_canvas.draw_line(from, to, UiKit.INK, 30.0, true)
+	_canvas.draw_line(from, to, ink, 16.0, true)
+	_canvas.draw_circle(from, 20.0, UiKit.INK)
+	_canvas.draw_circle(from, 13.0, ink)
+	_canvas.draw_circle(to, 50.0, UiKit.INK)
+	_canvas.draw_circle(to, 41.0, ink)
+	_canvas.draw_circle(to, 30.0, Color(UiKit.BONE, 0.85))
+
+
+func _draw_band() -> void:
+	if aiming.is_empty():
+		return
+	var ink := UiKit.MUTED if aiming.hits < 0 else UiKit.AMBER if aiming.hits > 0 else UiKit.BONE
+	_rope(aiming.from, aiming.at, ink)
+
+
 func _draw_fling() -> void:
 	var r := fling_rect
 	r.position += Vector2(sin(_denied * 55.0) * 34.0 * _denied, 0.0)
@@ -205,7 +240,9 @@ func _draw_fling() -> void:
 		_canvas.draw_rect(Rect2(face.position.x, face.end.y - h, face.size.x, 5), Color(UiKit.TEAL, 0.8))
 	var c := face.get_center()
 	_text(Vector2(face.position.x - 14, c.y - 10), "HẤT!" if full else "HẤT", 76, UiKit.BONE if full else UiKit.MUTED, face.size.x + 28, HORIZONTAL_ALIGNMENT_CENTER, 18)
-	var note := "%d%%" % floori(war.charge * 100.0) if not full else "%d lính!" % n if n > 0 else "Chờ lính"
+	var note := "%d%%" % floori(war.charge * 100.0) if not full else "Chờ lính" if n == 0 else "%d lính!" % n if fmod(_time, 2.0) < 1.0 else "KÉO ngắm"
+	if not aiming.is_empty():
+		note = "Thả để hủy" if aiming.hits < 0 else "Thả để ném"
 	_text(Vector2(face.position.x - 14, c.y + 50), note, 34, UiKit.BONE, face.size.x + 28, HORIZONTAL_ALIGNMENT_CENTER, 14)
 	if hint == "fling":
 		_pulse(r)

@@ -1,11 +1,13 @@
 extends SceneTree
-## Luat va do kho cua che do Thu Thanh: godot --headless --path . -s tests/test_siege.gd [-- --verbose]
+## Luat va do kho cua che do Thu Thanh: godot --headless --path . -s tests/test_siege.gd [-- --verbose --man=N]
+## --man=N: chi do man N, de chay ba man cung luc cho nhanh.
 
 const Sim := preload("res://game/siege/siege_sim.gd")
 const Bot := preload("res://tests/siege_bot.gd")
 var failed := 0
 var passed := 0
 var data: Dictionary
+var only := 0
 
 
 func ok(cond: bool, what: String) -> void:
@@ -39,6 +41,9 @@ func trap(s: Sim, kind: String, pad: int) -> void:
 
 func _init() -> void:
 	data = GameData._read("res://data/siege.json")
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--man="):
+			only = int(a.get_slice("=", 1))
 	_rules()
 	_levels()
 	print("%d dat, %d hong" % [passed, failed])
@@ -86,16 +91,78 @@ func _rules() -> void:
 	s.step(); s.step(); ok(s.charge > 0.999, "linh giam len thi day")
 	var iron := s.iron
 	var boss := put(s, "bronze", 0, Sim.PLATE); var hp := boss.hp
-	ok(s.fling() and s.enemies == [boss] and boss.hp < hp and boss.s < 5.0, "hat sach linh, trum lui")
+	ok(s.fling() and s.enemies == [boss] and boss.hp == hp and s.guard[boss.id] < s.guard_max and boss.s < 5.0, "hat sach linh, trum lui va mon khien")
 	ok(s.charge == 0.0 and s.flung == 14 and s.iron == iron + 14 * 2 + 24, "hat duoc thuong Sat")
 	s.charge = 1.0; boss.s = 12.0; ok(not s.fling() and s.charge == 1.0, "khong co ai tren san thi khong phi suc")
+	_throw()
 	s = field(); s.gate_hp = 5.0; put(s, "foot", 0, 15.99); s.step(); ok(s.phase == Sim.Phase.LOST, "cong vo thi thua")
+
+
+## Cho moi thu bay va lan xong.
+func settle(s: Sim) -> Array[String]:
+	var seen: Array[String] = []
+	for i in 40:
+		s.step()
+		for e in s.events:
+			seen.append(e.name)
+	return seen
+
+
+func _throw() -> void:
+	# nhe bay xa, nang roi gan, khong ai bay khoi duong
+	var s := field()
+	var light := put(s, "runner", 1, Sim.PLATE); put(s, "siege", 1, Sim.PLATE)
+	var far := s.volley(Vector2(1.2, 1.0))
+	ok(far.size() == 2 and far[0].enemy == light and far[0].s < far[1].s - 1.0, "nhe bay xa hon nang")
+	for at: Vector2 in [Vector2(-9, -9), Vector2(9, 99)]:
+		for q in s.volley(at):
+			ok(absf(q.x) <= 2.0 and q.s > 0.0 and q.s < Sim.GATE, "ngam qua tay van roi tren duong")
+	# nem vao dam sau: ten bi trung lan nguoc, xo nga ten dung sau nua
+	s = field()
+	for i in 4: put(s, "foot", 1, Sim.PLATE)
+	var hit := put(s, "armored", 1, 3.2); var next := put(s, "foot", 1, 1.3); var other := put(s, "foot", 0, 3.2)
+	s.charge = 1.0
+	var aim := Vector2(1.2, 3.5)
+	var told := s.in_reach(s.volley(aim))
+	ok(hit in told and not other in told, "vong ngam bao dung ai se trung")
+	var iron := s.iron
+	ok(s.fling(aim) and s.thrown.size() == 4 and s.enemies.size() == 3 and hit.hp == hit.max_hp, "dan con dang bay thi chua ai dau")
+	var seen := settle(s)
+	ok(seen.count("crash") == 4 and hit.hp < hit.max_hp and hit.s < 3.0, "roi trung thi dau va lan nguoc")
+	ok("bump" in seen and next.hp < next.max_hp, "lan trung ten dung sau thi ten do cung nga")
+	ok(other.hp == other.max_hp and other.s > 3.2, "lan ben kia khong sao")
+	ok(s.felled == 2 and s.best_chain == 2 and s.iron > iron, "dem dung so ten nga (%d)" % s.felled)
+	ok(s.rolling.is_empty() and s.thrown.is_empty(), "nga xong thi dung day")
+	var stood := hit.s
+	settle(s); ok(hit.s > stood, "het choang thi di tiep")
+	# dang bi nhot ma trung dan thi vang khoi long
+	s = field(); put(s, "armored", 0, Sim.PLATE); hit = put(s, "armored", 0, 3.5); s.held[hit.id] = 9.0; s.charge = 1.0
+	s.fling(Vector2(-1.2, 3.0)); settle(s); ok(not s.held.has(hit.id), "trung dan thi vang khoi long")
+	# khien trum: bay gan nhu vo dung, linh nem vao moi vo
+	s = field(); s._spawn({"type": "bronze", "lane": 1}); var boss: BattleSim.Enemy = s.enemies.back(); boss.s = 3.0
+	ok(s.guard.has(boss.id), "trum ra tran co khien")
+	s._damage(boss, 100.0, true); ok(is_equal_approx(boss.max_hp - boss.hp, 100.0 * Sim.GUARDED), "con khien thi bay chi an mot phan tu")
+	var hp := boss.hp
+	for i in 10: put(s, "foot", i % 2, Sim.PLATE)
+	s.charge = 1.0; s.fling(Vector2(1.2, 3.0)); seen = settle(s)
+	ok("guard_broken" in seen and not s.guard.has(boss.id) and boss.hp < hp + 1.0, "nem du suc nang thi vo khien")
+	hp = boss.hp; s._damage(boss, 100.0, true); ok(is_equal_approx(hp - boss.hp, 100.0), "vo khien thi an du don")
+	# trum con khien ma het dan thi goi them linh
+	s = field(); s._spawn({"type": "bronze", "lane": 1}); s.enemies.back().s = 1.0
+	for i in int(Sim.CALL_TIME / Sim.DT) + 60: s.step()
+	ok(s.enemies.size() > 3, "trum tu goi them linh, luc nao cung co dan")
+	# chua roi het thi chua xong dot
+	s = Sim.new(data, 1, 0); s.phase = Sim.Phase.WAVE; s._queue.clear(); put(s, "foot", 0, Sim.PLATE); s.charge = 1.0; s.fling()
+	s.step(); ok(s.phase == Sim.Phase.WAVE, "dan con bay thi dot chua xong")
+	settle(s); ok(s.phase != Sim.Phase.WAVE, "roi het thi xong dot")
 
 
 func _levels() -> void:
 	for n in range(1, 4):
+		if only > 0 and n != only:
+			continue
 		var res := {}
-		for kind: String in ["idle", "nomerge", "nofling", "casual", "good"]:
+		for kind: String in ["idle", "nomerge", "nofling", "tap", "casual", "good"]:
 			var line := "man %d %-8s" % [n, kind]
 			var wins := 0
 			var hp := 0.0
@@ -106,7 +173,7 @@ func _levels() -> void:
 				wins += int(s.phase == Sim.Phase.WON)
 				hp += s.gate_hp / tries
 				three += int(s.stars().count(true) == 3)
-				line += " | %s %3.0f%% d%d %3.0fs hat%d ghep%d mua%d" % ["T" if s.phase == Sim.Phase.WON else "x", s.gate_hp, s.wave + 1, s.tick * Sim.DT, s.flung, s.merges, s.bought]
+				line += " | %s %3.0f%% d%d %3.0fs nga%d ghep%d mua%d" % ["T" if s.phase == Sim.Phase.WON else "x", s.gate_hp, s.wave + 1, s.tick * Sim.DT, s.felled, s.merges, s.bought]
 				if kind == "good":
 					ok(s.tick * Sim.DT > 80 and s.tick * Sim.DT < 290, "man %d dai 1,3-4,8 phut (%d)" % [n, s.tick * Sim.DT])
 			res[kind] = [wins, hp, three]
@@ -117,3 +184,4 @@ func _levels() -> void:
 		ok(res.casual[0] >= 5, "man %d: choi thuong van thang (%s)" % [n, res.casual])
 		ok(n < 3 or res.nomerge[1] <= res.good[1] - 40.0, "man %d: khong ghep phai thiet ro (%s)" % [n, res.nomerge])
 		ok(n < 2 or res.nofling[1] <= res.good[1] - 15.0, "man %d: khong hat phai thiet ro (%s)" % [n, res.nofling])
+		ok(n < 2 or res.tap[2] <= res.good[2] - 3, "man %d: khong ngam thi mat sao (%s)" % [n, res.tap])

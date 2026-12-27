@@ -5,6 +5,7 @@ extends BattleView
 const Sim := preload("res://game/siege/siege_sim.gd")
 const TrapView := preload("res://game/siege/trap_view.gd")
 const Fx := preload("res://game/siege/fx.gd")
+const AimView := preload("res://game/siege/aim_view.gd")
 const PAD_X := 3.72
 
 var war: Sim
@@ -21,6 +22,12 @@ var _deck_ring: MeshInstance3D
 var _deck_up := 0.0
 var _link: Mesh
 var fx: Fx
+var aim: AimView
+var pull := 0.0                          ## dang keo na manh bao nhieu (0..1), san trung xuong theo
+var _flying := {}                        ## id -> [hinh, du lieu cu bay, diem xuat phat, vong xoay]
+var _spin := {}                          ## id -> goc dang lan
+var _shields := {}                       ## id trum -> vo khien
+var _landed := 0
 var _seals := {}                         ## be -> [an dang quay duoi long, lan dung]
 var _last := {}                          ## tieng -> luc phat gan nhat
 var _cages := {}                         ## id dich -> be dang nhot
@@ -45,6 +52,8 @@ func open(w: Sim) -> void:
 	fx = Fx.new()
 	add_child(fx)
 	fx.setup(camera)
+	aim = AimView.new()
+	add_child(aim)
 	fx.play("puff_a", Vector3(0, LANE_Y, z_of(6.0)), 0.02, 0.1)      # may nap san bo ve o khung hinh dau
 	fx.burst("dust", Vector3(0, -6, 0), 0.05)
 
@@ -220,6 +229,8 @@ func react(ev: Dictionary) -> void:
 					m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				v.side_offset = ((e.id * 37) % 7 - 3) * 0.17
 			_views[e.id] = v
+			if war.guard.has(e.id):
+				_shields[e.id] = _make_shield(v)
 			if e.boss:
 				_say("roar")
 				shake(0.12)
@@ -270,7 +281,35 @@ func react(ev: Dictionary) -> void:
 		"freed":
 			if _cages.has(ev.enemy.id):
 				_open_seal(_cages[ev.enemy.id])
+				if ev.get("forced", false) and traps[_cages[ev.enemy.id]]:
+					traps[_cages[ev.enemy.id]].release()
 			_cages.erase(ev.enemy.id)
+		"crash":
+			_crash(ev)
+		"bump":
+			var spot := at(ev.enemy, 0.7)
+			fx.play("clash", spot, 1.8, 0.24, {"roll": randf() * TAU})
+			fx.burst("dust", spot - Vector3(0, 0.6, 0), 0.5)
+			_say("strike", randf_range(1.35, 1.6), -8.0, 60)
+			_mark_hit([ev.enemy])
+		"bowled":
+			var spot := Vector3(0, LANE_Y + 1.6, z_of(maxf(ev.at, 3.4)))
+			if ev.n < 2:
+				return
+			popup("NGÃ %d TÊN!" % ev.n if ev.n < 6 else "NGÃ RẠP ×%d!" % ev.n, spot, AMBER, 125 + 7 * mini(ev.n, 14))
+			if ev.bonus > 0:
+				popup("+%d SẮT" % ev.bonus, spot - Vector3(0, 1.4, 0), TEAL, 95)
+			_say("coin", 0.9, 0.0, 0)
+		"guard_hit":
+			var v: EnemyView = _views[ev.enemy.id]
+			_flash_shield(ev.enemy.id)
+			fx.play("clash", v.position + Vector3(0, 1.3, 0), 3.2, 0.3, {"roll": randf() * TAU})
+			_say("gate", 1.5, -4.0, 60)
+		"guard_broken":
+			_break_shield(ev.enemy.id)
+		"called":
+			_say("roar", 1.2, -4.0, 0)
+			popup("GỌI THÊM LÍNH!", Vector3(0, LANE_Y + 1.5, z_of(1.2)), RED, 110)
 		"gate_hit":
 			var v: EnemyView = _views[ev.enemy.id]
 			_views.erase(ev.enemy.id)
@@ -425,7 +464,10 @@ func _die(e: BattleSim.Enemy) -> void:
 		return
 	var v: EnemyView = _views[e.id]
 	_views.erase(e.id)
+	_spin.erase(e.id)
 	if e.boss:
+		if _shields.has(e.id):
+			_break_shield(e.id)
 		flash("star", v.position + Vector3(0, 1.5, 0), 7.0, 0.7)
 		_slam(v.position + Vector3(0, 0.1, 0), 4, 1.6)
 		fx.play("boom", v.position + Vector3(0, 1.2, 0), 5.2, 0.6, {"roll": randf() * TAU})
@@ -438,45 +480,158 @@ func _die(e: BattleSim.Enemy) -> void:
 	_say("hurt", randf_range(1.1, 1.4), -12.0, 120)
 
 
-## Linh bay vong qua tuong hai ben, xoay tit.
+func _spot(x: float, s: float, up := 0.1) -> Vector3:
+	return Vector3(x, LANE_Y + up, z_of(s))
+
+
+## San bat len, ca dam bay ve cho da ngam. Cho roi do luat tinh, hinh bay theo dong ho cua luat.
 func _fling(ev: Dictionary) -> void:
 	_deck_up = 1.0
+	_landed = 0
 	var mid := Vector3(0, LANE_Y + 0.6, z_of(Sim.PLATE))
 	var deck := mid - Vector3(0, 0.45, 0)
+	var goal := _spot(ev.aim.x, ev.aim.y, 0.6)
 	fx.play("crack", deck, 5.6, 1.1, {"way": Fx.FLAT, "roll": randf() * TAU, "start": 0.6, "hold": 0.5})
-	fx.play("shock", deck + Vector3(0, 0.05, 0), 10.0, 0.55, {"way": Fx.FLAT, "hold": 0.2, "start": 0.25})
-	flash("ring_teal", mid, 9.0, 0.45, true)
+	fx.play("shock", deck + Vector3(0, 0.05, 0), 8.0, 0.45, {"way": Fx.FLAT, "hold": 0.2, "start": 0.25})
+	flash("ring_teal", mid, 7.0, 0.4, true)
 	for x: float in [-LANE_X, LANE_X]:
-		fx.play("geyser", deck + Vector3(x, 0, 0.9), 3.4, 0.55, {"way": Fx.STAND, "start": 0.3, "hold": 0.45, "near": 0.6})
-		fx.play("gust", mid + Vector3(x, 0.8, 0), 4.2, 0.5, {"way": Fx.ALONG, "dir": Vector3(signf(x), 0.55, 0), "to": mid + Vector3(x * 4.0, 2.8, 0), "start": 0.4, "near": 1.0})
-		fx.burst("chips", deck + Vector3(x, 0, 0), 1.5)
-		fx.burst("dust", deck + Vector3(x, 0, 0), 1.5)
+		fx.play("geyser", deck + Vector3(x, 0, 0.9), 3.0, 0.5, {"way": Fx.STAND, "start": 0.3, "hold": 0.45, "near": 0.6})
+		fx.play("gust", mid + Vector3(x, 0.8, 0), 4.0, 0.5, {"way": Fx.ALONG, "dir": goal - mid + Vector3(0, 1.5, 0), "to": (mid + goal) * 0.5 + Vector3(x, 2.6, 0), "start": 0.4, "near": 1.0, "tall": signf(x)})
+		fx.burst("chips", deck + Vector3(x, 0, 0), 1.3)
+		fx.burst("dust", deck + Vector3(x, 0, 0), 1.3)
 	Sfx.play("fling", 0.8)
 	Sfx.play("strike", 0.85, -3.0)
-	shake(0.4)
-	for e: BattleSim.Enemy in ev.gone:
+	shake(0.3)
+	for q: Dictionary in ev.shots:
+		var e: BattleSim.Enemy = q.enemy
 		if not _views.has(e.id):
 			continue
 		var v: EnemyView = _views[e.id]
 		_views.erase(e.id)
+		_spin.erase(e.id)
 		v._bar.visible = false
-		var from := v.position
-		var out := signf(from.x) if from.x != 0.0 else 1.0
-		var to := Vector3(out * randf_range(7.5, 10.5), -1.0, from.z + randf_range(-3.0, 2.0))
-		var high := randf_range(5.0, 8.5)
-		var spin := Vector3(randf_range(-9, 9), randf_range(-6, 6), out * -randf_range(7, 13))
-		var t := create_tween()
-		t.tween_interval(randf_range(0.0, 0.06))
-		t.tween_method(func(k: float) -> void:
-			v.position = from.lerp(to, k) + Vector3(0, high * 4.0 * k * (1.0 - k), 0)
-			v.rotation = spin * k, 0.0, 1.0, randf_range(0.95, 1.25))
-		t.tween_callback(v.queue_free)
+		v._weight.visible = false
+		_flying[e.id] = [v, q, v.position, Vector3(-randf_range(7, 12), randf_range(-5, 5), randf_range(-3, 3))]
 	_mark_hit(ev.hit)
 	var n: int = ev.gone.size()
 	if n > 0:
-		popup("HẤT ×%d!" % n, mid + Vector3(0, 2.4, 0), AMBER, 150 + 8 * mini(n, 12))
+		popup("HẤT ×%d!" % n, mid + Vector3(0, 0, 3.0), AMBER, 110 + 5 * mini(n, 12))
 	if ev.bonus > 0:
-		popup("+%d SẮT" % ev.bonus, mid + Vector3(0, 0.9, 0), TEAL, 100)
+		popup("+%d SẮT" % ev.bonus, mid + Vector3(0, 0, 4.3), TEAL, 90)
+
+
+func _fly(ahead: float) -> void:
+	for id: int in _flying:
+		var f: Array = _flying[id]
+		var q: Dictionary = f[1]
+		var k := clampf(1.0 - (q.t - ahead * Sim.DT) / q.fly, 0.0, 1.0)
+		var from: Vector3 = f[2]
+		var to := _spot(q.x, q.s, 0.15)
+		var v: EnemyView = f[0]
+		v.position = from.lerp(to, k) + Vector3(0, AimView.height(from.distance_to(to)) * 4.0 * k * (1.0 - k), 0)
+		v.rotation = (f[3] as Vector3) * k
+
+
+## Mot ten roi xuong dau: tieng, bui, song chan; ten dau tien va ten nang thi no to.
+func _crash(ev: Dictionary) -> void:
+	var q: Dictionary = ev.shot
+	var e: BattleSim.Enemy = q.enemy
+	var spot := _spot(q.x, q.s)
+	if _flying.has(e.id):
+		var v: EnemyView = _flying[e.id][0]
+		_flying.erase(e.id)
+		v.position = spot
+		v.rotation = Vector3(0, randf() * TAU, 0)
+		v.squash()
+	var big := 0.55 + 0.22 * sqrt(e.weight)
+	_landed += 1
+	if _landed == 1 or e.weight >= 3.0:
+		_slam(spot, 1, big * 1.15)
+		fx.play("boom", spot + Vector3(0, 0.5, 0), 3.0 * big, 0.4, {"roll": randf() * TAU, "hold": 0.2})
+		shake(0.16 + 0.05 * e.weight)
+		_say("strike", 0.8, 0.0, 0)
+	else:
+		fx.play("shock", spot, 2.6 * big, 0.32, {"way": Fx.FLAT, "start": 0.3})
+		fx.burst("dust", spot, 0.7 * big)
+		shake(0.08)
+		_say("strike", randf_range(1.0, 1.3), -5.0, 45)
+	for o: BattleSim.Enemy in ev.hit.slice(0, 3):
+		fx.play("clash", at(o, 0.8), 1.8, 0.24, {"roll": randf() * TAU})
+	_mark_hit(ev.hit)
+
+
+# --- khien trum
+func _make_shield(v: EnemyView) -> MeshInstance3D:
+	var look := ShaderMaterial.new()
+	look.shader = load("res://game/siege/guard.gdshader")
+	var ball := SphereMesh.new()
+	ball.radius = 1.25
+	ball.height = 2.9
+	ball.radial_segments = 24
+	ball.rings = 12
+	ball.material = look
+	var n := MeshInstance3D.new()
+	n.mesh = ball
+	n.position.y = 1.15
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	v.add_child(n)
+	return n
+
+
+func _flash_shield(id: int) -> void:
+	var n: MeshInstance3D = _shields.get(id)
+	if n == null:
+		return
+	var look := (n.mesh as SphereMesh).material as ShaderMaterial
+	create_tween().tween_method(func(k: float) -> void: look.set_shader_parameter("hit", k), 1.0, 0.0, 0.3)
+
+
+func _break_shield(id: int) -> void:
+	if not _shields.has(id):
+		return
+	var n: MeshInstance3D = _shields[id]
+	_shields.erase(id)
+	var spot := n.global_position
+	n.queue_free()
+	fx.play("boom", spot, 5.0, 0.55, {"roll": randf() * TAU})
+	fx.play("clash", spot, 7.0, 0.5, {"roll": randf() * TAU})
+	_slam(spot - Vector3(0, 1.0, 0), 3, 1.4)
+	fx.burst("wood", spot, 1.5)
+	popup("VỠ KHIÊN!", Vector3(0, LANE_Y + 0.6, maxf(spot.z + 3.0, z_of(3.5))), TEAL, 160)
+	_say("snap", 0.7, 2.0, 0)
+	shake(0.4)
+
+
+# --- ngam
+## Ve duong ngam. Tra ve so ten se nga ngay khi dam linh roi xuong.
+func show_aim(to: Vector2, delta: float) -> int:
+	var shots := war.volley(to)
+	var spots := PackedVector3Array()
+	var low := Vector2(INF, INF)
+	var high := -low
+	for q in shots:
+		spots.append(_spot(q.x, q.s, 0.25))
+		low = low.min(Vector2(q.x, q.s))
+		high = high.max(Vector2(q.x, q.s))
+	if shots.is_empty():
+		low = Sim.clamp_aim(to)
+		high = low
+	var hits := war.in_reach(shots).size()
+	var mid := (low + high) * 0.5
+	aim.show_at(Vector3(0, LANE_Y + 0.5, z_of(Sim.PLATE)), _spot(mid.x, mid.y), spots, (high - low) + Vector2.ONE * Sim.THROW_R * 1.8, hits, camera.global_basis, delta)
+	return hits
+
+
+func hide_aim() -> void:
+	aim.visible = false
+	pull = 0.0
+
+
+## Ngon tay co dang o tren san hat khong (keo thang tu san cung duoc).
+func on_deck(point: Vector2) -> bool:
+	var a := camera.unproject_position(Vector3(-2.3, LANE_Y, z_of(Sim.PLATE - 1.3)))
+	var b := camera.unproject_position(Vector3(2.3, LANE_Y, z_of(Sim.PLATE + 1.3)))
+	return Rect2(a, b - a).has_point(point)
 
 
 ## Mau o be: sang khi dang cam bay va tha duoc vao do.
@@ -494,7 +649,7 @@ func tick(delta: float, ahead: float, moving: bool) -> void:
 	_deck_up = lerpf(_deck_up, 0.0, 1.0 - exp(-7.0 * delta))
 	for lane in 2:
 		var x := LANE_X * (lane * 2 - 1)
-		_decks[lane].position = Vector3(x, LANE_Y - DECK - 0.12 * war.charge + maxf(_deck_up, -0.1) * 1.3, z_of(Sim.PLATE))
+		_decks[lane].position = Vector3(x, LANE_Y - DECK - 0.12 * war.charge - 0.35 * pull + maxf(_deck_up, -0.1) * 1.3, z_of(Sim.PLATE))
 		_decks[lane].rotation.z = -_deck_up * 0.7 * (lane * 2 - 1) if _deck_up > 0.02 else 0.0
 	_deck_glow.set_shader_parameter("ready", 1.0 if full else 0.0)
 	_deck_glow.set_shader_parameter("tint", (AMBER if not war.on_plate().is_empty() else TEAL) if full else Color(0.9, 0.85, 0.8, 0.12 + 0.3 * war.charge))
@@ -502,10 +657,20 @@ func tick(delta: float, ahead: float, moving: bool) -> void:
 		if not _views.has(e.id):
 			continue
 		var v: EnemyView = _views[e.id]
-		var still := war.held.has(e.id)
+		var still := war.held.has(e.id) or war.rolling.has(e.id) or war.dazed.has(e.id)
 		var s := e.s + (0.0 if still else e.speed * Sim.DT * ahead)
 		v.shown = s if absf(s - v.shown) < 0.4 else move_toward(v.shown, s, delta * 16.0)
 		v.position = Vector3(v.lane_x + v.side_offset, LANE_Y, z_of(v.shown))
+		if war.rolling.has(e.id):            # lan long loc nguoc len duong
+			_spin[e.id] = _spin.get(e.id, 0.0) - war.rolling[e.id] * 1.7 * delta
+			v.rotation.x = _spin[e.id]
+			v.position.y += 0.55
+		elif _spin.has(e.id):                # nam choang roi gang day
+			v.rotation.x = lerp_angle(v.rotation.x, 0.0, 1.0 - exp(-7.0 * delta))
+			if not war.dazed.has(e.id):
+				_spin.erase(e.id)
+				v.rotation.x = 0.0
 		v.animate(v.shown, camera.global_basis, moving and not still, delta)
+	_fly(ahead)
 	_shake = move_toward(_shake, 0.0, delta * 0.9)
 	camera.position = _cam_home + Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake
