@@ -427,4 +427,4 @@ func _settings() -> void:
 		pv.add_child(UiKit.center(UiKit.label("Các cảnh truyện sẽ hiện lại khi bạn vào màn.", 42)))
 		pv.add_child(UiKit.button("Đóng", _close_pop, true)), false, "book"))
 	_space(v)
-	v.add_child(UiKit.center(UiKit.label("IRON BALANCE\nPhiên bản %s. Tiến trình lưu trên máy này, chơi không cần mạng.\nCó mạng thì game tự tải bản mới khi mở." % Updater.label(), 34, UiKit.MUTED)))
+	v.add_child(UiKit.center(UiKit.label("IRON BALANCE\nPhiên bản %s\nTiến trình lưu trên máy này.\nKhông có mạng vẫn chơi được.\nCó mạng thì tự tải bản mới khi mở." % Updater.label(), 34, UiKit.MUTED)))
