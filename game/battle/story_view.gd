@@ -15,14 +15,14 @@ var _text: Label
 var _shown := 0.0
 
 
-func start(lines: Array, chapter: int) -> void:
+func start(lines: Array, chapter: int, back := "") -> void:
 	layer = 5
 	_lines = lines
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.gui_input.connect(_on_input)
 	add_child(root)
-	root.add_child(UiKit.picture("bg_chapter_%d" % (chapter + 1), 0.35))
+	root.add_child(UiKit.picture(back if back != "" else "bg_chapter_%d" % (chapter + 1), 0.35))
 	_face = UiKit.icon("face_an", 760)
 	_face.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_face.offset_left = -380

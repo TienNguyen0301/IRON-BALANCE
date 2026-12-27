@@ -6,6 +6,7 @@ const Sim := preload("res://game/flail/flail_sim.gd")
 const Fx := preload("res://game/siege/fx.gd")
 const Trail := preload("res://game/flail/trail.gd")
 const Rope := preload("res://game/flail/rope.gd")
+const LandView := preload("res://game/flail/land_view.gd")
 const LINKS := 26
 const FIRE := Color(1.0, 0.45, 0.14)
 ## Linh dung lai hinh cua linh khac, them do cam tay
@@ -20,6 +21,12 @@ const HEADS := {
 
 var war: Sim
 var fx: Fx
+var region := 0
+var tones: Array = [Color(0.45, 0.70, 0.85), Color(1.0, 0.42, 0.08)]      ## mau vet bua: luc cham, luc nong
+var _yard: LandView
+var _things := {}                        ## vat nhiem vu: id -> node
+var _pressed := {}
+var _frost: StandardMaterial3D
 var an: EnemyView
 var _an_data := BattleSim.Enemy.new()
 var _an_walk := 0.0
@@ -54,9 +61,10 @@ var _hum := 0.0
 var _coal_quad: QuadMesh
 
 
-func open(w: Sim, region := 0, arm := "hammer") -> void:
+func open(w: Sim, where := 0, arm := "hammer") -> void:
 	war = w
-	theme = region
+	region = where
+	theme = 0
 	weapon = arm
 	sim = BattleSim.new({"id": 1, "gate_at": 16.0, "waves": [], "machines": [{"side": "L", "platform": 6.8}]}, {})
 	var types := GameData.enemies()
@@ -87,8 +95,9 @@ func open(w: Sim, region := 0, arm := "hammer") -> void:
 	hot.set_shader_parameter("power", 1.35)
 	hot.render_priority = 3
 	_coal_quad.material = hot
-	for o in war.traps:
-		_build_floor_trap(o)
+	_lay_traps()
+	if war.mission.type == "line":
+		_red_line()
 	_find = Label3D.new()
 	_find.text = "NHẶT BÚA!"
 	_find.font_size = 120
@@ -116,6 +125,8 @@ func _needed() -> Array:
 			out[g.type] = true
 			for c: Array in war.data.foes[g.type].get("summon", []):
 				out[c[0]] = true
+	for id: String in war.mission.get("call", []):
+		out[id] = true
 	return out.keys()
 
 
@@ -129,28 +140,67 @@ func _danger(size: Vector2, square: float) -> MeshInstance3D:
 
 
 func _build_floor_trap(o: Sim.Trap) -> void:
-	var ring := _danger(Vector2.ONE * Sim.Trap.R * 2.1, 1.0 if o.kind == "spikes" else 0.0)
+	var made: Array[Node] = []
+	var ring := _danger(Vector2.ONE * o.r * 2.1, 1.0 if o.kind in ["spikes", "press"] else 0.0)
 	ring.position = spot(o.at, 0.07)
 	ring.visible = true
+	made.append(ring)
 	var part: Node3D = null
-	if o.kind == "spikes":
-		var n := _model("traps/spike_trap", spot(o.at, -0.86), Vector3(0.94, 1.0, 0.94))
-		part = n.find_child("Spikes", true, false)
-	else:
-		var hole := MeshInstance3D.new()
-		var disc := CylinderMesh.new()
-		disc.top_radius = Sim.Trap.R * 0.86
-		disc.bottom_radius = disc.top_radius
-		disc.height = 0.05
-		var ink := StandardMaterial3D.new()
-		ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		ink.albedo_color = Color(0.16, 0.07, 0.05)
-		disc.material = ink
-		hole.mesh = disc
-		hole.position = spot(o.at, 0.035)
-		add_child(hole)
-		part = hole
-	_traps.append([o, part, (ring.mesh as PlaneMesh).material, part.position.y])
+	match o.kind:
+		"spikes":
+			var n := _model("traps/spike_trap", spot(o.at, -0.86), Vector3(0.94, 1.0, 0.94))
+			part = n.find_child("Spikes", true, false)
+			made.append(n)
+		"press":                             # khoi sat treo tren cao, dap xuong roi keo len
+			part = _model("traps/counterweight_hammer", Vector3.ZERO)
+			var head := part.find_child("Hammer", true, false) as Node3D
+			head.owner = null
+			head.get_parent().remove_child(head)
+			part.queue_free()
+			part = Node3D.new()
+			add_child(part)
+			part.add_child(head)
+			head.transform = Transform3D(Basis.from_scale(Vector3(2.1, 1.5, 2.1)), Vector3.ZERO)
+			part.position = spot(o.at, 5.0)
+			made.append(part)
+		"saw":
+			var rail := MeshInstance3D.new()
+			var bar := BoxMesh.new()
+			bar.size = Vector3(o.a.distance_to(o.b) + 1.2, 0.05, 0.22)
+			var ink := StandardMaterial3D.new()
+			ink.albedo_color = Color(0.10, 0.09, 0.10)
+			bar.material = ink
+			rail.mesh = bar
+			rail.position = spot(o.a.lerp(o.b, 0.5), 0.03)
+			rail.rotation.y = -(o.b - o.a).angle()
+			add_child(rail)
+			made.append(rail)
+			part = Node3D.new()
+			add_child(part)
+			var src := _model("props/big_gear", Vector3.ZERO)
+			var gear := src.find_child("Gear", true, false) as Node3D
+			gear.owner = null
+			gear.get_parent().remove_child(gear)
+			src.queue_free()
+			part.add_child(gear)
+			gear.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3.ONE * 1.05), Vector3(0, 0.45, 0))
+			made.append(part)
+		_:
+			var hole := MeshInstance3D.new()
+			var disc := CylinderMesh.new()
+			disc.top_radius = o.r * 0.86
+			disc.bottom_radius = disc.top_radius
+			disc.height = 0.05
+			var ink := StandardMaterial3D.new()
+			ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			ink.albedo_color = Color(0.16, 0.07, 0.05)
+			disc.material = ink
+			hole.mesh = disc
+			hole.position = spot(o.at, 0.035)
+			add_child(hole)
+			part = hole
+			made.append(hole)
+	_traps.append([o, part, (ring.mesh as PlaneMesh).material, part.position.y, made, ring])
 
 
 func spot(p: Vector2, up := 0.0) -> Vector3:
@@ -187,36 +237,28 @@ func per_pixel() -> Vector2:
 
 
 func _build_yard() -> void:
-	_box(Vector3(80, 0.2, 90), Vector3(0, -0.1, -14), THEMES[theme].ground)
-	var z := Sim.BOTTOM + 1.0
-	while z > Sim.TOP - 11.0:
-		for x: float in [-3.6, -1.2, 1.2, 3.6]:
-			_model("environment/" + ("furnace_lane" if theme == 2 and absf(x) > 3.0 else "stone_lane"), Vector3(x, LANE_Y - 0.52, z - 1.5), Vector3(1.0, 1, 0.815))
-		z -= 3.0
-	_box(Vector3(9.6, LANE_Y - 0.5, 26.0), Vector3(0, (LANE_Y - 0.5) * 0.5, -7.6), Color(0.20, 0.19, 0.20))
-	# phu mot lop toi mong len gach cho nen diu lai, linh va bua noi len
-	var veil := MeshInstance3D.new()
-	var sheet := PlaneMesh.new()
-	sheet.size = Vector2(9.6, 27.0)
-	var ink := StandardMaterial3D.new()
-	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ink.albedo_color = [Color(0.13, 0.12, 0.15, 0.42), Color(0.10, 0.12, 0.20, 0.46), Color(0.16, 0.09, 0.08, 0.52)][theme]
-	ink.render_priority = -5
-	sheet.material = ink
-	veil.mesh = sheet
-	veil.position = Vector3(0, LANE_Y + 0.025, -8.0)
-	add_child(veil)
-	for side: float in [-1.0, 1.0]:
-		for i in 11:
-			_model("environment/wall_segment", Vector3(side * 5.35, 0, Sim.BOTTOM + 0.4 - i * 2.42), Vector3(1, 0.86, 1), -90.0 * side)
-	_model("props/war_gate", Vector3(0, LANE_Y - 0.4, Sim.TOP - 0.2), Vector3(1.05, 0.95, 1.0))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	var props: Array = THEMES[theme].props
-	for i in 18:
-		var side := -1.0 if i % 2 == 0 else 1.0
-		_model("props/" + props[i % props.size()], Vector3(side * rng.randf_range(7.0, 8.2), 0, 4.0 - i * 1.25), Vector3.ONE * rng.randf_range(1.0, 1.4), rng.randf_range(0, 360))
+	if _yard:
+		_yard.queue_free()
+	_yard = LandView.new()
+	add_child(_yard)
+	_yard.build(war.land, region)
+	var look: Dictionary = LandView.LOOKS[region]
+	_env.background_color = look.sky
+	_env.ambient_light_color = look.fill
+	_env.fog_light_color = (look.sky as Color).lightened(0.05)
+	for n in get_children():
+		if n is DirectionalLight3D:
+			(n as DirectionalLight3D).light_color = look.sun
+
+
+## Dung lai san va bay (dau man, hoac khi vo tan sang vung khac).
+func _lay_traps() -> void:
+	for t: Array in _traps:
+		for n: Node in t[4]:
+			n.queue_free()
+	_traps.clear()
+	for o in war.traps:
+		_build_floor_trap(o)
 
 
 func _flat_ring(size: Vector2, square: float) -> MeshInstance3D:
@@ -266,6 +308,7 @@ func _add_ball() -> void:
 	src.queue_free()
 	_heads.append(h)
 	var t := Trail.new()
+	t.tones = tones
 	add_child(t)
 	_trails.append(t)
 	var line := MultiMesh.new()
@@ -356,6 +399,98 @@ func react(ev: Dictionary) -> void:
 			_say("strike", randf_range(1.4, 1.7), -8.0, 70)
 		"kill":
 			_mark(ev.foe)
+		"thing":
+			_things[ev.thing.id] = _build_thing(ev.thing)
+		"harmed":
+			var o: Sim.Thing = ev.thing
+			fx.play("clash", spot(o.at, 1.0), 2.0, 0.22, {"roll": randf() * TAU})
+			fx.burst("sparks", spot(o.at, 1.0), 0.6)
+			_say("gate", randf_range(0.9, 1.05), -4.0, 200)
+			shake(0.12)
+		"bash":
+			fx.play("clash", spot(ev.at, 0.9), 2.4, 0.24, {"roll": randf() * TAU})
+			fx.burst("wood", spot(ev.at, 0.8), 0.9)
+			_jolt(ev.way, 0.12)
+			_wobbles[ev.thing.id] = 0.3
+			_say("strike", randf_range(0.8, 0.95), 0.0, 60)
+		"broken":
+			_ground_hit(ev.thing.at, 4.6)
+			fx.play("boom", spot(ev.thing.at, 0.8), 5.0, 0.5, {"roll": randf() * TAU, "hold": 0.25})
+			fx.burst("wood", spot(ev.thing.at, 0.8), 2.0)
+			shake(0.5)
+			_say("boom", 0.85, 3.0, 0)
+			if ev.thing.kind == "camp":
+				popup("PHÁ TRẠI!", spot(ev.thing.at + Vector2(0, -1.4), 3.0), AMBER, 130)
+			if _things.has(ev.thing.id):
+				(_things[ev.thing.id] as Node).queue_free()
+				_things.erase(ev.thing.id)
+		"leak":
+			popup("LỌT!", spot(Vector2(ev.foe.at.x * 0.8, Sim.BOTTOM - 0.6), 1.6), RED, 130)
+			_say("warn", 0.8, 0.0, 120)
+			if _views.has(ev.foe.id):
+				(_views[ev.foe.id] as Node).queue_free()
+				_views.erase(ev.foe.id)
+		"gust":
+			popup("GIÓ LỚN! →" if ev.way.x > 0.0 else "← GIÓ LỚN!", spot(Vector2(0, -3.0), 3.0), TEAL, 120)
+			_say("wind", 1.0, 0.0, 0)
+		"shatter":
+			var at := spot(ev.post.at, 0.9)
+			_yard.broke(ev.post)
+			var icy: bool = ev.post.kind == "ice"
+			fx.burst("ice" if icy else "gems", at, 1.6)
+			fx.play("hit_teal", at, 5.2 if icy else 3.6, 0.35, {"roll": randf() * TAU})
+			fx.play("shock", spot(ev.post.at, 0.1), 6.6, 0.42, {"way": Fx.FLAT, "start": 0.25, "tint": Color(0.70, 0.95, 1.0) if icy else Color(0.86, 0.55, 1.0)})
+			_say("ice" if icy else "crystal", randf_range(0.92, 1.08), 1.0, 40)
+			shake(0.18)
+		"grown":
+			_yard.grew(ev.post)
+			_say("card", 1.5, -14.0, 100)
+		"boing":
+			_yard.bounce(ev.post)
+			fx.play("shock", spot(ev.post.at, 0.7), 2.6, 0.26, {"way": Fx.FLAT, "start": 0.4, "tint": Color(1.0, 0.78, 0.45)})
+			_say("boing", randf_range(0.9, 1.12), 0.0, 60)
+		"knock":
+			fx.play("clash", spot(ev.at, 0.9), 1.5, 0.2, {"roll": randf() * TAU})
+			_say("strike", 1.6, -9.0, 90)
+		"frozen":
+			if randf() < 0.4:
+				fx.play("hit_teal", spot(ev.foe.at, 1.0), 1.5, 0.25, {"roll": randf() * TAU})
+		"sawn":
+			fx.play("slash", spot(ev.at, 0.8), 2.6, 0.2, {"roll": randf() * TAU})
+			fx.burst("sparks", spot(ev.at, 0.7), 0.9, _flat(ev.way))
+			_say("blade", randf_range(0.9, 1.1), 0.0, 80)
+		"fall":
+			_mark(ev.foe)
+			if war.land.lava:
+				fx.play("boom", spot(ev.foe.at, -0.4), 2.6, 0.5, {"roll": randf() * TAU, "hold": 0.2, "to": spot(ev.foe.at, 0.8)})
+				fx.burst("sparks", spot(ev.foe.at, 0.0), 1.2)
+				_say("flame", randf_range(0.8, 1.0), -2.0, 80)
+			else:
+				fx.burst("dust", spot(ev.foe.at), 0.4)
+				_say("fall", randf_range(0.9, 1.25), -3.0, 90)
+		"fallen":
+			if _views.has(ev.foe.id):
+				(_views[ev.foe.id] as Node).queue_free()
+				_views.erase(ev.foe.id)
+			_tumble.erase(ev.foe.id)
+			_kicks.erase(ev.foe.id)
+		"shield":
+			popup("TIM ĐÁ ĐỠ!", spot(war.an, 2.8), TEAL, 120)
+			fx.play("seal", spot(war.an, 0.1), 3.0, 0.6, {"way": Fx.FLAT, "spin": 3.0})
+			_say("plate", 1.3, -2.0, 0)
+		"revived":
+			popup("ĐỨNG DẬY!", spot(war.an, 3.0), TEAL, 150)
+			fx.play("seal", spot(war.an, 0.1), 5.0, 0.9, {"way": Fx.FLAT, "spin": 3.0})
+			_say("heart", 0.9, 2.0, 0)
+		"rout":
+			popup("CHÚNG BỎ CHẠY!", spot(Vector2(0, war.an.y - 2.0), 3.0), TEAL, 130)
+			_say("ready", 1.0, 0.0, 0)
+		"moved":
+			region = ev.region
+			_build_yard()
+			_lay_traps()
+			fx.play("shock", spot(war.an, 0.12), 14.0, 0.8, {"way": Fx.FLAT, "start": 0.1, "tint": LandView.LOOKS[region].sun})
+			_say("whirl", 0.7, 0.0, 0)
 		"bump":
 			var hard := clampf(ev.v / 12.0, 0.15, 1.0)
 			fx.burst("dust", spot(ev.at, 0.2), 0.35 + 0.5 * hard, _flat(ev.way))
@@ -413,7 +548,12 @@ func react(ev: Dictionary) -> void:
 			shake(0.12)
 		"trap":
 			var o: Sim.Trap = ev.trap
-			if o.kind == "spikes":
+			if o.kind == "press":
+				_ground_hit(o.at, 3.6)
+				_ring_of_dust(o.at, 1.3)
+				shake(0.28)
+				_say("quake", 1.35, -1.0, 100)
+			elif o.kind == "spikes":
 				_say("spikes", randf_range(0.95, 1.05), 1.0, 200)
 				fx.burst("dust", spot(o.at), 0.7)
 				fx.burst("sparks", spot(o.at, 0.5), 0.7)
@@ -600,6 +740,8 @@ func tick(delta: float, ahead: float, moving: bool) -> void:
 				n.rotation += Vector3(9.0, 0, 6.0) * delta
 	_show_dangers(delta)
 	_show_things(delta)
+	_show_duty(delta)
+	_yard.tick(delta)
 	_hum += delta
 	_shake = move_toward(_shake, 0.0, delta * 0.9)
 	_look = _look.lerp(Vector3(war.an.x * 0.10, 0, (war.an.y + 2.0) * 0.05), 1.0 - exp(-4.0 * delta))
@@ -638,8 +780,20 @@ func _show_dangers(delta: float) -> void:
 	for t: Array in _traps:
 		var o: Sim.Trap = t[0]
 		var w := o.warning()
+		if o.kind == "saw":
+			t[1].position = spot(o.at)
+			t[1].rotation.y += delta * 9.0
+			(t[5] as Node3D).position = spot(o.at, 0.07)
+			(t[2] as ShaderMaterial).set_shader_parameter("tint", RED)
+			if randf() < delta * 7.0:
+				fx.burst("sparks", spot(o.at, 0.3), 0.35)
+			continue
 		(t[2] as ShaderMaterial).set_shader_parameter("tint", Color(RED, 1.0) if w > 0.0 or o.hot() else Color(0.75, 0.62, 0.45, 0.4))
-		if o.kind == "spikes":
+		if o.kind == "press":
+			var drop := 0.75 if o.hot() else 5.0 + 0.35 * w * sin(Time.get_ticks_msec() * 0.05)
+			t[1].position.y = lerpf(t[1].position.y, LANE_Y + drop, 1.0 - exp(-(45.0 if o.hot() else 4.0) * delta))
+			t[1].visible = t[1].position.y < LANE_Y + 4.2 or w > 0.0
+		elif o.kind == "spikes":
 			var want := 0.55 if o.hot() else -0.42 + 0.12 * w
 			t[1].position.y = lerpf(t[1].position.y, t[3] + want, 1.0 - exp(-30.0 * delta))
 		else:
@@ -807,7 +961,14 @@ func _show_foe(f: Sim.Foe, delta: float, moving: bool) -> void:
 	v.rotation.y = atan2(f.face.x, f.face.y)
 	if f.haste > 0.0 and moving and randf() < delta * 1.5:
 		fx.burst("dust", v.position, 0.25)
+	_chill(v, f)
 	match f.doing:
+		Sim.Do.FALL:
+			v._bar.visible = false
+			v.scale = Vector3.ONE * clampf(0.35 + f.left, 0.2, 1.0)
+			var t: Array = _tumble.get(f.id, [Vector3.RIGHT, 0.0])
+			t[1] += delta * 7.0
+			_tumble[f.id] = t
 		Sim.Do.WHIRL:
 			_spin[f.id] = _spin.get(f.id, 0.0) + delta * 17.0
 			v.rotation.y = _spin[f.id]
@@ -876,3 +1037,141 @@ func _lean_back(v: EnemyView, f: Sim.Foe, delta: float) -> void:
 		v.basis = turn * Basis.from_euler(Vector3(0.0 if _tumble.has(f.id) else v.rotation.x, v.rotation.y, 0.0))
 		v.position += Vector3.UP * waist - v.basis.y * waist
 
+
+## Dong bang: phu mot lop xanh trong len nguoi.
+func _chill(v: EnemyView, f: Sim.Foe) -> void:
+	var on := f.frost > 0.0
+	if on == v.has_meta("cold"):
+		return
+	if _frost == null:
+		_frost = StandardMaterial3D.new()
+		_frost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_frost.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_frost.albedo_color = Color(0.45, 0.88, 1.0, 0.55)
+	if on:
+		v.set_meta("cold", true)
+	else:
+		v.remove_meta("cold")
+		fx.burst("ice", spot(f.at, 0.8), 0.4)
+	for m: MeshInstance3D in v._model.find_children("*", "MeshInstance3D", true, false):
+		m.material_overlay = _frost if on else null
+
+
+# --- vat cua nhiem vu
+var _wobbles := {}
+
+
+func _build_thing(o: Sim.Thing) -> Node3D:
+	var n := Node3D.new()
+	add_child(n)
+	n.position = spot(o.at)
+	match o.kind:
+		"core":
+			_model("props/furnace", Vector3.ZERO, Vector3.ONE * 1.05, 0.0, n)
+		"cart":
+			_model("props/coal_cart", Vector3.ZERO, Vector3.ONE * 1.35, 0.0, n)
+			for side: float in [-1.0, 1.0]:      # thung hang cho de thay la xe cua ta
+				_model("props/crate", Vector3(side * 0.28, 0.95, 0.0), Vector3.ONE * 0.5, side * 20.0, n)
+		_:
+			_tent(n)
+	if o.kind != "camp":
+		var ring := _flat_ring(Vector2.ONE * (o.r + 0.55) * 2.0, 0.0)
+		((ring.mesh as PlaneMesh).material as ShaderMaterial).set_shader_parameter("tint", TEAL)
+		((ring.mesh as PlaneMesh).material as ShaderMaterial).set_shader_parameter("ready", 1.0)
+		ring.reparent(n)
+		ring.position = Vector3(0, 0.06, 0)
+	return n
+
+
+## Leu cua dich: vai do bon mai, coc go, co va thung hang.
+func _tent(n: Node3D) -> void:
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_color = Color(0.62, 0.13, 0.10)
+	cloth.roughness = 0.95
+	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var trim := StandardMaterial3D.new()
+	trim.albedo_color = Color(0.86, 0.60, 0.22)
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.36, 0.22, 0.13)
+	var add := func(mesh: PrimitiveMesh, ink: Material, at: Vector3, turn := Vector3.ZERO) -> void:
+		mesh.material = ink
+		var m := MeshInstance3D.new()
+		m.mesh = mesh
+		m.position = at
+		m.rotation = turn
+		n.add_child(m)
+	var roof := CylinderMesh.new()
+	roof.radial_segments = 6
+	roof.rings = 1
+	roof.top_radius = 0.10
+	roof.bottom_radius = 1.22
+	roof.height = 1.15
+	add.call(roof, cloth, Vector3(0, 1.38, 0))
+	var side := CylinderMesh.new()
+	side.radial_segments = 6
+	side.rings = 1
+	side.top_radius = 1.04
+	side.bottom_radius = 1.10
+	side.height = 0.82
+	var dark := cloth.duplicate() as StandardMaterial3D
+	dark.albedo_color = Color(0.40, 0.09, 0.08)
+	add.call(side, dark, Vector3(0, 0.41, 0))
+	var band := CylinderMesh.new()
+	band.radial_segments = 6
+	band.rings = 1
+	band.top_radius = 1.20
+	band.bottom_radius = 1.24
+	band.height = 0.13
+	add.call(band, trim, Vector3(0, 0.84, 0))
+	var pole := CylinderMesh.new()
+	pole.radial_segments = 8
+	pole.top_radius = 0.05
+	pole.bottom_radius = 0.06
+	pole.height = 1.3
+	add.call(pole, wood, Vector3(0, 2.3, 0))
+	var flag := PrismMesh.new()
+	flag.size = Vector3(0.45, 0.75, 0.04)
+	add.call(flag, cloth, Vector3(0.36, 2.66, 0), Vector3(0, 0, -PI * 0.5))
+	var door := BoxMesh.new()
+	door.size = Vector3(0.62, 0.72, 0.08)
+	var gap := StandardMaterial3D.new()
+	gap.albedo_color = Color(0.07, 0.05, 0.05)
+	add.call(door, gap, Vector3(0, 0.37, 0.95))
+	_model("props/crate", Vector3(1.05, 0, 0.75), Vector3.ONE * 0.62, 25.0, n)
+	_model("props/barrel", Vector3(-1.1, 0, 0.7), Vector3.ONE * 0.7, 0.0, n)
+
+
+## Vach do cuoi san: man chan duong.
+func _red_line() -> void:
+	for i in 9:
+		var m := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(0.78, 0.05, 0.26)
+		var ink := StandardMaterial3D.new()
+		ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ink.albedo_color = Color(0.95, 0.22, 0.14)
+		b.material = ink
+		m.mesh = b
+		m.position = spot(Vector2(-4.2 + i * 1.05, Sim.BOTTOM + 0.35), 0.04)
+		add_child(m)
+
+
+func _show_duty(delta: float) -> void:
+	for o in war.things:
+		if not _things.has(o.id):
+			continue
+		var n: Node3D = _things[o.id]
+		n.position = spot(between(o.was, o.at))
+		if o.kind == "cart" and o.at.distance_squared_to(o.was) > 0.000001:
+			var way := o.at - o.was
+			n.rotation.y = lerp_angle(n.rotation.y, atan2(way.x, way.y) + PI * 0.5, 1.0 - exp(-4.0 * delta))
+			n.position.y += absf(sin(o.gone * 9.0)) * 0.05
+		if _wobbles.has(o.id):
+			_wobbles[o.id] -= delta
+			n.rotation.z = sin(_wobbles[o.id] * 60.0) * 0.10 * maxf(0.0, _wobbles[o.id]) / 0.3
+			if _wobbles[o.id] <= 0.0:
+				_wobbles.erase(o.id)
+	if war.land.gust != Vector2.ZERO and randf() < delta * 7.0:
+		var side := -signf(war.land.gust.x)
+		var y := randf_range(Sim.TOP, Sim.BOTTOM)
+		fx.play("gust", spot(Vector2(side * 6.0, y), randf_range(0.6, 2.0)), randf_range(2.6, 4.0), 0.7, {"tint": Color(1, 1, 1, 0.45), "way": Fx.ALONG, "dir": Vector3(-side, 0, 0), "to": spot(Vector2(-side * 6.0, y), 1.2), "start": 0.8})

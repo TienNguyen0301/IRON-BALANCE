@@ -13,7 +13,7 @@ bash tools/godot.sh --path .
 - 3 chương, 30 màn, mỗi màn 5 đợt, 3 sao mỗi màn. Trùm ở màn 5, 10, 15, 20, 25, 30.
 - 4 bẫy: búa đối trọng, bẫy chông, cầu rút, nỏ công thành. Từ 1 đến 3 cụm sàn cân cùng lúc.
 - 6 loại lính và 6 trùm, mỗi trùm một kỹ năng riêng.
-- Thẻ nâng cấp sau đợt 1–4 (từ màn 6), xưởng nâng cấp bằng Sắt, bản đồ, cốt truyện, 3 bản nhạc, 35 tiếng động (mỗi đòn lớn của Búa Xích một tiếng riêng).
+- Thẻ nâng cấp sau đợt 1–4 (từ màn 6), xưởng nâng cấp bằng Sắt, bản đồ, cốt truyện, 3 bản nhạc, 40 tiếng động (mỗi đòn lớn của Búa Xích một tiếng riêng).
 
 ## Điều khiển
 
@@ -88,16 +88,32 @@ bash tools/godot.sh --path . res://game/battle/battle.tscn -- --level=20 --bot=g
 
 An chạy theo ngón tay và kéo theo quả búa trên xích. Xoay ngón tay thì búa quay, quét càng nhanh đập càng đau và hất càng xa; lính bị hất văng vào nhau cũng ngã. Hạ đủ lính thì đầy nộ, bấm nút NỆN để hất tung cả vòng quanh An.
 
-- **Chiến dịch:** 30 màn, 3 chương (Cổng Đá, Hành Lang Xích, Lò Máy), trùm ở màn 5, 10, 15, 20, 25, 30. Mỗi màn 2–3 đợt, giữa hai đợt chọn một thẻ. Ba sao: thắng, còn từ 3 tim, và một mục tiêu riêng của màn.
-- **Vô tận:** mở sau màn 5, mỗi 5 đợt một trùm, lưu kỷ lục.
+- **Chiến dịch:** 6 vùng, mỗi vùng 5 màn và một trùm. Ba sao: thắng, còn từ 3 tim, và một mục tiêu riêng của màn.
+
+  | Vùng | Màn | Sàn đấu |
+  |---|---|---|
+  | Sân Cổng | 1–5 | Sân đá có tường |
+  | Cầu Vực | 6–10 | Không tay vịn, có hố và gió: hất lính rơi xuống vực |
+  | Đèo Băng | 11–15 | Sàn trơn, cột băng vỡ làm đông cả đám |
+  | Mỏ Pha Lê | 16–20 | Nấm nảy, pha lê nổ dây chuyền |
+  | Xưởng Máy | 21–25 | Băng chuyền, máy dập, lưỡi cưa |
+  | Lòng Lò | 26–30 | Hồ dung nham |
+
+- **Nhiệm vụ:** quét sạch, bảo vệ lò, phá trại, hất xuống vực, hộ tống xe, cầm cự, chặn đường, đấu trùm.
+- **Vô tận:** mở sau màn 5, mỗi 5 đợt một trùm rồi sang vùng khác, lưu kỷ lục.
 - **Xưởng:** 5 nâng cấp mua bằng Sắt, 4 đầu búa mở theo trùm (chùy màn 5, bánh răng màn 15, lò than màn 25).
+- **Di vật:** 12 món, 6 món từ trùm và 6 món từ đủ 15 sao mỗi vùng. Đeo 1 món, 2 món sau màn 10, 3 món sau màn 20.
+- **Chợ, lộ trình thưởng, nhiệm vụ ngày, thành tích:** chỉ dùng Sắt và Pha Lê kiếm được khi chơi. Hướng kinh doanh ghi ở [KE_HOACH_KINH_DOANH.md](KE_HOACH_KINH_DOANH.md).
 
 Mã nguồn (không file nào có `class_name`, để gói cập nhật chạy được trên APK đang cài):
 
 - `game/flail/flail_sim.gd`: luật và vật lý, 60 nhịp/giây, không đụng tới hình. `_swing()` là xích và đà búa, `_blow()` là một cú đập, `_fly()` là lính bay xô nhau, `_scheme()`/`_act()` là chiêu của trùm và thú, `_cut()` là đứt xích, `_floor()` là bẫy sàn, than, lửa, đồ rơi, `warnings()` trả về mọi vòng đỏ báo đòn.
+- `game/flail/land.gd`: địa hình (hố, băng, băng chuyền, cột, gió) và tìm đường tránh hố. `land_view.gd` dựng hình của từng vùng, bảng `LOOKS` giữ màu và cảnh.
+- `game/flail/meta.gd`: di vật, đồ dùng một lần, vệt búa, nhiệm vụ ngày, thành tích, lộ trình, chợ. Giá và phần thưởng đều là bảng ở đầu file.
+- `game/menu/menu.gd` (sảnh, bản đồ, vùng, bảng màn), `pages.gd` (chợ, lộ trình, nhiệm vụ, di vật), `stage.gd` (An quay búa ở sảnh).
 - `game/flail/campaign.gd`: đọc màn, xưởng, đầu búa, thưởng, sao, sinh đợt vô tận. Tiến trình nằm trong `Progress.war`.
 - `game/flail/flail.gd` (ngón tay, truyện, kết màn), `flail_view.gd`, `flail_hud.gd`, `trail.gd` (hình).
-- `data/flail.json`: chỉ số lính, trùm, thẻ. `data/flail_levels.json`: mỗi dòng một màn; một nhóm lính viết `loại số giãn_cách lúc_ra phía`. `data/flail_story.json`: lời thoại.
+- `data/flail.json`: chỉ số lính, trùm, thẻ. `data/flail_levels.json`: mỗi dòng một màn; một nhóm lính viết `loại số giãn_cách lúc_ra phía`; `land` là địa hình, `mission` là nhiệm vụ. `data/flail_story.json`: lời thoại.
 - `tests/test_flail.gd`: thêm `-- --part=rules`, `hands` hoặc `levels:1-10` để chạy song song từng phần. Bot `idle` phải thua mọi màn, `casual` và `good` phải thắng.
 - Xem một màn: `godot --path . res://game/flail/flail.tscn -- --bot=casual --level=20 --arm=mace --shots=DIR --at=10,30`.
 

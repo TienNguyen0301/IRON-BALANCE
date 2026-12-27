@@ -4,6 +4,7 @@ extends MeshInstance3D
 const KEEP := 0.20                       ## giay
 
 var wide := 0.8
+var tones: Array = [Color(0.45, 0.70, 0.85), Color(1.0, 0.42, 0.08)]      ## luc cham, luc nong
 var _mesh := ImmediateMesh.new()
 var _points: Array = []                  ## [cho, tuoi, do nong]
 
@@ -41,7 +42,7 @@ func feed(at: Vector3, heat: float, delta: float) -> void:
 		var side := dir.normalized().cross(Vector3.UP) if dir.length() > 0.001 else Vector3.RIGHT
 		var k := 1.0 - float(_points[i][1]) / KEEP
 		var h: float = _points[i][2]
-		var ink := Color(0.45, 0.70, 0.85).lerp(Color(1.0, 0.42, 0.08), clampf(h * 1.8 - 0.7, 0.0, 1.0))
+		var ink: Color = (tones[0] as Color).lerp(tones[1], clampf(h * 1.8 - 0.7, 0.0, 1.0))
 		ink.a = k * k * clampf(h, 0.0, 1.0) * 0.75
 		_mesh.surface_set_color(ink)
 		_mesh.surface_add_vertex(here + side * wide * (0.35 + 0.65 * k))

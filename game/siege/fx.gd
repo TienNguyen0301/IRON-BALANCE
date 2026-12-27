@@ -61,6 +61,8 @@ func setup(cam: Camera3D) -> void:
 	_make("chips", ["chip_a", "chip_b"], 6, 9, 0.75, 7.0, -17.0, Vector2(0.18, 0.42), false)
 	_make("armor", ["chip_a", "chip_b"], 2, 16, 1.0, 9.5, -17.0, Vector2(0.35, 0.8), false, Color(1.0, 0.72, 0.32))
 	_make("sparks", ["star"], 5, 14, 0.45, 9.0, -14.0, Vector2(0.14, 0.4), false)
+	_make("ice", ["chip_a", "star"], 3, 16, 0.8, 7.5, -15.0, Vector2(0.22, 0.55), false, Color(0.62, 0.92, 1.0))
+	_make("gems", ["star", "chip_b"], 3, 16, 0.8, 8.0, -13.0, Vector2(0.22, 0.55), false, Color(0.86, 0.52, 1.0))
 	_make("wood", ["wood"], 2, 7, 0.75, 6.5, -16.0, Vector2(0.3, 0.55), false)
 
 

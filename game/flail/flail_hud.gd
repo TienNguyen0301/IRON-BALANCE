@@ -16,6 +16,7 @@ var _full := 0.0
 var _nudge := 0.0
 var _lost_glow := 0.0
 var _pop := 0.0
+var marks: Array = []                    ## thanh mau cua lo, xe, trai: [cho tren man hinh, ti le, phe ta?]
 
 
 func open(w: Sim, shell: BattleSim) -> void:
@@ -80,9 +81,15 @@ func _draw_all() -> void:
 		_text(Vector2(28, top + 128), "ĐỢT %d/%d" % [war.wave + 1, war.wave_count()], 36, UiKit.BONE)
 		for i in war.wave_count():
 			_canvas.draw_texture_rect(UiKit.sheet("pip_on" if i <= war.wave else "pip_off"), Rect2(222 + i * 86, top + 96, 78, 38), false)
+	for m: Array in marks:
+		var r := Rect2(m[0] - Vector2(80, 13), Vector2(160, 26))
+		_canvas.draw_style_box(UiKit.box(Color(UiKit.INK, 0.9), 13), r)
+		var tone := UiKit.RED if not m[2] or m[1] < 0.35 else UiKit.TEAL
+		_canvas.draw_style_box(UiKit.box(tone, 9), Rect2(r.position + Vector2(5, 5), Vector2(maxf(16.0, 150.0 * m[1]), 16)))
 	if war.iron > 0:
 		_canvas.draw_texture_rect(UiKit.tex("icon_iron"), Rect2(546, top + 88, 50, 50), false)
 		_text(Vector2(602, top + 128), str(war.iron), 36, UiKit.BONE)
+	_draw_duty(top)
 	_text(Vector2(size.x - 420, top + 66), str(war.kills), 60, UiKit.AMBER, 230, HORIZONTAL_ALIGNMENT_RIGHT, 12)
 	_text(Vector2(size.x - 420, top + 122), "đã hạ", 34, UiKit.MUTED, 230, HORIZONTAL_ALIGNMENT_RIGHT)
 	var big := war.boss()
@@ -112,6 +119,40 @@ func _draw_all() -> void:
 		_draw_guide(size)
 	else:
 		_draw_slam()
+
+
+## Dong nhiem vu duoi thanh tren: viec phai lam va con bao nhieu.
+func duty() -> Array:
+	match String(war.mission.type):
+		"core":
+			var o := war.ward()
+			return ["Giữ cho khỏi vỡ", "%d%%" % ceili(o.hp / o.max_hp * 100.0), o.hp / o.max_hp, o.hp < o.max_hp * 0.35]
+		"cart":
+			var o := war.ward()
+			return ["Đứng gần để xe lăn" if not o.moving and not war.foes.is_empty() else "Đưa xe tới cổng", "%d%%" % floori(o.gone / o.full * 100.0), o.gone / o.full, o.hp < o.max_hp * 0.35]
+		"camps":
+			return ["Đập nát lều trại", "còn %d" % war.things.size(), -1.0, false]
+		"survive":
+			return ["Cầm cự", "%d giây" % ceili(maxf(0.0, war.left)), clampf(war.left / float(war.mission.time), 0.0, 1.0), false]
+		"fall":
+			var n := war.quota()
+			return ["Hất xuống dung nham" if war.land.lava else "Hất xuống vực", "%d/%d" % [mini(war.fell, n), n], minf(1.0, float(war.fell) / n), false]
+		"line":
+			var allow := int(war.mission.allow) + (2 if war.has("badge") else 0)
+			return ["Không để lọt vạch đỏ", "lọt %d/%d" % [war.leaked, allow], -1.0, war.leaked >= allow - 1]
+	return []
+
+
+func _draw_duty(top: float) -> void:
+	var d := duty()
+	if d.is_empty() or war.boss():
+		return
+	var r := Rect2(28, top + 190, 560, 74)
+	_canvas.draw_style_box(UiKit.box(Color(UiKit.INK, 0.84), 22, 3, Color(UiKit.RED if d[3] else UiKit.AMBER, 0.8)), r)
+	if d[2] >= 0.0:
+		_canvas.draw_style_box(UiKit.box(Color(UiKit.RED if d[3] else UiKit.TEAL, 0.30), 18), Rect2(r.position + Vector2(5, 5), Vector2(maxf(36.0, (r.size.x - 10) * d[2]), r.size.y - 10)))
+	_text(r.position + Vector2(24, 50), d[0], 34, UiKit.BONE, -1.0, HORIZONTAL_ALIGNMENT_LEFT, 10)
+	_text(r.position + Vector2(0, 50), d[1], 38, UiKit.RED if d[3] else UiKit.AMBER, r.size.x - 22, HORIZONTAL_ALIGNMENT_RIGHT, 10)
 
 
 ## Nut NEN: vong no day dan, day thi sang va dap theo nhip.

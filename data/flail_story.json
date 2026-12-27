@@ -21,6 +21,16 @@
    "Không cần nhấc. Cứ chạy vòng, để đà của nó làm việc."
   ]
  ],
+ "before_3": [
+  [
+   "linh",
+   "Chúng kéo tới lò rèn của cha!"
+  ],
+  [
+   "an",
+   "Mất lò là mất hết đồ nghề. Mình đứng chắn ngay đây."
+  ]
+ ],
  "before_5": [
   [
    "linh",
@@ -39,6 +49,20 @@
   [
    "linh",
    "Để em gắn nó vào xích. Xưởng của cha còn đủ đồ nghề!"
+  ]
+ ],
+ "before_6": [
+  [
+   "",
+   "Quân giáp sắt lui qua cây cầu bắc ngang vực. Bên dưới chỉ có mây."
+  ],
+  [
+   "linh",
+   "Cầu này không có tay vịn đâu, anh An!"
+  ],
+  [
+   "an",
+   "Càng hay. Khỏi cần đập cho gục, hất chúng xuống là xong."
   ]
  ],
  "before_10": [
@@ -63,12 +87,16 @@
  ],
  "before_11": [
   [
+   "",
+   "Qua khỏi cầu là đèo cao, tuyết phủ quanh năm."
+  ],
+  [
    "linh",
-   "Chúng bỏ cổng đá, vòng lên hành lang xích rồi. Sàn ở đó toàn chông."
+   "Sàn trơn quá! Mấy cột băng kia chạm nhẹ là vỡ."
   ],
   [
    "an",
-   "Chông đâu có chọn phe. Mình hất chúng vào đó."
+   "Vậy đợi chúng đứng sát cột rồi hãy đập. Đông cứng thì hết chạy."
   ]
  ],
  "before_12": [
@@ -97,6 +125,20 @@
    "Bánh răng tời của hắn to thật. Gắn vào xích là quét được cả hàng!"
   ]
  ],
+ "before_16": [
+  [
+   "",
+   "Dưới chân đèo là mỏ pha lê cũ, nơi cha từng lấy đá về làm lõi búa."
+  ],
+  [
+   "linh",
+   "Nấm ở đây nảy như lò xo! Còn pha lê thì… hình như nổ được?"
+  ],
+  [
+   "an",
+   "Một viên nổ là kéo theo cả dãy. Nhớ đứng xa ra."
+  ]
+ ],
  "before_20": [
   [
    "commander",
@@ -120,11 +162,15 @@
  "before_21": [
   [
    "",
-   "Dưới lòng thành, những lò máy cổ vẫn đỏ lửa. Cả pháo đài, cả đập nước đầu nguồn, đều nối vào đây."
+   "Cuối hầm mỏ là xưởng máy cổ. Băng chuyền vẫn chạy, máy dập vẫn rơi theo nhịp."
   ],
   [
    "linh",
-   "Mấy ô sàn đỏ lên là sắp phun lửa đó. Coi chừng chân!"
+   "Sàn nhà tự chạy kìa! Coi chừng nó đưa anh vào lưỡi cưa."
+  ],
+  [
+   "an",
+   "Nó đưa được mình thì cũng đưa được chúng."
   ]
  ],
  "before_25": [
@@ -149,6 +195,16 @@
   [
    "linh",
    "Vậy mình chặn chúng trước khi tới đập!"
+  ]
+ ],
+ "before_26": [
+  [
+   "keeper",
+   "Đường xuống đập nước đi qua lòng lò. Hai bên toàn dung nham."
+  ],
+  [
+   "an",
+   "Cha đứng sau con. Ai tới gần, con hất xuống đó."
   ]
  ],
  "before_30": [

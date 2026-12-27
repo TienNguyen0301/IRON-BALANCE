@@ -118,4 +118,10 @@ save("leap", (band(.65, 300, 900) * (1 - lift) + band(.65, 900, 2600) * lift) * 
 bell = lambda f, d: (np.sin(2 * np.pi * f * t(d)) + .35 * np.sin(2 * np.pi * 2 * f * t(d))) * np.minimum(1, t(d) * 200) * fall(d, 7)
 save("heart", mix(.7, (0, bell(587, .5)), (.09, bell(740, .5)), (.18, bell(880, .52))), .5)
 save("blade", mix(.45, (0, .8 * metal(.42, 1050, 9)), (.03, .55 * metal(.4, 1420, 12)), (0, .5 * band(.08, 1500, 6000) * fall(.08, 40))), .55)
+# dia hinh: cot bang vo, pha le no, nam nay, gio lua, roi xuong vuc
+save("ice", mix(.9, (0, .9 * band(.06, 1800, 8000) * fall(.06, 40)), *[(.01 + .035 * i + rng.uniform(0, .02), (.75 - .05 * i) * metal(.35, 1900 + rng.uniform(-500, 1400), 15)) for i in range(11)], (0, .6 * thump(.2, 700, 260, 18))), .7)
+save("crystal", body(mix(1.1, (0, .9 * thump(.5, 420, 120, 9)), (0, .7 * band(.3, 700, 4000) * fall(.3, 14)), *[(.02 + .05 * i, (.7 - .07 * i) * bell(1175 * 2 ** (k / 12), .5)) for i, k in enumerate((0, 4, 7, 12, 16, 19))]), 1.3), .75)
+save("boing", mix(.6, (0, np.sin(2 * np.pi * np.cumsum(230 + 210 * np.exp(-t(.55) * 7) + 60 * np.sin(2 * np.pi * 15 * t(.55)) * np.exp(-t(.55) * 5)) / R) * np.exp(-t(.55) * 6.5)), (0, .6 * thump(.15, 620, 260, 20))), .8)
+save("wind", band(1.9, 250, 1300) * np.sin(np.pi * t(1.9) / 1.9) ** 1.4 * (1 + .35 * np.sin(2 * np.pi * 2.6 * t(1.9))) + .5 * band(1.9, 1300, 3200) * np.sin(np.pi * t(1.9) / 1.9) ** 3, .6)
+save("fall", mix(.8, (0, np.sin(2 * np.pi * np.cumsum(980 * np.exp(-t(.75) * 1.9) + 90) / R) * np.minimum(1, t(.75) * 25) * np.exp(-t(.75) * 2.6)), (0, .3 * band(.75, 500, 1800) * swell(.75, .5))), .45)
 print(len([f for f in os.listdir(OUT) if f.endswith(".wav")]), "tep")

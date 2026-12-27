@@ -20,7 +20,14 @@ static func act(sim: Sim, kind: String) -> void:
 			sim.drag((sim.an - b.held.at).normalized() * 0.12)
 			return
 	# ne: tranh ten gan nhat va duong huc cua trum
-	var push := Vector2(0, 1.0) - sim.an
+	var home := Vector2(0, 1.0)
+	if sim.ward():                       # canh vat phai giu, dung chan phia dich toi
+		home = sim.ward().at + Vector2(0, -1.4)
+	elif not sim.things.is_empty():      # toi dap trai
+		home = sim.things[0].at + Vector2(0, 1.9)
+	elif sim.mission.type == "line":
+		home = Vector2(0, 0.4)
+	var push := sim.land.toward(sim.an, home) - sim.an
 	push = push * 0.12
 	for f in sim.foes:
 		if f.dead:
@@ -42,7 +49,7 @@ static func act(sim: Sim, kind: String) -> void:
 		if sim.an.distance_to(p.at) < p.r + 0.7:
 			push += (sim.an - p.at).normalized() * 2.0
 	for o in sim.traps:
-		if (o.warning() > 0.0 or o.hot()) and sim.an.distance_to(o.at) < 2.0:
+		if (o.warning() > 0.0 or o.hot()) and sim.an.distance_to(o.at) < o.r + 0.9:
 			push += (sim.an - o.at).normalized() * 2.4
 	if big and big.doing == Sim.Do.WHIRL:
 		push += (sim.an - big.at).normalized() * 2.0

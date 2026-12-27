@@ -11,7 +11,8 @@ var shake := true
 var iron := 0                   ## Sat, de nang cap xuong
 var workshop := {}              ## ten nang cap -> cap
 var seen := []                  ## canh truyen da xem
-var war := {"stars": {}, "up": {}, "weapon": "hammer", "best": 0, "seen": []}      ## chien dich Bua Xich
+var war := {"stars": {}, "up": {}, "weapon": "hammer", "best": 0, "seen": [],
+	"gems": 0, "xp": 0, "worn": [], "skins": [], "skin": "", "bag": {}, "stats": {}, "claimed": [], "day": {}}      ## chien dich Bua Xich; dong nay do game/flail/meta.gd lo
 var current_level := 1
 var open_screen := "home"       ## menu mo o man hinh nay (khong luu)
 var keep := true                ## bai kiem tra dat false de khong ghi de tien trinh that

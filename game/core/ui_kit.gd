@@ -78,6 +78,11 @@ static func sheet(id: String) -> Texture2D:
 	return tex("kit/" + id)
 
 
+## Hinh nho theo ten: "relic/gem" va "icon_iron" nam ngoai thu muc kit, con lai la hinh cua kit.
+static func pic(id: String) -> Texture2D:
+	return tex(id) if "/" in id or id.begins_with("icon_") else sheet(id)
+
+
 ## Khung tu UI kit. `id` la ten file; cach cat lay theo ten nhom (btn_teal -> btn).
 static func kit(id: String, scale := 0.0, tint := Color.WHITE, pad := -1.0) -> KitBox:
 	var key := "%s|%s|%s|%s" % [id, scale, tint, pad]
@@ -112,9 +117,10 @@ static func panel(id: String, scale := 0.0) -> PanelContainer:
 static func slot(id: String, size: float, dim := false) -> PanelContainer:
 	var p := panel("slot", size / 228.0)
 	p.custom_minimum_size = Vector2(size, size)
-	var pic := icon("kit/" + id, size - 48.0)
-	pic.modulate = Color(0.45, 0.45, 0.5) if dim else Color.WHITE
-	p.add_child(pic)
+	var face := icon("icon_iron", size - 48.0)
+	face.texture = pic(id)
+	face.modulate = Color(0.45, 0.45, 0.5) if dim else Color.WHITE
+	p.add_child(face)
 	return p
 
 
@@ -149,11 +155,11 @@ static func round_button(sym: String, action: Callable, size := 116.0, ink := BO
 
 
 ## Nut khung co hinh mau o tren, chu nho o duoi.
-static func image_button(pic: String, text: String, action: Callable) -> Button:
+static func image_button(face: String, text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.text = text
-	b.icon = sheet(pic)
+	b.icon = pic(face)
 	b.expand_icon = true
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP

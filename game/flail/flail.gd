@@ -5,6 +5,7 @@ const Sim := preload("res://game/flail/flail_sim.gd")
 const View := preload("res://game/flail/flail_view.gd")
 const Hud := preload("res://game/flail/flail_hud.gd")
 const Campaign := preload("res://game/flail/campaign.gd")
+const Meta := preload("res://game/flail/meta.gd")
 const SELF := "res://game/flail/flail.tscn"
 const MENU := "res://game/menu/menu.tscn"
 const REACH := 1.35                      ## An di xa hon ngon tay chung nay lan, de vong tay nho cung du
@@ -27,6 +28,7 @@ const FIRST := {
 }
 
 static var current := 1                  ## 0 = vo tan
+static var take: Array = []              ## do dung mot lan da chon o bang truoc tran
 
 var story: StoryView
 var sim: Sim
@@ -47,6 +49,7 @@ var _cards_in := 0.0
 var _ended := false
 var _finger := -1
 var _scale := Vector2.ONE
+var _land := ""                          ## vung vua sang, cho hien cung so dot
 var _taught := 0.0                       ## da xoay duoc bao nhieu trong luc hoc
 var _bot: Script
 var _shots: PackedFloat64Array = []
@@ -62,13 +65,17 @@ func _ready() -> void:
 		current = int(BattleDemo.arg("level", "1"))
 	var gear := Campaign.kit()
 	var arm: String = BattleDemo.arg("arm", Campaign.weapon()) if demo else Campaign.weapon()
+	gear.relics = Meta.worn()
+	Meta.spend(take, gear)
+	take = []
 	if demo:
 		gear.merge(Campaign.WEAPONS[arm], true)
 	sim = Sim.new(Campaign.level(current) if current > 0 else Campaign.endless(), 0 if demo else randi() % 1000, gear)
 	view = View.new()
+	view.tones = Meta.tones()
 	add_child(view)
 	get_viewport().scaling_3d_scale = _sharp
-	view.open(sim, GameData.chapter(current) if current > 0 else randi() % 3, arm)
+	view.open(sim, Campaign.region(current) if current > 0 else int(sim.data.region), arm)
 	hud = Hud.new()
 	add_child(hud)
 	hud.open(sim, view.sim)
@@ -89,7 +96,7 @@ func _ready() -> void:
 
 
 func _begin() -> void:
-	hud.banner("VÔ TẬN" if current == 0 else "MÀN %d" % current)
+	hud.banner("VÔ TẬN" if current == 0 else String(Campaign.MISSIONS[Campaign.mission(current)][0]).to_upper())
 	if current > 0:
 		_note(sim.data.tip)
 
@@ -106,7 +113,7 @@ func _tell(id: String) -> void:
 		return
 	story = StoryView.new()
 	add_child(story)
-	story.start(lines, GameData.chapter(maxi(1, current)))
+	story.start(lines, 0, Campaign.REGIONS[Campaign.region(maxi(1, current))].bg)
 	await story.finished
 	story = null
 
@@ -157,11 +164,19 @@ func _process(delta: float) -> void:
 			_flush()
 	view.tick(delta, clampf(_acc / Sim.DT, 0.0, 1.0), running)
 	var at := view.camera.unproject_position(view.an.position)
+	duty_marks()
 	hud.shy = move_toward(hud.shy, 1.0 if at.distance_to(hud.slam_at) < 210.0 else 0.0, delta * 5.0)
 	hud.update(delta)
 	if _bot and not _shots.is_empty() and sim.tick * Sim.DT >= _shots[0]:
 		_shot("%05.1f" % _shots[0])
 		_shots.remove_at(0)
+
+
+## Thanh mau noi tren dau lo, xe va trai.
+func duty_marks() -> void:
+	hud.marks.clear()
+	for o in sim.things:
+		hud.marks.append([view.camera.unproject_position(view.spot(o.at, 2.9 if o.kind == "camp" else 2.4)), clampf(o.hp / o.max_hp, 0.0, 1.0), o.kind != "camp"])
 
 
 ## Chia deu quang ngon tay vua di cho tung nhip cua luat. Man hinh va luat khong chay cung nhip,
@@ -223,9 +238,16 @@ func _flush() -> void:
 				_buzz(90)
 			"wave":
 				if hud.guide <= 0.0 and sim.wave > 0:
-					hud.banner("ĐỢT %d" % (sim.wave + 1))
+					hud.banner("ĐỢT %d" % (sim.wave + 1) + ("" if _land == "" else "\n" + _land))
+					_land = ""
 					Sfx.play("wave")
 					Sfx.music("battle")
+			"harmed":
+				_buzz(20)
+			"leak":
+				_buzz(60)
+			"moved":
+				_land = String(Campaign.REGIONS[ev.region].name).to_upper()
 			"spawn":
 				if ev.foe.boss:
 					hud.banner("TRÙM: " + String(view.sim.enemy_types[ev.foe.type].name).to_upper(), UiKit.RED)
@@ -384,22 +406,33 @@ func _finish() -> void:
 			UiKit.center(UiKit.label("KỶ LỤC MỚI!" if sim.wave + 1 > best else "Kỷ lục: đợt %d" % best, 44, UiKit.TEAL if sim.wave + 1 > best else UiKit.MUTED, true))]
 		buttons.append(["Chơi lại", restart, true, "restart"])
 	var first := current > 0 and won and Progress.war_stars(current) == 0
+	var level: int = Meta.road()[0]
+	var had := Meta.relics()
+	var plus := Meta.after(sim, current, won, got)
 	Progress.war_record(current, got if current > 0 else sim.wave + 1, pay)
-	if not first or current % 5 != 0:    # man mo khoa thi bot mot dong cho vua man hinh
-		body.append(UiKit.center(UiKit.label("Hạ %d tên trong %d giây" % [sim.kills, sim.tick / 60], 38, UiKit.MUTED)))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(UiKit.icon("icon_iron", 64))
-	row.add_child(UiKit.label("+%d Sắt" % pay, 48, UiKit.AMBER, true))
+	row.add_theme_constant_override("separation", 12)
+	for o: Array in [["icon_iron", pay], ["relic/gem", plus.gems], ["relic/trophy", plus.xp]]:
+		if o[1] > 0:
+			row.add_child(UiKit.icon(o[0], 64))
+			row.add_child(UiKit.label("+%d  " % o[1], 48, UiKit.AMBER, true))
 	body.append(row)
+	var news := []                       # moi mo khoa: [hinh, chu]
+	for id: String in Meta.fresh(had):
+		news.append(["relic/" + id, Meta.RELICS[id][0]])
 	for id: String in Campaign.WEAPONS:
 		if first and Campaign.WEAPONS[id].from == current:
-			body.append(UiKit.center(UiKit.label("Búa mới trong xưởng: %s!" % Campaign.WEAPONS[id].name, 40, UiKit.TEAL, true)))
+			news.append(["arm_" + id, Campaign.WEAPONS[id].name])
 	if first and current == Campaign.ENDLESS_FROM:
-		body.append(UiKit.center(UiKit.label("Mở chế độ Vô tận ở sảnh!", 40, UiKit.TEAL, true)))
+		news.append(["relic/trophy", "Vô tận"])
+	if Meta.road()[0] > level:
+		news.append(["relic/chest", "Quà cấp %d" % Meta.road()[0]])
+	if not news.is_empty():
+		body.append(_news(news))
 	if won and _bot == null:
 		await _tell("after_%d" % current)
-	hud.modal("THẮNG RỒI!" if won else "HẾT TIM RỒI" if current > 0 else "KẾT THÚC", UiKit.AMBER if won or current == 0 else UiKit.RED, body, buttons, "bg_win" if won else "bg_lose")
+	hud.modal("THẮNG RỒI!" if won else _why() if current > 0 else "KẾT THÚC", UiKit.AMBER if won or current == 0 else UiKit.RED, body, buttons, "bg_win" if won else "bg_lose")
 	var bar := HBoxContainer.new()       # nut phu nam chung mot hang cho gon
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	bar.add_theme_constant_override("separation", 30)
@@ -420,6 +453,30 @@ func _finish() -> void:
 		await _shot("ket_thuc")
 		print("xong: ", "thang" if won else "thua")
 		get_tree().quit()
+
+
+## Mot hang nho nhung thu vua mo khoa, de bang ket qua khong dai qua man hinh.
+func _news(list: Array) -> Control:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	for o: Array in list:
+		var c := VBoxContainer.new()
+		c.add_theme_constant_override("separation", 2)
+		var pic := UiKit.slot(o[0], 132)
+		pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		c.add_child(pic)
+		var t := UiKit.center(UiKit.label(o[1], 30, UiKit.TEAL, true))
+		t.custom_minimum_size.x = minf(190.0, 740.0 / list.size())
+		c.add_child(t)
+		row.add_child(c)
+	return row
+
+
+func _why() -> String:
+	if sim.hearts > 0:
+		return "ĐỂ LỌT NHIỀU QUÁ" if sim.mission.type == "line" else "XE HỎNG RỒI" if sim.mission.type == "cart" else "KHÔNG GIỮ ĐƯỢC"
+	return "HẾT TIM RỒI"
 
 
 func _bot_card() -> void:

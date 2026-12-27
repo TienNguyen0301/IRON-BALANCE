@@ -5,6 +5,26 @@ extends RefCounted
 const COUNT := 30
 const ENDLESS_FROM := 5                  ## qua man nay thi mo vo tan
 const BOSSES := ["captain", "bronze", "warden", "shatter", "overseer", "fortress"]
+## Sau vung dat, moi vung nam man. `like`: man lay lam san cho vo tan.
+const REGIONS := [
+	{"name": "Sân Cổng", "text": "Sân đá có tường, học quay búa", "bg": "bg_chapter_1", "like": 2, "tone": Color(0.55, 0.78, 0.42)},
+	{"name": "Cầu Vực", "text": "Không tay vịn: hất địch xuống vực", "bg": "bg_chapter_2", "like": 7, "tone": Color(0.45, 0.66, 0.92)},
+	{"name": "Đèo Băng", "text": "Sàn trơn, cột băng làm đông cả đám", "bg": "bg_region_ice", "like": 11, "tone": Color(0.60, 0.92, 1.0)},
+	{"name": "Mỏ Pha Lê", "text": "Nấm nảy như bi, pha lê nổ dây chuyền", "bg": "bg_region_crystal", "like": 18, "tone": Color(0.78, 0.52, 1.0)},
+	{"name": "Xưởng Máy", "text": "Băng chuyền, máy dập, lưỡi cưa", "bg": "bg_chapter_3", "like": 22, "tone": Color(1.0, 0.72, 0.28)},
+	{"name": "Lòng Lò", "text": "Hồ dung nham và trùm cuối", "bg": "bg_region_lava", "like": 26, "tone": Color(1.0, 0.42, 0.22)},
+]
+## Kieu nhiem vu: [ten, viec phai lam]
+const MISSIONS := {
+	"wipe": ["Quét sạch", "Hạ hết từng đợt lính"],
+	"core": ["Bảo vệ", "Đừng để lính đập hỏng"],
+	"camps": ["Phá trại", "Đập nát mọi lều trại"],
+	"fall": ["Hất xuống vực", "Hất đủ số lính rơi khỏi sàn"],
+	"cart": ["Hộ tống", "Đưa xe tới tận cổng"],
+	"survive": ["Cầm cự", "Sống tới khi hết giờ"],
+	"line": ["Chặn đường", "Không để lính chạy lọt vạch đỏ"],
+	"boss": ["Đấu trùm", "Hạ trùm của vùng"],
+}
 const UPGRADES := {
 	"power": {"name": "Búa nặng", "text": "Đập đau hơn 8% mỗi cấp", "icon": "gear", "prices": [120, 200, 320, 480, 700]},
 	"len":   {"name": "Xích dài", "text": "Xích dài hơn 5% mỗi cấp", "icon": "chain", "prices": [120, 220, 360, 540]},
@@ -49,10 +69,19 @@ static func level(n: int) -> Dictionary:
 	d.merge(l, true)
 	var w := []
 	for i in l.waves.size():
-		w.append({"groups": groups(l.waves[i]), "barrels": l.barrels[i]})
+		w.append({"groups": groups(l.waves[i]), "barrels": l.barrels[i], "camps": l.camps[i] if l.has("camps") else []})
 	d.waves = w
 	d.id = n
 	return d
+
+
+static func region(n: int) -> int:
+	return clampi((n - 1) / 5, 0, REGIONS.size() - 1)
+
+
+## Kieu nhiem vu de hien cho nguoi choi (man trum tinh la dau trum).
+static func mission(n: int) -> String:
+	return "boss" if n % 5 == 0 else String(levels()[n - 1].get("mission", {"type": "wipe"}).type)
 
 
 ## Cac loai linh va trum co trong man, theo thu tu gap.
@@ -62,6 +91,9 @@ static func cast(n: int) -> Array[String]:
 		for g: Dictionary in groups(w):
 			if g.type not in out:
 				out.append(g.type)
+	for id: String in levels()[n - 1].get("mission", {}).get("call", []):
+		if id not in out:
+			out.append(id)
 	return out
 
 
@@ -70,7 +102,15 @@ static func endless() -> Dictionary:
 	d.id = 0
 	d.endless = _endless_wave
 	d.waves = [_endless_wave(0)]
-	d.traps = []
+	var day := int(Time.get_unix_time_from_system() / 86400.0)
+	d.lands = func(i: int) -> Dictionary:      # moi ngay bat dau o mot vung khac, qua moi trum lai sang vung ke
+		var r := (day + i) % REGIONS.size()
+		var l: Dictionary = levels()[REGIONS[r].like - 1]
+		return {"land": l.get("land", {}), "traps": l.get("traps", []), "region": r}
+	var first: Dictionary = d.lands.call(0)
+	d.land = first.land
+	d.traps = first.traps
+	d.region = first.region
 	return d
 
 
@@ -139,6 +179,10 @@ static func goal(sim: RefCounted) -> Array:
 	match String(g.type):
 		"combo": return [sim.best_combo >= v, "%s (cao nhất %d)" % [g.text, sim.best_combo]]
 		"time": return [sim.tick / 60 <= v, "%s (%d giây)" % [g.text, sim.tick / 60]]
+		"core":
+			var hp := roundi(sim.ward().hp / sim.ward().max_hp * 100.0) if sim.ward() else 0
+			return [hp >= v, "%s (còn %d%%)" % [g.text, hp]]
+		"leak": return [sim.leaked <= v, "%s (lọt %d)" % [g.text, sim.leaked]]
 		"hurt": return [sim.hurts <= v, "%s (trúng %d)" % [g.text, sim.hurts]]
 	var n := int(sim.tally.get(g.type, 0))
 	return [n >= v, "%s (được %d)" % [g.text, n]]
