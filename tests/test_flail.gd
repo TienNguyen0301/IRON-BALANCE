@@ -40,6 +40,9 @@ func _run() -> void:
 		_physics()
 		_lands()
 		_meta(p)
+		_trade(p)
+		_skills(p)
+		_modes(p)
 		_campaign(p)
 	if part == "" or part.begins_with("levels"):
 		var span := part.get_slice(":", 1).split("-") if ":" in part else PackedStringArray(["1", "30"])
@@ -510,6 +513,149 @@ func _meta(p: Node) -> void:
 	p.war = {"stars": {}, "up": {}, "weapon": "hammer", "best": 0, "seen": []}; p.iron = 0
 
 
+## Kho bau, nhan vat, ren bua, hang vang, che do Kho va danh tiep.
+func _trade(p: Node) -> void:
+	var Meta: GDScript = load("res://game/flail/meta.gd"); var Shop: GDScript = load("res://game/flail/shop.gd"); var Crew: GDScript = Meta.Crew
+	var blank := func() -> void: p.war = {"stars": {}, "up": {}, "weapon": "hammer", "best": 0, "seen": []}; p.iron = 0; Meta.w()
+	blank.call()
+	# gia: goi to phai loi hon, goi ghep phai re hon mua le
+	var rate := 9999.0
+	for i in range(1, 7):
+		var d: Dictionary = Shop.PACKS["gem_%d" % i]; var r: float = float(d.price) / d.what.gems
+		ok(r < rate, "goi Pha Le %d loi hon goi nho hon" % i); rate = r
+	for sku: String in Shop.PACKS:
+		var d: Dictionary = Shop.PACKS[sku]
+		ok(ResourceLoader.exists("res://assets/ui/%s.png" % d.pic) and String(Meta.describe(d.what)) != "", "goi %s co hinh va mo ta" % sku)
+		for k: String in d.what: ok(ResourceLoader.exists("res://assets/ui/%s.png" % Meta.picture(k, d.what[k])), "hinh mon %s" % k)
+		if d.get("once", false) and sku != "gold": ok(Shop.worth(sku) > d.price * 1.25, "goi %s re hon mua le (%d / %d)" % [sku, d.price, Shop.worth(sku)])
+	ok(Shop.money(1234567) == "1.234.567đ" and Shop.money(900) == "900đ" and Shop.money(22000) == "22.000đ", "viet so tien")
+	# mua
+	ok(Shop.buy("starter").is_empty() and Shop.star_offer() == "", "chua qua man 3 thi chua ban goi khoi dau")
+	ok(Shop.buy("gem_1") == {"gems": 120} and Meta.gems() == 120 and Shop.buy("gem_1") == {"gems": 60} and Meta.gems() == 180, "lan dau gap doi, lan sau thuong")
+	p.war.stars = {"3": 1}
+	ok(Shop.star_offer() == "starter" and not Shop.buy("starter").is_empty() and p.iron == 400 and Crew.cores() == 4 and Crew.outfit() == "dawn", "goi khoi dau giao du do")
+	ok(Shop.buy("starter").is_empty() and Meta.gems() == 260, "goi mot lan khong mua lai duoc")
+	# don tra roi ma chua giao: mo game lai thi giao dung mot lan
+	var o: Dictionary = Shop.open_order("gem_2"); ok(Shop.settle(o.id).is_empty() and Meta.gems() == 260, "chua tra thi khong giao")
+	o.state = "paid"
+	var copy: Dictionary = JSON.parse_string(JSON.stringify(p.to_dict())); blank.call(); p.war.merge({"orders": [], "outfits": [], "card": {}}, true)
+	for k: String in Meta.FRESH: p.war[k] = Meta.FRESH[k]
+	ok(p.load_from(copy) and Meta.gems() == 260 and Shop.resume() == 1 and Meta.gems() == 560 and Shop.resume() == 0 and Meta.gems() == 560, "don do dang duoc giao dung mot lan")
+	# gioi han
+	Shop.set_cap(200000); var spent: int = Shop.month_spent()
+	ok(spent == 22000 * 2 + 29000 + 49000 and Shop.refuse("gem_3") != "" and Shop.buy("gem_3").is_empty() and Shop.refuse("gem_1") == "", "gioi han nap moi thang")
+	Shop.set_cap(0)
+	# the thang
+	var had: int = Meta.gems(); Shop.buy("card")
+	ok(Meta.gems() == had + 80 and Shop.card_left() == 30 and Shop.card_due() == 1 and Shop.card_claim() == {"gems": 15} and Shop.card_claim().is_empty(), "the thang: nhan ngay va moi ngay mot lan")
+	p.war.card.from = Meta.today() - 3; p.war.card.until = Meta.today() + 5
+	ok(Shop.card_due() == 4 and Shop.card_claim().gems == 60, "quen may ngay thi nhan bu")
+	Shop.buy("card"); ok(Shop.card_left() == 36, "gia han cong them ngay")
+	p.war.card = {"from": Meta.today() - 10, "until": Meta.today() - 6}; had = Meta.gems(); Shop.buy("card")
+	ok(Meta.gems() == had + 75 + 80 and Shop.card_left() == 30 and Shop.card_due() == 1, "the cu het han van tra not ngay chua nhan")
+	# hang vang
+	p.war.xp = 400; var at: int = Meta.road()[0]
+	ok(not Meta.gold_claim(1) and Meta.GOLD.size() == Meta.ROAD.size(), "chua mua thi hang vang khoa")
+	Shop.buy("gold"); ok(Meta.has_gold() and Meta.gold_claim(1) and not Meta.gold_claim(1) and not Meta.gold_claim(at + 1) and Shop.refuse("gold") != "", "mua roi thi nhan duoc cac bac da qua")
+	# nhan vat, trang phuc
+	blank.call()
+	ok(Crew.hero() == "an" and not Meta.hero_buy("linh"), "chua co tien thi chua co Linh")
+	p.war.stars = {}; for i in 15: p.war.stars[str(i + 1)] = 3
+	ok(Crew.has_hero("linh") and Shop.refuse("linh") != "", "du 45 sao thi co Linh mien phi, khong moi mua nua")
+	p.war.gems = 420 + 80; ok(Meta.hero_buy("thiet") and Crew.hero() == "thiet" and Meta.outfit_buy("forest") and Meta.gems() == 0 and not Meta.outfit_buy("royal"), "mua nhan vat va ao bang Pha Le")
+	var kit: Dictionary = Campaign.kit(); ok(kit.hearts == 2 and kit.burst == 1 and is_equal_approx(kit.fast, 0.94), "Thiet them 2 tim")
+	p.war.hero = "linh"; kit = Campaign.kit(); ok(kit.hearts == -1 and is_equal_approx(kit.len, 1.12), "Linh xich dai, it tim hon")
+	var s := field(); s.kit = {"slam_frost": 1}; var f := put(s, "siege", Vector2(1.5, 0)); f.hp = 900.0; s.fury = 1.0; s.slam()
+	ok(f.frost > 2.0 and s.tally.freeze == 1, "Linh nen thi dong bang")
+	# ren
+	p.war.hero = "an"; p.iron = 80; p.war.bag = {}
+	ok(not Crew.forge("hammer"), "thieu Loi ren thi khong ren duoc"); p.war.bag = {"core": 1}
+	ok(Crew.forge("hammer") and p.iron == 0 and Crew.cores() == 0 and is_equal_approx(Campaign.kit().power, 1.03), "ren cap 1 manh them 3%")
+	p.war.forge.hammer = 10; ok(Crew.forge_price("hammer").is_empty() and is_equal_approx(Campaign.kit().power, 1.3) and is_equal_approx(Campaign.kit().head, 1.12), "ren toi da")
+	# che do Kho
+	blank.call(); ok(not Campaign.hard_open(0), "chua ha trum thi chua co Kho"); p.war.stars = {"5": 1}; ok(Campaign.hard_open(0), "ha trum thi mo Kho")
+	s = Sim.new(data, 1); s.kills = 9; var got: Dictionary = Meta.after(s, 1, true, 3, true); p.war_record(1, 3, 50, true)
+	ok(got.core == 2 and got.gems == 5 and p.war_stars(1, true) == 3 and p.war_stars(1) == 0 and Meta.after(s, 1, true, 3, true).core == 0, "sao Kho dem rieng, thuong mot lan")
+	ok(is_equal_approx(Campaign.level(3, true).tough, Campaign.level(3).tough * Campaign.HARD.tough), "Kho thi linh trau hon")
+	# ruong vang: rương thu 6 chac chan co vet bua
+	for turn in 4:
+		p.war.dry = 0; p.war.skins = []; p.war.gems = 45 * 6; var hit := false
+		for i in 6: hit = Meta.chest_open("chest_gold").has("skin") or hit
+		ok(hit, "sau ruong vang the nao cung co vet bua")
+	# danh tiep
+	for n: int in [2, 3, 29]:
+		s = Sim.new(Campaign.level(n), 1)
+		for i in 60 * 90:
+			if s.over(): break
+			s.step()
+		ok(s.phase == Sim.Phase.LOST, "dung im thi thua man %d" % n); s.rise()
+		ok(s.phase == Sim.Phase.PLAY and s.hearts >= 3 and (s.ward() == null or s.ward().hp >= s.ward().max_hp * 0.5), "danh tiep duoc man %d" % n)
+		for i in 120: s.step()
+		ok(s.phase != Sim.Phase.LOST, "danh tiep xong khong thua ngay man %d" % n)
+	blank.call()
+
+
+func _skills(p: Node) -> void:
+	var Meta: GDScript = load("res://game/flail/meta.gd"); var Crew: GDScript = Meta.Crew
+	p.war = {"stars": {}, "up": {}, "weapon": "hammer", "best": 0, "seen": []}; Meta.w()
+	ok(Crew.tiers("an") == 0 and not Crew.choose("an", 0, 0) and Crew.train("an", 70) == 1 and Crew.unspent("an") == 1, "choi du thi mo bac ky nang")
+	ok(Crew.choose("an", 0, 1) and Campaign.kit().hearts == 1 and Crew.choose("an", 0, 0) and Campaign.kit().relics == ["spring"] and Campaign.kit().hearts == 0, "doi nhanh ky nang")
+	for id: String in Crew.SKILLS:
+		for tier: Array in Crew.SKILLS[id]:
+			for o: Array in tier:
+				ok(ResourceLoader.exists("res://assets/ui/%s.png" % o[2]), "hinh ky nang %s" % o[0])
+				var k: Dictionary = {"head": 1.0}; for x: String in o[3]: Crew._add(k, x, o[3][x])
+				var s := Bot.play(Campaign.level(7), "good", 1, k); ok(s.over(), "ky nang %s choi het man" % o[0])
+	# Vong gio
+	var s := field(); s.kit = {"gale": 1}; var f := put(s, "foot", Vector2(3.2, 0)); f.hp = 500.0; f.max_hp = 500.0
+	s.balls[0].vel = Vector2(0, 20); s._spun = TAU * 4.0; s._gale(); ok(f.vel.x > 3.0 and s._spun == 0.0, "vong gio day linh ra")
+	# Lay lai suc, Bao tuyet
+	s = field(); s.kit = {"mend_slam": 1, "wide_slam": 1}; s.hearts = 2; f = put(s, "foot", Vector2(5.6, 0)); s.fury = 1.0; s.slam()
+	ok(s.hearts == 3 and f.hp < f.max_hp, "nen hoi tim va nen rong hon")
+	# Bang vo
+	s = field(); s.kit = {"shatter": 1}; f = put(s, "foot", Vector2(3, 0)); var g := put(s, "siege", Vector2(4, 0)); f.frost = 2.0; s._damage(f, 9999.0, Vector2.ZERO, 0.0)
+	ok(g.frost > 1.0 and g.hp < g.max_hp, "bang vo lan sang ten ben canh")
+	# Con loc
+	s = field(); s.kit = {"whirl": 1}; s.fury = 1.0; s.slam(); for i in 120: s.step()
+	ok(s.balls[0].vel.length() > Sim.SMASH, "con loc: khong cam tay bua van quay (%.1f)" % s.balls[0].vel.length())
+	# Phan don, Khong guc
+	s = field(); s.kit = {"burst": 2, "revive": 1}; s.hearts = 1; f = put(s, "foot", Vector2(1, 0)); s._hurt_an(f)
+	ok(s.phase == Sim.Phase.PLAY and s.hearts == 2 and s.fury >= 0.5 and s.kit.revive == 0, "khong guc thi dung day mot lan")
+
+
+func _modes(p: Node) -> void:
+	var Meta: GDScript = load("res://game/flail/meta.gd"); var Modes: GDScript = load("res://game/flail/modes.gd")
+	p.war = {"stars": {}, "up": {}, "weapon": "hammer", "best": 0, "seen": []}; p.iron = 0; Meta.w()
+	ok(not Modes.daily_open() and not Modes.hunt_open(), "nguoi moi chua co che do phu")
+	for i in 30: p.war.stars[str(i + 1)] = 2
+	var seen := {}
+	for d in 72:
+		var t: Array = Modes.daily(d); seen[t[0]] = true; seen[t[1]] = true
+	ok(seen.size() == Modes.TWISTS.size() + Modes.GROUNDS.size(), "du moi luat va moi san deu toi luot")
+	for d in Modes.TWISTS.size():
+		var wins := 0; var line := ""
+		for k in 3:
+			var kit := gear(20); Modes.daily_kit(kit, d + 40)
+			var s := Bot.play(Modes.daily_data(d + 40), "good", k, kit); wins += int(s.won()); line += " %ds/%d tim" % [s.tick / 60, s.hearts]
+			ok(s.over(), "thu thach khong bi ket")
+		print("thu thach %s san %d: %d/3%s" % [Modes.daily(d + 40)[0], Modes.daily(d + 40)[1], wins, line])
+		ok(wins >= 1, "thu thach %s thang duoc" % Modes.daily(d + 40)[0])
+	var regions := []
+	for k in 3:
+		var kit := gear(22); var s := Sim.new(Modes.hunt_data(), k, kit); regions = [0]
+		while not s.over() and s.tick < 60 * 600:
+			Bot.act(s, "good"); s.step()
+			for ev: Dictionary in s.events: if ev.name == "moved": regions.append(ev.region)
+		print("san trum: %d/6 trum, %d giay, thang %s" % [s.wave + int(s.won()), s.tick / 60, s.won()])
+		ok(s.over() and regions == range(regions.size()), "moi trum mot san")
+	var s := Sim.new(Modes.hunt_data(), 1); s.wave = 3; var got: Dictionary = Modes.finish("hunt", s)
+	ok(got.what == {"iron": 180, "gems": 12, "core": 3} and Modes.finish("hunt", s).what.is_empty() and Meta.gems() == 12, "san trum: moi trum thuong mot lan trong tuan")
+	s.wave = 5; s.phase = Sim.Phase.WON; s.tick = 60 * 200; ok(Modes.finish("hunt", s).what.gems == 12 and Modes.hunt_log().best == 200 and Meta.feat_have("hunt") == 6, "ha du sau thi ghi ky luc")
+	ok(Modes.finish("daily", s).what == Modes.DAILY_PAY and Modes.finish("daily", s).what.is_empty() and Modes.daily_done(), "thu thach ngay thuong mot lan")
+	var best: int = p.war.best; Meta.after(s, -1, true, 0, false, 6); ok(p.war.best == best and int(p.war.stats.boss) == 6 and Meta.Crew.skill_xp("an") == 50, "che do phu cong so do, khong dung ky luc vo tan")
+	p.war = {"stars": {}, "up": {}, "weapon": "hammer", "best": 0, "seen": []}; p.iron = 0
+
+
 # --- choi that bang ngon tay
 func touch(at: Vector2, down: bool) -> void:
 	var e := InputEventScreenTouch.new()
@@ -622,7 +768,12 @@ func _hands(p: Node) -> void:
 		Bot.act(g.sim, "good"); await process_frame
 	g.sim.hearts = 1; g.sim.safe = 0.0; g.sim._hurt_an(null); g._flush()
 	await create_timer(1.6).timeout
-	ok(p.war.best == 1 and g.hud._modal != null, "vo tan ghi ky luc")
+	ok(int(p.war.best) == 0 and g.hud._modal != null, "thua thi hoi danh tiep truoc khi tinh ket qua")
+	p.war.gems = 20; g._rise()
+	ok(int(p.war.gems) == 5 and g.sim.phase == g.Sim.Phase.PLAY and g.hud._modal == null, "tra 15 Pha Le thi danh tiep")
+	g._resume = 0.0; g.sim.hearts = 1; g.sim.safe = 0.0; g.sim._hurt_an(null); g._flush()
+	await create_timer(1.6).timeout
+	ok(p.war.best == 1 and g.hud._modal != null, "vo tan ghi ky luc, khong hoi lan hai")
 	flail.current = 1
 
 
@@ -640,11 +791,11 @@ func _menu(p: Node) -> void:
 	change_scene_to_file("res://game/menu/menu.tscn")
 	for i in 4: await process_frame
 	var m: Node = current_scene
-	for id: String in ["map", "chapter", "workshop", "settings", "market", "road", "quests", "relics", "home"]:
+	for id: String in ["map", "chapter", "workshop", "settings", "market", "road", "quests", "relics", "treasury", "crew", "modes", "home"]:
 		m.show_screen(id)
 		for i in 2: await process_frame
 		ok(m.screen == id and m._root.get_child_count() > 1, "mo man hinh " + id)
-	ok((m._root.find_child("Endless", true, false) as Button).disabled, "nguoi moi chua vao duoc vo tan")
+	ok((m._root.find_child("Modes", true, false) as Button).disabled, "nguoi moi chua vao duoc cac che do")
 	m.show_screen("workshop")
 	for i in 2: await process_frame
 	ok((m._root.find_child("Arm_mace", true, false) as Button).disabled, "bua moi con khoa")
@@ -672,6 +823,29 @@ func _menu(p: Node) -> void:
 	(m._root.find_child("Deal_0", true, false) as Button).pressed.emit()
 	for i in 2: await process_frame
 	ok(m._pop != null and (m._root.find_child("Deal_0", true, false) as Button).disabled, "lay qua moi ngay o cho")
+	# mua mot goi, xem thu roi mac ao, chon ky nang
+	var had := int(p.war.gems)
+	m.show_screen("treasury")
+	for i in 2: await process_frame
+	(m._root.find_child("Pack_gem_1", true, false) as Button).pressed.emit()
+	ok(m._pop != null and int(p.war.gems) == had, "bam gia thi hoi lai truoc, chua giao gi")
+	(m._pop.find_child("Buy_now", true, false) as Button).pressed.emit()
+	for i in 2: await process_frame
+	ok(int(p.war.gems) == had + 120 and p.war.orders.size() == 1 and m._pop != null, "xac nhan roi moi giao")
+	m.vault.history(); ok(m._pop.find_child("Cap_200000", true, false) != null, "bang lich su nap")
+	p.war.skill_xp = {"an": 60}; m.show_screen("crew")
+	for i in 2: await process_frame
+	(m._root.find_child("Wear_forest", true, false) as Button).pressed.emit()
+	for i in 2: await process_frame
+	ok(p.war.outfit == "forest" and int(p.war.gems) == had + 40, "mua ao bang Pha Le")
+	(m._root.find_child("Skill_0_0", true, false) as Button).pressed.emit()
+	for i in 2: await process_frame
+	ok(int(p.war.skills.an_0) == 0 and (m._root.find_child("Skill_1_0", true, false) as Button).disabled, "chon ky nang bac 1, bac 2 con khoa")
+	(m._root.find_child("Hero_linh", true, false) as Button).pressed.emit()
+	for i in 2: await process_frame
+	(m._root.find_child("Hero_go", true, false) as Button).pressed.emit()
+	for i in 2: await process_frame
+	ok(m._pop != null and p.war.hero == "an", "thieu Pha Le thi bao thieu, khong giao")
 	m.show_screen("home")
 	p.iron = 100; m._open_level(1)
 	var take := m._pop.find_child("Take_potion", true, false) as Button

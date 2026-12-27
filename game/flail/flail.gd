@@ -6,6 +6,7 @@ const View := preload("res://game/flail/flail_view.gd")
 const Hud := preload("res://game/flail/flail_hud.gd")
 const Campaign := preload("res://game/flail/campaign.gd")
 const Meta := preload("res://game/flail/meta.gd")
+const Modes := preload("res://game/flail/modes.gd")
 const SELF := "res://game/flail/flail.tscn"
 const MENU := "res://game/menu/menu.tscn"
 const REACH := 1.35                      ## An di xa hon ngon tay chung nay lan, de vong tay nho cung du
@@ -28,6 +29,8 @@ const FIRST := {
 }
 
 static var current := 1                  ## 0 = vo tan
+static var mode := ""                    ## "daily" thu thach ngay, "hunt" san trum; rong = chien dich hoac vo tan
+static var hard := false                 ## che do Kho, chi cho chien dich
 static var take: Array = []              ## do dung mot lan da chon o bang truoc tran
 
 var story: StoryView
@@ -47,6 +50,7 @@ var _paused := false
 var _resume := 0.0
 var _cards_in := 0.0
 var _ended := false
+var _risen := false                      ## da tra Pha Le de danh tiep trong tran nay
 var _finger := -1
 var _scale := Vector2.ONE
 var _land := ""                          ## vung vua sang, cho hien cung so dot
@@ -70,9 +74,14 @@ func _ready() -> void:
 	take = []
 	if demo:
 		gear.merge(Campaign.WEAPONS[arm], true)
-	sim = Sim.new(Campaign.level(current) if current > 0 else Campaign.endless(), 0 if demo else randi() % 1000, gear)
+	if mode == "daily":
+		Modes.daily_kit(gear)
+	var field: Dictionary = Campaign.level(current, hard) if current > 0 else Modes.daily_data() if mode == "daily" else Modes.hunt_data() if mode == "hunt" else Campaign.endless()
+	sim = Sim.new(field, 0 if demo else randi() % 1000, gear)
 	view = View.new()
 	view.tones = Meta.tones()
+	view.hero = Meta.Crew.hero()
+	view.outfit = Meta.Crew.outfit()
 	add_child(view)
 	get_viewport().scaling_3d_scale = _sharp
 	view.open(sim, Campaign.region(current) if current > 0 else int(sim.data.region), arm)
@@ -96,7 +105,12 @@ func _ready() -> void:
 
 
 func _begin() -> void:
-	hud.banner("VÔ TẬN" if current == 0 else String(Campaign.MISSIONS[Campaign.mission(current)][0]).to_upper())
+	if mode != "":
+		var twist: Array = Modes.TWISTS[Modes.daily()[0]]
+		hud.banner("SĂN TRÙM" if mode == "hunt" else "THỬ THÁCH NGÀY\n" + String(twist[0]).to_upper())
+		_note("Sáu trùm liên tiếp. Giữ tim cho trùm cuối!" if mode == "hunt" else twist[1] + ".", 5.0)
+		return
+	hud.banner("VÔ TẬN" if current == 0 else String(Campaign.MISSIONS[Campaign.mission(current)][0]).to_upper() + ("\nCHẾ ĐỘ KHÓ" if hard else ""))
 	if current > 0:
 		_note(sim.data.tip)
 
@@ -364,8 +378,13 @@ func restart() -> void:
 
 
 func _to_menu() -> void:
-	Progress.open_screen = "chapter" if current > 0 else "home"
+	Progress.open_screen = "chapter" if current > 0 else "modes"
 	get_tree().change_scene_to_file(MENU)
+
+
+## Con man ke de danh khong; o che do Kho thi vung ke phai mo Kho roi.
+func _has_next() -> bool:
+	return current > 0 and current < Campaign.COUNT and (not hard or Campaign.hard_open(Campaign.region(current + 1)))
 
 
 func _next() -> void:
@@ -382,22 +401,70 @@ func _finish() -> void:
 	_ended = true
 	var won := sim.phase == Sim.Phase.WON
 	await get_tree().create_timer(1.1).timeout
+	if not won and _can_rise():
+		_offer_rise()
+		return
+	_result(won)
+
+
+## Thua tu man 4 tro di thi duoc danh tiep mot lan, tra bang Pha Le.
+func _can_rise() -> bool:
+	return not _risen and _bot == null and mode == "" and (current == 0 or current >= 4)
+
+
+func _offer_rise() -> void:
+	var have := Meta.gems()
+	var body: Array[Control] = [
+		UiKit.center(UiKit.label("Đang ở đợt %d trên %d" % [sim.wave + 1, sim.wave_count()] if current > 0 else "Đang ở đợt %d" % (sim.wave + 1), 46, UiKit.BONE, true)),
+		UiKit.center(UiKit.label("Đứng dậy với 3 tim, đẩy lùi cả đám rồi đánh tiếp ngay tại đây." if sim.ward() == null else "Đứng dậy với 3 tim, thứ phải giữ được vá lại một nửa.", 38)),
+		UiKit.center(UiKit.label("Bạn có %d Pha Lê" % have, 36, UiKit.TEAL if have >= Meta.RISE_COST else UiKit.RED, true))]
+	var buttons := []
+	if have >= Meta.RISE_COST:
+		buttons.append(["Đứng dậy: %d Pha Lê" % Meta.RISE_COST, _rise, true, "play"])
+	else:
+		body.append(UiKit.center(UiKit.label("Đứng dậy cần %d Pha Lê. Làm nhiệm vụ ngày để kiếm thêm." % Meta.RISE_COST, 34, UiKit.MUTED)))
+	buttons.append(["Thôi, kết thúc", _result.bind(false), have < Meta.RISE_COST, "close"])
+	hud.modal("ĐÁNH TIẾP?", UiKit.AMBER, body, buttons)
+
+
+func _rise() -> void:
+	if _risen or not Meta.pay("gems", Meta.RISE_COST):
+		return
+	_risen = true
+	Progress.save()
+	_ended = false
+	hud.close_modal()
+	sim.rise()
+	view.mend()
+	_flush()
+	Sfx.music("boss" if sim.foes.any(func(f: Sim.Foe) -> bool: return f.boss) else "battle")
+	_resume = 1.5
+
+
+func _result(won: bool) -> void:
 	Sfx.play("win" if won else "lose")
 	var got := Campaign.stars(sim) if current > 0 else 0
 	var pay := sim.iron + (0 if won else sim.kills / 4)      # thua cung co chut Sat de nang cap
 	var body: Array[Control] = []
 	var buttons := []
+	var extra := {"what": {}}
 	if current > 0:
 		var goal := Campaign.goal(sim)
-		pay += Campaign.reward(current, Progress.war_stars(current), got)
+		pay += Campaign.reward(current, Progress.war_stars(current, hard), got, hard)
 		body = [
-			BattleHud.goal_row("Thắng màn %d" % current if won else "Tới đợt %d trên %d" % [sim.wave + 1, sim.wave_count()], won),
+			BattleHud.goal_row("Thắng màn %d%s" % [current, " Khó" if hard else ""] if won else "Tới đợt %d trên %d" % [sim.wave + 1, sim.wave_count()], won),
 			BattleHud.goal_row("Còn từ 3 tim (còn %d)" % sim.hearts, won and sim.hearts >= 3),
 			BattleHud.goal_row(goal[1], won and goal[0])]
-		if won and current < Campaign.COUNT:
+		if won and _has_next():
 			buttons.append(["Màn tiếp theo", _next, true, "forward"])
 		else:
 			buttons.append(["Chơi lại", restart, true, "restart"])
+	elif mode != "":
+		extra = Modes.finish(mode, sim)
+		body = [
+			UiKit.center(UiKit.label("Hạ %d trên 6 trùm" % (sim.wave + int(won)) if mode == "hunt" else "Thắng thử thách!" if won else "Tới đợt %d trên %d" % [sim.wave + 1, sim.wave_count()], 62, UiKit.AMBER, true)),
+			UiKit.center(UiKit.label(extra.note, 40, UiKit.TEAL, true))]
+		buttons.append(["Chơi lại", restart, true, "restart"])
 	else:
 		var best := int(Progress.war.best)
 		pay += sim.wave * 14
@@ -405,15 +472,24 @@ func _finish() -> void:
 			UiKit.center(UiKit.label("Tới đợt %d" % (sim.wave + 1), 76, UiKit.AMBER, true)),
 			UiKit.center(UiKit.label("KỶ LỤC MỚI!" if sim.wave + 1 > best else "Kỷ lục: đợt %d" % best, 44, UiKit.TEAL if sim.wave + 1 > best else UiKit.MUTED, true))]
 		buttons.append(["Chơi lại", restart, true, "restart"])
-	var first := current > 0 and won and Progress.war_stars(current) == 0
+	var first := current > 0 and won and not hard and Progress.war_stars(current) == 0
 	var level: int = Meta.road()[0]
 	var had := Meta.relics()
-	var plus := Meta.after(sim, current, won, got)
-	Progress.war_record(current, got if current > 0 else sim.wave + 1, pay)
+	var plus := Meta.after(sim, current if mode == "" else -1, won, got, hard, sim.wave + int(won) if mode == "hunt" else 0)
+	var folk := Meta.Crew.HEROES.keys().filter(func(id: String) -> bool: return Meta.Crew.has_hero(id))
+	var dress := Meta.Crew.has_outfit("ember")
+	if mode != "":
+		Progress.iron += pay
+		Progress.save()
+		pay += int(extra.what.get("iron", 0))
+		plus.gems += int(extra.what.get("gems", 0))
+		plus.core += int(extra.what.get("core", 0))
+	else:
+		Progress.war_record(current, got if current > 0 else sim.wave + 1, pay, hard and current > 0)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
-	for o: Array in [["icon_iron", pay], ["relic/gem", plus.gems], ["relic/trophy", plus.xp]]:
+	for o: Array in [["icon_iron", pay], ["relic/gem", plus.gems], ["shop/core", plus.core], ["relic/trophy", plus.xp]]:
 		if o[1] > 0:
 			row.add_child(UiKit.icon(o[0], 64))
 			row.add_child(UiKit.label("+%d  " % o[1], 48, UiKit.AMBER, true))
@@ -424,8 +500,17 @@ func _finish() -> void:
 	for id: String in Campaign.WEAPONS:
 		if first and Campaign.WEAPONS[id].from == current:
 			news.append(["arm_" + id, Campaign.WEAPONS[id].name])
+	for id: String in Meta.Crew.HEROES:
+		if id not in folk and Meta.Crew.has_hero(id):
+			news.append([Meta.picture("hero", id), "Nhân vật " + String(Meta.Crew.HEROES[id].name)])
+	if not dress and Meta.Crew.has_outfit("ember"):
+		news.append(["shop/bundle", "Áo Than hồng"])
+	if first and current % 5 == 0:
+		news.append(["shop/hard", "Chế độ Khó"])
 	if first and current == Campaign.ENDLESS_FROM:
 		news.append(["relic/trophy", "Vô tận"])
+	if plus.tier > 0:
+		news.append(["relic/dust", "Kỹ năng mới"])
 	if Meta.road()[0] > level:
 		news.append(["relic/chest", "Quà cấp %d" % Meta.road()[0]])
 	if not news.is_empty():
@@ -436,8 +521,8 @@ func _finish() -> void:
 	var bar := HBoxContainer.new()       # nut phu nam chung mot hang cho gon
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	bar.add_theme_constant_override("separation", 30)
-	for o: Array in [["restart", "Chơi lại", restart], ["tools", "Xưởng", _forge], ["map" if current > 0 else "home", "Bản đồ" if current > 0 else "Sảnh", _to_menu]]:
-		if o[0] == "restart" and not (won and current < Campaign.COUNT):
+	for o: Array in [["restart", "Chơi lại", restart], ["tools", "Xưởng", _forge], ["map" if current > 0 else "home", "Bản đồ" if current > 0 else "Chế độ", _to_menu]]:
+		if o[0] == "restart" and not (won and _has_next()):
 			continue
 		var c := VBoxContainer.new()
 		var b := UiKit.round_button(o[0], o[2])

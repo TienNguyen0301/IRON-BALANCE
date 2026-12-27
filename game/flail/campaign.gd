@@ -2,7 +2,9 @@ extends RefCounted
 ## Chien dich Bua Xich: 30 man, xuong, bon loai bua, vo tan. Tien trinh nam trong Progress.war.
 ## Khong dat class_name de goi cap nhat chay duoc tren APK dang cai.
 
+const Crew := preload("res://game/flail/crew.gd")
 const COUNT := 30
+const HARD := {"tough": 1.6, "pace": 1.18, "crowd": 1.4}      ## che do Kho: linh trau, nhanh va dong hon chung nay lan (trum thi khong them)
 const ENDLESS_FROM := 5                  ## qua man nay thi mo vo tan
 const BOSSES := ["captain", "bronze", "warden", "shatter", "overseer", "fortress"]
 ## Sau vung dat, moi vung nam man. `like`: man lay lam san cho vo tan.
@@ -62,8 +64,13 @@ static func groups(text: String) -> Array:
 	return out
 
 
+## Che do Kho cua mot vung mo khi da ha trum vung do.
+static func hard_open(r: int) -> bool:
+	return Progress.war_stars(r * 5 + 5) > 0
+
+
 ## Du lieu day du mot man cho flail_sim.
-static func level(n: int) -> Dictionary:
+static func level(n: int, hard := false) -> Dictionary:
 	var d := base()
 	var l: Dictionary = levels()[n - 1]
 	d.merge(l, true)
@@ -72,7 +79,19 @@ static func level(n: int) -> Dictionary:
 		w.append({"groups": groups(l.waves[i]), "barrels": l.barrels[i], "camps": l.camps[i] if l.has("camps") else []})
 	d.waves = w
 	d.id = n
+	if hard:
+		d.tough = float(d.tough) * HARD.tough
+		d.pace = float(d.pace) * HARD.pace
+		crowd(d, HARD.crowd)
 	return d
+
+
+## Them linh cho moi nhom, tru trum.
+static func crowd(d: Dictionary, times: float) -> void:
+	for wave: Dictionary in d.waves:
+		for g: Dictionary in wave.groups:
+			if g.type not in BOSSES:
+				g.n = ceili(int(g.n) * times)
 
 
 static func region(n: int) -> int:
@@ -157,6 +176,7 @@ static func kit() -> Dictionary:
 	var bag := ["area", "ready", "cool", "chain", "damage"]
 	bag.shuffle()
 	k.cards = bag.slice(0, int(up.get("start", 0)))
+	Crew.equip(k, weapon())
 	return k
 
 
@@ -166,9 +186,11 @@ static func weapon() -> String:
 
 
 ## Lan dau: 100 + 25 moi sao them (+6 moi man). Choi lai: 25 + 25 moi sao moi.
-static func reward(n: int, had: int, got: int) -> int:
+static func reward(n: int, had: int, got: int, hard := false) -> int:
 	if got <= 0:
 		return 0
+	if hard:                             # Kho tra gap ruoi
+		return reward(n, had, got) * 3 / 2
 	return 100 + 6 * (n - 1) + 25 * (got - 1) if had == 0 else 25 + 25 * maxi(0, got - had)
 
 

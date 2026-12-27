@@ -1,10 +1,12 @@
 extends RefCounted
-## Moi thu ngoai tran: di vat, nhiem vu ngay, thanh tich, cho, lo trinh thuong. Chi dung tien kiem duoc khi choi.
+## Moi thu ngoai tran: di vat, nhiem vu ngay, thanh tich, cho, lo trinh thuong. Cac goi mua bang tien that nam o shop.gd.
 ## Tien trinh nam trong Progress.war. Khong dat class_name de goi cap nhat chay duoc tren APK dang cai.
 
 const Campaign := preload("res://game/flail/campaign.gd")
+const Crew := preload("res://game/flail/crew.gd")
 
-const FRESH := {"gems": 0, "xp": 0, "worn": [], "skins": [], "skin": "", "bag": {}, "stats": {}, "claimed": [], "day": {}}
+const FRESH := {"gems": 0, "xp": 0, "worn": [], "skins": [], "skin": "", "bag": {}, "stats": {}, "claimed": [], "day": {},
+	"hard": {}, "hero": "an", "heroes": [], "outfit": "", "outfits": [], "forge": {}, "orders": [], "card": {}, "cap": 0, "dry": 0, "skills": {}, "skill_xp": {}, "hunt": {}}
 
 ## Di vat: [ten, tac dung, vung, cach lay]. boss = ha trum cua vung, stars = du 15 sao cua vung.
 const RELICS := {
@@ -50,7 +52,7 @@ const QUESTS := {
 	"waves": ["Vượt 9 đợt lính", "waves", 9, 2],
 }
 const QUEST_PAY := {"iron": 40, "gems": 4, "xp": 40}
-const QUEST_ALL := {"gems": 8, "keg": 1}
+const QUEST_ALL := {"gems": 8, "keg": 1, "core": 1}
 ## Thanh tich ca doi: ma -> [ten, chu, cac moc]
 const FEATS := {
 	"kills": ["Quét sân", "Hạ %d lính", [200, 1000, 4000, 12000]],
@@ -62,6 +64,8 @@ const FEATS := {
 	"boss": ["Thợ săn trùm", "Hạ %d trùm", [3, 12, 40]],
 	"stars": ["Gom sao", "Có %d sao", [15, 45, 90]],
 	"best": ["Bền sức", "Tới đợt %d ở Vô tận", [5, 12, 25]],
+	"daily": ["Thợ thử thách", "Thắng %d thử thách ngày", [3, 15, 50]],
+	"hunt": ["Diệt cả sáu", "Hạ %d trùm trong một lượt Săn trùm", [3, 6]],
 	"relics": ["Nhà sưu tầm", "Có %d di vật", [2, 6, 12]],
 }
 const FEAT_GEMS := [10, 20, 35, 60]
@@ -75,17 +79,27 @@ const ROAD := [
 	{"cards": 4}, {"gems": 18}, {"iron": 260}, {"potion": 4}, {"skin": "gold"},
 ]
 const ROAD_MORE := {"iron": 80, "gems": 6}
+## Hang vang cua lo trinh, mo khi mua Lo trinh vang: cong lai 900 Pha Le, 24 Loi ren va do nang cap.
+const GOLD := [
+	{"gems": 40}, {"core": 2}, {"gems": 25}, {"potion": 2}, {"gems": 40}, {"iron": 150}, {"gems": 25}, {"core": 3}, {"gems": 25}, {"gems": 60},
+	{"iron": 200}, {"gems": 25}, {"core": 3}, {"keg": 3}, {"gems": 60}, {"iron": 250}, {"gems": 30}, {"core": 4}, {"gems": 30}, {"gems": 80},
+	{"cards": 3}, {"gems": 40}, {"core": 5}, {"iron": 400}, {"gems": 100}, {"gems": 50}, {"potion": 4}, {"core": 7}, {"gems": 70}, {"gems": 200, "iron": 600},
+]
+const RISE_COST := 15                    ## Pha Le de danh tiep sau khi thua, moi tran mot lan
+const CORE_PACK := [3, 24]               ## mua Loi ren: may cai, bao nhieu Pha Le
+const DRY := 6                           ## ruong vang thu may thi chac chan co vet bua
 const CHESTS := {
 	"chest": ["Rương gỗ", "2 món đồ ngẫu nhiên và 3 Pha Lê", "iron", 100],
-	"chest_gold": ["Rương vàng", "250 Sắt, 4 món đồ. Cứ 5 rương thì khoảng 1 rương có vệt búa lạ", "gems", 45],
+	"chest_gold": ["Rương vàng", "250 Sắt, 4 món đồ, 1 Lõi rèn, có thể ra vệt búa lạ", "gems", 45],
 }
 ## Hang trong ngay: [cho gi, tra bang gi, gia]
 const OFFERS := [
 	[{"potion": 1}, "iron", 50], [{"keg": 1}, "iron", 35], [{"cards": 1}, "iron", 30], [{"potion": 2, "keg": 1}, "gems", 9],
 	[{"iron": 200}, "gems", 12], [{"gems": 8}, "iron", 140], [{"cards": 3}, "gems", 8], [{"keg": 3}, "iron", 110],
+	[{"core": 1}, "iron", 160], [{"core": 2}, "gems", 13],
 ]
 const GIFTS := [{"iron": 40}, {"gems": 4}, {"potion": 1}, {"iron": 40}, {"keg": 1}, {"gems": 4}, {"cards": 1}]
-const NAMES := {"iron": "Sắt", "gems": "Pha Lê", "xp": "kinh nghiệm"}
+const NAMES := {"iron": "Sắt", "gems": "Pha Lê", "xp": "kinh nghiệm", "core": "Lõi rèn"}
 
 
 static func w() -> Dictionary:
@@ -115,6 +129,14 @@ static func give(what: Dictionary) -> String:
 				else:
 					d.skins.append(what[k])
 					d.skin = what[k]
+			"outfit":
+				if what[k] not in d.outfits:
+					d.outfits.append(what[k])
+				d.outfit = what[k]
+			"hero":
+				if what[k] not in d.heroes:
+					d.heroes.append(what[k])
+				d.hero = what[k]
 			_: d.bag[k] = int(d.bag.get(k, 0)) + int(what[k])
 	Progress.save()
 	return describe(what)
@@ -123,8 +145,8 @@ static func give(what: Dictionary) -> String:
 static func describe(what: Dictionary) -> String:
 	var out: PackedStringArray = []
 	for k: String in what:
-		if k == "skin":
-			out.append(SKINS[what[k]][0])
+		if k in ["skin", "outfit", "hero"]:
+			out.append(label(k, what[k]))
 		elif NAMES.has(k):
 			out.append("%d %s" % [what[k], NAMES[k]])
 		else:
@@ -132,10 +154,21 @@ static func describe(what: Dictionary) -> String:
 	return ", ".join(out)
 
 
+## Ten mot mon qua, vi du "+80 Pha Lê" hay "Áo Bình minh".
+static func label(k: String, v: Variant) -> String:
+	match k:
+		"skin": return SKINS[v][0]
+		"outfit": return "Trang phục %s" % Crew.OUTFITS[v][0]
+		"hero": return "Nhân vật %s" % Crew.HEROES[v].name
+	return "+%d %s" % [v, NAMES[k] if NAMES.has(k) else GOODS[k][0]]
+
+
 static func picture(k: String, what: Variant = null) -> String:
+	if k == "hero":
+		return "face_linh" if what == "linh" else "kit/foe_armored_guard"
 	if k == "skin":
 		return SKINS[what][4]
-	return {"iron": "icon_iron", "gems": "relic/gem", "xp": "relic/trophy"}.get(k, GOODS[k][2] if GOODS.has(k) else "relic/chest")
+	return {"iron": "icon_iron", "gems": "relic/gem", "xp": "relic/trophy", "core": "shop/core", "outfit": "shop/bundle"}.get(k, GOODS[k][2] if GOODS.has(k) else "relic/chest")
 
 
 static func pay(kind: String, price: int) -> bool:
@@ -159,10 +192,10 @@ static func _mark(id: String) -> void:
 
 
 # --- di vat
-static func region_stars(r: int) -> int:
+static func region_stars(r: int, hard := false) -> int:
 	var n := 0
 	for i in 5:
-		n += Progress.war_stars(r * 5 + i + 1)
+		n += Progress.war_stars(r * 5 + i + 1, hard)
 	return n
 
 
@@ -226,7 +259,7 @@ static func spend(ids: Array, kit: Dictionary) -> void:
 			continue
 		w().bag[id] = stock(id) - 1
 		match id:
-			"potion": kit.revive = 1
+			"potion": kit.revive = int(kit.get("revive", 0)) + 1
 			"keg": kit.kegs = 2
 			"cards":
 				var all := ["area", "ready", "cool", "chain", "damage"].filter(func(c: String) -> bool: return c not in kit.cards)
@@ -286,6 +319,7 @@ static func feat_have(id: String) -> int:
 		"stars": return Progress.war_total()
 		"best": return int(Progress.war.best)
 		"relics": return relics().size()
+		"hunt": return int(w().hunt.get("top", 0))
 	return int(w().stats.get(id, 0))
 
 
@@ -341,8 +375,25 @@ static func road_claim(step: int) -> bool:
 static func road_ready() -> int:
 	var n := 0
 	for i in range(1, road()[0] + 1):
-		n += int(not got("r%d" % i))
+		n += int(not got("r%d" % i)) + int(gold_open(i))
 	return n
+
+
+## Hang vang: chi co 30 bac, mo khi da mua.
+static func has_gold() -> bool:
+	return "royal" in w().outfits
+
+
+static func gold_open(step: int) -> bool:
+	return has_gold() and step <= GOLD.size() and step <= road()[0] and not got("g%d" % step)
+
+
+static func gold_claim(step: int) -> bool:
+	if not gold_open(step):
+		return false
+	_mark("g%d" % step)
+	give(GOLD[step - 1])
+	return true
 
 
 # --- cho
@@ -377,6 +428,28 @@ static func good_buy(id: String) -> bool:
 	return true
 
 
+static func core_buy() -> bool:
+	if not pay("gems", CORE_PACK[1]):
+		return false
+	give({"core": CORE_PACK[0]})
+	return true
+
+
+static func hero_buy(id: String) -> bool:
+	if Crew.has_hero(id) or not pay("gems", Crew.HEROES[id].gems):
+		return false
+	give({"hero": id})
+	return true
+
+
+static func outfit_buy(id: String) -> bool:
+	var price: int = Crew.OUTFITS[id][4]
+	if price == 0 or Crew.has_outfit(id) or not pay("gems", price):
+		return false
+	give({"outfit": id})
+	return true
+
+
 static func skin_buy(id: String) -> bool:
 	var d: Array = SKINS[id]
 	if id in w().skins or d[3] == 0 or not pay("gems", d[3]):
@@ -390,11 +463,14 @@ static func chest_open(id: String) -> Dictionary:
 	var c: Array = CHESTS[id]
 	if not pay(c[2], c[3]):
 		return {}
-	var out := {"gems": 3} if id == "chest" else {"iron": 250}
+	var out := {"gems": 3} if id == "chest" else {"iron": 250, "core": 1}
 	for i in 2 if id == "chest" else 4:
 		var k: String = GOODS.keys().pick_random()
 		out[k] = int(out.get(k, 0)) + 1
-	if id == "chest_gold" and randf() < 0.2:
+	if id == "chest_gold":
+		w().dry = int(w().dry) + 1
+	if id == "chest_gold" and (randf() < 0.2 or int(w().dry) >= DRY):
+		w().dry = 0
 		var left := ["fire", "storm"].filter(func(s: String) -> bool: return s not in w().skins)
 		out["skin"] = left.pick_random() if not left.is_empty() else "fire"
 	give(out)
@@ -402,20 +478,26 @@ static func chest_open(id: String) -> Dictionary:
 
 
 # --- sau tran
-## Cong so do, kinh nghiem, Pha Le. Goi truoc khi ghi sao. Tra ve {xp, gems}.
-static func after(sim: RefCounted, n: int, won: bool, stars: int) -> Dictionary:
-	var t := {"kills": sim.kills, "play": 1, "won": int(won and n > 0), "combo": sim.best_combo, "waves": sim.wave + int(won), "boss": int(won and n > 0 and n % 5 == 0) if n > 0 else sim.wave / 5}
+## Cong so do, kinh nghiem, Pha Le. n = 0: vo tan, n = -1: thu thach ngay hoac san trum (`bosses`: ha may trum). Goi truoc khi ghi sao. Tra ve {xp, gems}.
+static func after(sim: RefCounted, n: int, won: bool, stars: int, hard := false, bosses := 0) -> Dictionary:
+	var t := {"kills": sim.kills, "play": 1, "won": int(won and n != 0), "combo": sim.best_combo, "waves": sim.wave + int(won), "boss": int(won and n % 5 == 0) if n > 0 else sim.wave / 5 if n == 0 else bosses}
 	for k: String in ["blast", "fall", "bowl", "slam", "freeze"]:
 		t[k] = int(sim.tally.get(k, 0))
 	for bag: Dictionary in [w().stats, day().n]:
 		for k: String in t:
 			bag[k] = maxi(int(bag.get(k, 0)), t[k]) if k == "combo" else int(bag.get(k, 0)) + t[k]
-	var out := {"xp": 8 * sim.wave if n == 0 else 30 + 10 * stars if won else 6 + 5 * sim.wave, "gems": 0}
-	if n > 0 and stars == 3 and Progress.war_stars(n) < 3:      # lan dau du ba sao
-		out.gems = 3
-	elif n == 0:
+	var out := {"xp": 8 * sim.wave if n == 0 else 50 if n < 0 and won else 8 * sim.wave + 6 if n < 0 else 30 + 10 * stars if won else 6 + 5 * sim.wave, "gems": 0, "core": 0}
+	var had := Progress.war_stars(n, hard) if n > 0 else 0
+	if n > 0 and stars == 3 and had < 3:      # lan dau du ba sao
+		out.gems = 5 if hard else 3
+	if n > 0 and stars > 0 and had == 0:      # lan dau thang: man Kho va trum cho Loi ren
+		out.core = 2 if hard else 3 if n % 5 == 0 else 0
+	if hard and won:
+		out.xp += 15
+	if n == 0:
 		out.gems = sim.wave / 5
 	give(out)
+	out.tier = Crew.train(Crew.hero(), int(out.xp))
 	return out
 
 
@@ -436,4 +518,4 @@ static func dots() -> Dictionary:
 		q += 1
 	for id: String in FEATS:
 		q += int(feat_ready(id))
-	return {"quests": q, "road": road_ready(), "market": int(not deals()[0][3]), "relics": int(relics().size() > worn().size() and worn().size() < slots())}
+	return {"quests": q, "road": road_ready(), "market": int(not deals()[0][3]), "crew": Crew.HEROES.keys().reduce(func(sum: int, id: String) -> int: return sum + Crew.unspent(id), 0), "relics": int(relics().size() > worn().size() and worn().size() < slots())}

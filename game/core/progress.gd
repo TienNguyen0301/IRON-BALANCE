@@ -12,7 +12,8 @@ var iron := 0                   ## Sat, de nang cap xuong
 var workshop := {}              ## ten nang cap -> cap
 var seen := []                  ## canh truyen da xem
 var war := {"stars": {}, "up": {}, "weapon": "hammer", "best": 0, "seen": [],
-	"gems": 0, "xp": 0, "worn": [], "skins": [], "skin": "", "bag": {}, "stats": {}, "claimed": [], "day": {}}      ## chien dich Bua Xich; dong nay do game/flail/meta.gd lo
+	"gems": 0, "xp": 0, "worn": [], "skins": [], "skin": "", "bag": {}, "stats": {}, "claimed": [], "day": {},
+	"hard": {}, "hero": "an", "heroes": [], "outfit": "", "outfits": [], "forge": {}, "orders": [], "card": {}, "cap": 0, "dry": 0, "skills": {}, "skill_xp": {}, "hunt": {}}      ## chien dich Bua Xich; dong nay do game/flail/meta.gd lo
 var current_level := 1
 var open_screen := "home"       ## menu mo o man hinh nay (khong luu)
 var keep := true                ## bai kiem tra dat false de khong ghi de tien trinh that
@@ -78,27 +79,32 @@ func record(level: int, count: int) -> int:
 
 
 # --- Bua Xich
-func war_stars(level: int) -> int:
-	return int(war.stars.get(str(level), 0))
+## `hard`: sao o che do Kho, dem rieng.
+func war_stars(level: int, hard := false) -> int:
+	return int((war.get("hard", {}) if hard else war.stars).get(str(level), 0))
 
 
 func war_open(level: int) -> bool:
 	return level == 1 or war_stars(level - 1) > 0
 
 
-func war_total() -> int:
+func war_total(hard := false) -> int:
+	var from: Dictionary = war.get("hard", {}) if hard else war.stars
 	var n := 0
-	for k: String in war.stars:
-		n += int(war.stars[k])
+	for k: String in from:
+		n += int(from[k])
 	return n
 
 
 ## Ghi ket qua mot man (n > 0) hoac mot luot vo tan (n = 0, count = dot toi duoc).
-func war_record(n: int, count: int, got: int) -> void:
+func war_record(n: int, count: int, got: int, hard := false) -> void:
 	iron += got
 	if n > 0:
 		if count > 0:
-			war.stars[str(n)] = maxi(count, war_stars(n))
+			var best := maxi(count, war_stars(n, hard))
+			if hard and not war.has("hard"):
+				war.hard = {}
+			(war.hard if hard else war.stars)[str(n)] = best
 	else:
 		war.best = maxi(count, int(war.best))
 	save()

@@ -7,12 +7,19 @@ const View := preload("res://game/flail/flail_view.gd")
 const Meta := preload("res://game/flail/meta.gd")
 const Pages := preload("res://game/menu/pages.gd")
 const Stage := preload("res://game/menu/stage.gd")
+const Vault := preload("res://game/menu/vault.gd")
+const Arena := preload("res://game/menu/arena.gd")
+const Modes := preload("res://game/flail/modes.gd")
+const Shop := preload("res://game/flail/shop.gd")
 const SPOTS := [Vector2(0.50, 0.83), Vector2(0.52, 0.66), Vector2(0.47, 0.51), Vector2(0.53, 0.37), Vector2(0.47, 0.235), Vector2(0.52, 0.10)]
 
 var screen := ""
 var _region := 0
 var _take: Array[String] = []            ## do dung mot lan da chon cho tran sap vao
 var pages := Pages.new(self)
+var vault := Vault.new(self)
+var arena := Arena.new(self)
+var _hard := false                       ## ban do vung dang xem o che do Kho
 var _root: Control
 var _pop: Control
 
@@ -20,7 +27,11 @@ var _pop: Control
 func _ready() -> void:
 	Sfx.music("menu")
 	_region = Campaign.region(maxi(1, (load("res://game/flail/flail.gd") as GDScript).current))
+	_hard = (load("res://game/flail/flail.gd") as GDScript).hard
+	var late := Shop.resume()
 	show_screen(Progress.open_screen)
+	if late > 0:
+		_popup().add_child(UiKit.center(UiKit.label("Đã giao %d gói bạn mua lần trước." % late, 48, UiKit.AMBER, true)))
 	if Updater.apk_url != "" and not Updater.told:
 		Updater.told = true
 		var v := _popup()
@@ -68,6 +79,9 @@ func show_screen(id: String) -> void:
 		"road": pages.road()
 		"quests": pages.quests()
 		"relics": pages.relics()
+		"treasury": vault.treasury()
+		"crew": vault.crew()
+		"modes": arena.modes()
 
 
 # --- khung chung
@@ -156,6 +170,9 @@ func _popup() -> VBoxContainer:
 
 # --- sanh
 func _home() -> void:
+	_hard = false
+	vault.look_hero = ""
+	vault.look_outfit = "-"
 	_root.add_child(UiKit.picture("bg_menu"))
 	var size := get_viewport_rect().size
 	var top := UiKit.safe_top(self)
@@ -179,15 +196,30 @@ func _home() -> void:
 		frame.add_child(port)
 		port.add_child(Stage.new())
 	# hai nut ben hong
-	var open := Progress.war_stars(Campaign.ENDLESS_FROM) > 0
-	var best := int(Progress.war.best)
-	var e := UiKit.image_button("relic/trophy", ("Vô tận\nđợt %d" % best if best > 0 else "Vô tận") if open else "Vô tận\nqua màn %d" % Campaign.ENDLESS_FROM, _open_endless)
+	var open := Modes.daily_open()
+	var e := UiKit.image_button("relic/trophy", "Chế độ" if open else "Chế độ\nqua màn %d" % Modes.DAILY_FROM, show_screen.bind("modes"))
 	e.disabled = not open
-	e.name = "Endless"
+	e.name = "Modes"
+	dot(e, int(open and not Modes.daily_done()))
 	_place(e, Rect2(24, size.y * 0.5 - 250, 200, 230))
 	var gift := UiKit.image_button("relic/chest_gold", "Quà\nmỗi ngày", show_screen.bind("market"))
 	_place(gift, Rect2(size.x - 224, size.y * 0.5 - 250, 200, 230))
 	dot(gift, dots.market)
+	var who := Meta.Crew.hero()
+	var crew := UiKit.image_button("face_an" if who == "an" else Meta.picture("hero", who), "Nhân vật", show_screen.bind("crew"))
+	crew.name = "Crew"
+	_place(crew, Rect2(24, size.y * 0.5, 200, 230))
+	dot(crew, dots.crew)
+	var vault_btn := UiKit.image_button("shop/gem_6", "Kho báu", show_screen.bind("treasury"))
+	vault_btn.name = "Treasury"
+	_place(vault_btn, Rect2(size.x - 224, size.y * 0.5, 200, 230))
+	dot(vault_btn, int(Shop.card_due() > 0))
+	var deal := Shop.star_offer()
+	if deal != "":
+		var d := UiKit.image_button("shop/bundle", Shop.money(Shop.PACKS[deal].price), vault.confirm.bind(deal))
+		d.name = "Deal"
+		_place(d, Rect2(size.x - 224, size.y * 0.5 + 250, 200, 230))
+		badge(d, "Ưu đãi", UiKit.AMBER)
 	# choi
 	var next := _next_level()
 	var play := UiKit.button("MÀN %d\n%s" % [next, Campaign.levels()[next - 1].title], _open_level.bind(next), true, "play")
@@ -263,6 +295,14 @@ func _purse(wide: float) -> HBoxContainer:
 		n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		n.size_flags_vertical = SIZE_FILL
 		in_pill.add_child(n)
+		if p[0] == "relic/gem":              # bam vao Pha Le la toi Kho bau
+			n.text += " +"
+			n.add_theme_color_override("font_color", UiKit.TEAL)
+			pill.mouse_filter = MOUSE_FILTER_STOP
+			pill.gui_input.connect(func(e: InputEvent) -> void:
+				if e is InputEventMouseButton and e.pressed and screen != "treasury":
+					Sfx.play("tap")
+					show_screen("treasury"))
 	return row
 
 
@@ -323,12 +363,16 @@ func _let_through(n: Node) -> void:
 
 
 ## Vao tran: man n, hoac 0 la vo tan.
-func _play(n: int) -> void:
+func _play(n: int, mode := "") -> void:
 	_popup().add_child(UiKit.center(UiKit.label("Đang ra sân…", 60, UiKit.AMBER, true)))
 	for k in 2:                          # cho chu hien len roi moi tai canh
 		await get_tree().process_frame
 	var flail := load("res://game/flail/flail.gd") as GDScript
 	flail.current = n
+	flail.hard = _hard and n > 0
+	flail.mode = mode
+	if mode != "":
+		_take.clear()
 	flail.take = _take.duplicate()
 	get_tree().change_scene_to_file(FLAIL)
 
@@ -384,7 +428,7 @@ func _map() -> void:
 # --- mot vung: nam man tren con duong, trum o cuoi
 func _spot(i: int) -> Vector2:
 	var s := get_viewport_rect().size
-	return Vector2(s.x * [0.32, 0.66, 0.34, 0.66, 0.50][i], lerpf(s.y - 330.0, UiKit.safe_top(self) + 460.0, i / 4.0))
+	return Vector2(s.x * [0.32, 0.66, 0.34, 0.66, 0.50][i], lerpf(s.y - 330.0, UiKit.safe_top(self) + (600.0 if Campaign.hard_open(_region) else 460.0), i / 4.0))
 
 
 func _chapter_screen() -> void:
@@ -394,17 +438,30 @@ func _chapter_screen() -> void:
 	path.mouse_filter = MOUSE_FILTER_IGNORE
 	path.draw.connect(func() -> void:
 		for i in 4:
-			var on := Progress.war_stars(_region * 5 + i + 1) > 0
+			var on := Progress.war_stars(_region * 5 + i + 1, _hard) > 0
 			path.draw_dashed_line(_spot(i), _spot(i + 1), Color(UiKit.INK, 0.8), 22.0, 34.0)
 			path.draw_dashed_line(_spot(i), _spot(i + 1), Color(d.tone if on else UiKit.BONE, 1.0 if on else 0.5), 12.0, 34.0))
 	_root.add_child(path)
+	_hard = _hard and Campaign.hard_open(_region)
 	_header("%d · %s" % [_region + 1, d.name], "map")
-	var note := UiKit.center(UiKit.label("%s   ·   %d / 15 sao" % [d.text, Meta.region_stars(_region)], 34, UiKit.BONE, true))
+	var note := UiKit.center(UiKit.label("%s   ·   %d / 15 sao" % [d.text, Meta.region_stars(_region, _hard)], 34, UiKit.BONE, true))
 	note.add_theme_constant_override("outline_size", 14)
 	note.add_theme_color_override("font_outline_color", UiKit.INK)
 	note.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
 	note.offset_top = UiKit.safe_top(self) + 200
 	_root.add_child(note)
+	if Campaign.hard_open(_region):
+		for o: Array in [["Thường", false], ["Khó", true]]:
+			var b := UiKit.button(o[0], func() -> void:
+				_hard = o[1]
+				show_screen("chapter"), _hard == o[1])
+			b.name = "Mode_%s" % o[1]
+			b.add_theme_font_size_override("font_size", 36)
+			var half := get_viewport_rect().size.x * 0.5
+			_place(b, Rect2(half + (10 if o[1] else -270), UiKit.safe_top(self) + 256, 260, 104))
+		if _hard:
+			var skull := UiKit.icon("shop/hard", 96)
+			_place(skull, Rect2(get_viewport_rect().size.x * 0.5 + 284, UiKit.safe_top(self) + 260, 96, 96))
 	for i in 5:
 		_level_node(i, _region * 5 + i + 1)
 	var size := get_viewport_rect().size
@@ -420,10 +477,10 @@ func _chapter_screen() -> void:
 
 
 func _level_node(i: int, n: int) -> void:
-	var open := Progress.war_open(n)
+	var open := Progress.war_open(n) if not _hard else i == 0 or Progress.war_stars(n - 1, true) > 0
 	var boss := n % 5 == 0
 	var size := 226.0 if boss else 184.0
-	var got := Progress.war_stars(n)
+	var got := Progress.war_stars(n, _hard)
 	var id := "node_locked" if not open else "node_done" if got > 0 else "node_next"
 	if boss:
 		id = "node_boss" if open else "node_boss_locked"
@@ -458,7 +515,7 @@ func _level_node(i: int, n: int) -> void:
 		for o: Array in [[title, 36, 74, UiKit.BONE if open else UiKit.MUTED], [job, 32, 114, Campaign.REGIONS[_region].tone if open else UiKit.MUTED]]:
 			b.draw_string_outline(f, Vector2(x, y + o[2]), o[0], HORIZONTAL_ALIGNMENT_CENTER, 520, o[1], 14, UiKit.INK)
 			b.draw_string(f, Vector2(x, y + o[2]), o[0], HORIZONTAL_ALIGNMENT_CENTER, 520, o[1], o[3]))
-	if n == _next_level() and open:
+	if (n == _next_level() and not _hard or _hard and got == 0) and open:
 		var p := UiKit.pointer(84)
 		p.position = Vector2(b.size.x * 0.5 - 42, -78)
 		b.add_child(p)
@@ -469,9 +526,9 @@ func _open_level(n: int) -> void:
 	var types := GameData.enemies()
 	var v := _popup()
 	v.add_theme_constant_override("separation", 18)
-	v.add_child(UiKit.center(UiKit.label("MÀN %d  ·  %s" % [n, Campaign.REGIONS[Campaign.region(n)].name], 36, UiKit.MUTED, true)))
+	v.add_child(UiKit.center(UiKit.label("MÀN %d%s  ·  %s" % [n, " KHÓ" if _hard else "", Campaign.REGIONS[Campaign.region(n)].name], 36, UiKit.MUTED, true)))
 	v.add_child(UiKit.center(UiKit.label(level.title, 62, UiKit.AMBER, true)))
-	var got := Progress.war_stars(n)
+	var got := Progress.war_stars(n, _hard)
 	var stars := Control.new()
 	stars.custom_minimum_size.y = 84
 	stars.draw.connect(func() -> void:
@@ -484,6 +541,8 @@ func _open_level(n: int) -> void:
 	p.add_child(pv)
 	pv.add_child(UiKit.center(UiKit.label("%s: %s" % [job[0], job[1].to_lower() if n % 5 else "hạ " + String(GameData.enemies()[Campaign.BOSSES[n / 5 - 1]].name)], 38, UiKit.TEAL, true)))
 	pv.add_child(UiKit.center(UiKit.label(level.tip, 34)))
+	if _hard:
+		pv.add_child(UiKit.center(UiKit.label("Lính đông hơn 40%, trâu hơn 60% và chạy nhanh hơn. Thắng lần đầu: 2 Lõi rèn. Đủ 3 sao: 5 Pha Lê.", 32, UiKit.AMBER)))
 	v.add_child(p)
 	var row := HFlowContainer.new()
 	row.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -517,6 +576,7 @@ func _open_level(n: int) -> void:
 
 
 func _open_endless() -> void:
+	_hard = false
 	var v := _popup()
 	v.add_child(UiKit.center(UiKit.label("VÔ TẬN", 66, UiKit.AMBER, true)))
 	v.add_child(UiKit.center(UiKit.label("Cứ 5 đợt gặp một trùm, hạ xong thì sang vùng đất khác.\nKỷ lục: đợt %d" % int(Progress.war.best), 40)))
@@ -558,7 +618,7 @@ func _pack() -> Control:
 func _workshop() -> void:
 	_root.add_child(UiKit.picture("bg_workshop", 0.25))
 	_header("Xưởng", "home")
-	var v := _column(206, 14)
+	var v := _scroll()
 	var arms := UiKit.panel("hint")
 	v.add_child(arms)
 	var av := VBoxContainer.new()
@@ -572,8 +632,49 @@ func _workshop() -> void:
 	av.add_child(row)
 	for id: String in Campaign.WEAPONS:
 		row.add_child(_arm(id, id == using))
+	av.add_child(_forge(using))
 	for id: String in Campaign.UPGRADES:
 		v.add_child(_upgrade_row(id))
+
+
+## Ren dau bua dang dung: moi cap can Sat va Loi ren.
+func _forge(id: String) -> Control:
+	var n := Meta.Crew.forged(id)
+	var p := Meta.Crew.forge_price(id)
+	var box: PanelContainer = pages.plate(UiKit.AMBER, 0.6)
+	var r: HBoxContainer = pages.row()
+	box.add_child(r)
+	r.add_child(UiKit.icon("shop/core", 110))
+	var t := VBoxContainer.new()
+	t.size_flags_horizontal = SIZE_EXPAND_FILL
+	t.size_flags_vertical = SIZE_SHRINK_CENTER
+	r.add_child(t)
+	t.add_child(UiKit.label("Rèn cấp %d / %d" % [n, Meta.Crew.FORGE_MAX], 38, UiKit.AMBER, true))
+	var note := UiKit.label("Mạnh thêm %d%%. Cấp 5 và 10: đầu búa to hơn." % (n * 3) if n > 0 else "Mỗi cấp đập đau thêm 3%. Cấp 5 và 10: đầu búa to hơn.", 30, UiKit.BONE)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.add_child(note)
+	t.add_child(UiKit.label("Lõi rèn: có %d%s" % [Meta.Crew.cores(), "" if p.is_empty() else ", cần %d" % p[1]], 30, UiKit.MUTED))
+	var c := VBoxContainer.new()
+	c.size_flags_vertical = SIZE_SHRINK_CENTER
+	r.add_child(c)
+	var b: Button = pages.small("Tối đa" if p.is_empty() else str(p[0]), func() -> void:
+		if Meta.Crew.forge(id):
+			Sfx.play("plate")
+			Sfx.play("repair")
+			show_screen("workshop"), not p.is_empty() and Progress.iron >= p[0] and Meta.Crew.cores() >= p[1], "" if p.is_empty() else "iron")
+	b.name = "Forge"
+	c.add_child(b)
+	if not p.is_empty() and Meta.Crew.cores() < p[1]:
+		var more: Button = pages.small("%d lõi: %d" % Meta.CORE_PACK, func() -> void:
+			if Meta.core_buy():
+				Sfx.play("coin")
+				show_screen("workshop")
+			else:
+				vault.short(Meta.CORE_PACK[1]), true, "gems")
+		more.name = "Core"
+		more.custom_minimum_size.x = 250
+		c.add_child(more)
+	return box
 
 
 func _arm(id: String, using: bool) -> Control:

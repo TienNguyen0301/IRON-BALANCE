@@ -103,7 +103,11 @@ An chạy theo ngón tay và kéo theo quả búa trên xích. Xoay ngón tay th
 - **Vô tận:** mở sau màn 5, mỗi 5 đợt một trùm rồi sang vùng khác, lưu kỷ lục.
 - **Xưởng:** 5 nâng cấp mua bằng Sắt, 4 đầu búa mở theo trùm (chùy màn 5, bánh răng màn 15, lò than màn 25).
 - **Di vật:** 12 món, 6 món từ trùm và 6 món từ đủ 15 sao mỗi vùng. Đeo 1 món, 2 món sau màn 10, 3 món sau màn 20.
-- **Chợ, lộ trình thưởng, nhiệm vụ ngày, thành tích:** chỉ dùng Sắt và Pha Lê kiếm được khi chơi. Hướng kinh doanh ghi ở [KE_HOACH_KINH_DOANH.md](KE_HOACH_KINH_DOANH.md).
+- **Chợ, lộ trình thưởng, nhiệm vụ ngày, thành tích:** `game/flail/meta.gd`, trang ở `game/menu/pages.gd`.
+- **Kho báu:** các gói mua bằng tiền thật, sổ đơn, thẻ tháng, giới hạn nạp ở `game/flail/shop.gd`, trang ở `game/menu/vault.gd`. Đang ở chế độ chơi thử (`TEST`), không trừ tiền. Xem [KE_HOACH_KINH_DOANH.md](KE_HOACH_KINH_DOANH.md).
+- **Nhân vật, kỹ năng, trang phục, rèn búa:** `game/flail/crew.gd`. Trang phục đổi màu bằng `outfit.gdshader`.
+- **Thử thách ngày, Săn trùm:** `game/flail/modes.gd`, trang ở `game/menu/arena.gd`.
+- **Chế độ Khó:** hằng `HARD` trong `campaign.gd`, sao đếm riêng ở `Progress.war.hard`.
 
 Mã nguồn (không file nào có `class_name`, để gói cập nhật chạy được trên APK đang cài):
 

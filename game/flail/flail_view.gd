@@ -2,6 +2,7 @@ extends BattleView
 ## Canh che do Bua Xich: san da co tuong hai ben, An keo bua xich, dam linh, thung than.
 ## Dung lai anh sang, mau linh va kho hieu ung; luat nam o `war`.
 
+const Crew := preload("res://game/flail/crew.gd")
 const Sim := preload("res://game/flail/flail_sim.gd")
 const Fx := preload("res://game/siege/fx.gd")
 const Trail := preload("res://game/flail/trail.gd")
@@ -50,6 +51,8 @@ var _pools := {}
 var _picks := {}
 var _find: Label3D                       ## "NHAT BUA!" tren qua bua bi dut xich
 var _find_ring: MeshInstance3D
+var hero := "an"
+var outfit := ""
 var _ahead := 0.0                        ## 0..1: khung nay nam o dau giua hai nhip cua luat
 var _ropes: Array[Rope] = []
 var _twist: Array[float] = []            ## toc do xoan cua dau bua quanh day xich
@@ -274,6 +277,13 @@ func _flat_ring(size: Vector2, square: float) -> MeshInstance3D:
 	return n
 
 
+## Sau khi danh tiep: dung lai lo hoac xe da vo.
+func mend() -> void:
+	for o in war.things:
+		if not _things.has(o.id):
+			_things[o.id] = _build_thing(o)
+
+
 func _build_an() -> void:
 	_an_data.hp = 1.0
 	_an_data.max_hp = 1.0
@@ -281,7 +291,9 @@ func _build_an() -> void:
 	_an_data.speed = 2.0
 	an = EnemyView.new()
 	add_child(an)
-	an.setup(_an_data, {"scale": 1.12}, load("res://assets/models/characters/an.glb"))
+	var who: Dictionary = Crew.HEROES[hero]
+	an.setup(_an_data, {"scale": who.scale}, load("res://assets/models/%s.glb" % who.model))
+	Crew.dress(an._model, outfit)
 	an.side_offset = 0.0
 	for n in an.get_children():              # vong duoi chan An mau xanh, de tim ra ngay giua dam linh
 		if n is MeshInstance3D and (n as MeshInstance3D).mesh is CylinderMesh:
@@ -587,13 +599,21 @@ func react(ev: Dictionary) -> void:
 			var c := spot(ev.at)
 			for i in 6:
 				fx.play("boom", c + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 6.0) * 2.4 + Vector3(0, 0.5, 0), 2.8, 0.45, {"roll": randf() * TAU, "wait": 0.03 * i})
-			_ground_hit(ev.at, Sim.SLAM_R * 1.9)
-			fx.play("shock", c + Vector3(0, 0.1, 0), Sim.SLAM_R * 2.5, 0.5, {"way": Fx.FLAT, "start": 0.15, "hold": 0.3})
-			_ring_of_dust(ev.at, Sim.SLAM_R)
+			_ground_hit(ev.at, ev.r * 1.9)
+			fx.play("shock", c + Vector3(0, 0.1, 0), ev.r * 2.5, 0.5, {"way": Fx.FLAT, "start": 0.15, "hold": 0.3})
+			_ring_of_dust(ev.at, ev.r)
 			fx.burst("chips", c + Vector3(0, 0.4, 0), 2.2)
 			popup("NỆN!", spot(ev.at + Vector2(0, -2.6), 3.4), AMBER, 190)
 			shake(0.7)
 			_say("slam", 1.0, 2.0, 0)
+		"gale":                          # ky nang Vong gio
+			fx.play("shock", spot(ev.at, 0.35), ev.r * 2.3, 0.45, {"way": Fx.FLAT, "start": 0.2, "tint": TEAL})
+			_ring_of_dust(ev.at, ev.r * 0.8)
+			_say("wind", 1.3, -2.0, 0)
+		"mist":
+			popup("MÀN SƯƠNG!", spot(war.an, 3.0), TEAL, 120)
+			fx.play("seal", spot(war.an, 0.1), 4.0, 0.8, {"way": Fx.FLAT, "spin": 3.0})
+			_say("ready", 1.2, 0.0, 0)
 		"dazed":
 			(_views[ev.foe.id] as EnemyView).say("CHOÁNG", 2.2)
 			if ev.wall:

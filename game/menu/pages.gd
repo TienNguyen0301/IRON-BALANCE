@@ -99,7 +99,7 @@ func reward(what: Dictionary, head := "NHẬN ĐƯỢC") -> void:
 	for k: String in what:
 		var c := VBoxContainer.new()
 		c.add_child(UiKit.icon(Meta.picture(k, what[k]), 170))
-		var t := UiKit.center(UiKit.label(Meta.SKINS[what[k]][0] if k == "skin" else "+%d %s" % [what[k], Meta.NAMES.get(k, Meta.GOODS[k][0] if Meta.GOODS.has(k) else "")], 34, UiKit.BONE, true))
+		var t := UiKit.center(UiKit.label(Meta.label(k, what[k]), 34, UiKit.BONE, true))
 		t.custom_minimum_size.x = 230
 		c.add_child(t)
 		r.add_child(c)
@@ -127,7 +127,7 @@ func market() -> void:
 				reward(o[0]), can, "" if free or o[3] else o[1])
 		b.name = "Deal_%d" % i
 		r.add_child(ware(Meta.picture(k), "Quà mỗi ngày" if free else "Giá tốt", Meta.describe(o[0]), b, UiKit.TEAL if free and not o[3] else UiKit.MUTED))
-	title(v, "Rương")
+	title(v, "Rương", "Mỗi món đồ: thuốc, thùng nổ hoặc túi thẻ, tỉ lệ bằng nhau. Rương vàng: 20%% ra vệt búa, chậm nhất ở rương thứ %d (còn %d)." % [Meta.DRY, Meta.DRY - int(Meta.w().dry)])
 	r = row()
 	v.add_child(r)
 	for id: String in Meta.CHESTS:
@@ -188,7 +188,9 @@ func _skin(id: String) -> Control:
 		b = small(str(s[3]), func() -> void:
 			if Meta.skin_buy(id):
 				m.show_screen("market")
-				reward({"skin": id}), Meta.gems() >= s[3], "gems")
+				reward({"skin": id})
+			else:
+				m.vault.short(s[3]), true, "gems")
 	else:
 		b = small("Lộ trình %d" % (Meta.ROAD.find({"skin": id}) + 1), func() -> void: m.show_screen("road"), true)
 	b.custom_minimum_size.x = 250
@@ -211,12 +213,18 @@ func road() -> void:
 	tv.add_child(meter(float(at[1]) / at[2]))
 	tv.add_child(UiKit.label("%d / %d kinh nghiệm tới cấp %d. Đánh trận và làm nhiệm vụ để lên cấp." % [at[1], at[2], at[0] + 1], 30, UiKit.MUTED))
 	(tv.get_child(-1) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not Meta.has_gold():
+		var g: Button = UiKit.button("Mở hàng vàng: %s" % m.vault.Shop.money(m.vault.Shop.PACKS.gold.price), m.vault.confirm.bind("gold"), true)
+		g.icon = UiKit.tex("shop/ticket")
+		g.add_theme_constant_override("icon_max_width", 84)
+		g.name = "Gold"
+		tv.add_child(g)
 	var v: VBoxContainer = m._scroll(top)
 	var focus: Control
 	for i in range(1, maxi(Meta.ROAD.size(), at[0] + 3) + 1):
 		var r := _step(i, at[0])
 		v.add_child(r)
-		if focus == null and not Meta.got("r%d" % i):
+		if focus == null and (not Meta.got("r%d" % i) or Meta.gold_open(i)):
 			focus = r
 	if focus:
 		for k in 2:
@@ -249,6 +257,41 @@ func _step(i: int, level: int) -> Control:
 			m.show_screen("road")
 			reward(what), open and not taken)
 	b.name = "Step_%d" % i
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.add_child(b)
+	if i > Meta.GOLD.size():
+		return p
+	var two := VBoxContainer.new()
+	two.add_theme_constant_override("separation", 6)
+	two.add_child(p)
+	two.add_child(_gold(i, level))
+	return two
+
+
+## Hang vang nam ngay duoi hang mien phi cua cung bac.
+func _gold(i: int, level: int) -> Control:
+	var taken := Meta.got("g%d" % i)
+	var ready := Meta.gold_open(i)
+	var what: Dictionary = Meta.GOLD[i - 1]
+	var p := plate(UiKit.AMBER, 0.9 if ready else 0.35)
+	(p.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color(0.25, 0.17, 0.06, 0.94)
+	p.modulate = Color(1, 1, 1, 0.6) if taken else Color.WHITE
+	var r := row()
+	p.add_child(r)
+	var tag := UiKit.icon("shop/ticket", 84)
+	r.add_child(tag)
+	for k: String in what:
+		r.add_child(UiKit.icon(Meta.picture(k, what[k]), 72))
+	var t := UiKit.label(Meta.describe(what), 34, UiKit.AMBER if Meta.has_gold() else UiKit.MUTED, true)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.add_child(t)
+	var b := small("Đã nhận" if taken else "Nhận" if ready else "Cấp %d" % i if Meta.has_gold() else "Khóa", func() -> void:
+		if Meta.gold_claim(i):
+			m.show_screen("road")
+			reward(what), ready)
+	b.name = "Gold_%d" % i
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.add_child(b)
 	return p

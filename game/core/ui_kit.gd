@@ -80,7 +80,7 @@ static func sheet(id: String) -> Texture2D:
 
 ## Hinh nho theo ten: "relic/gem" va "icon_iron" nam ngoai thu muc kit, con lai la hinh cua kit.
 static func pic(id: String) -> Texture2D:
-	return tex(id) if "/" in id or id.begins_with("icon_") else sheet(id)
+	return tex(id) if "/" in id or id.begins_with("icon_") or id.begins_with("face_") else sheet(id)
 
 
 ## Khung tu UI kit. `id` la ten file; cach cat lay theo ten nhom (btn_teal -> btn).

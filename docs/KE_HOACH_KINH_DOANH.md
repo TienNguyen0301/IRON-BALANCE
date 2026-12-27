@@ -1,6 +1,6 @@
 # IRON BALANCE: kế hoạch kinh doanh và lộ trình phát triển
 
-Viết ngày 27/12/2026, cho bản 1.13. Các con số có ghi "mục tiêu" là mốc tự đặt để đo, không phải dự báo.
+Viết ngày 27/12/2026, cập nhật cho bản 1.14. Các con số có ghi "mục tiêu" là mốc tự đặt để đo, không phải dự báo.
 
 ## 1. Bán cái gì, cho ai
 
@@ -13,32 +13,59 @@ Viết ngày 27/12/2026, cho bản 1.13. Các con số có ghi "mục tiêu" là
 | Nhịp | Trong game có gì |
 |---|---|
 | Mỗi trận (1–2 phút) | Nhiệm vụ riêng của màn, 3 sao, Sắt, kinh nghiệm |
-| Mỗi ngày | 3 nhiệm vụ, quà miễn phí, 2 món giá tốt, vùng Vô tận đổi theo ngày |
-| Mỗi tuần | Lộ trình thưởng 30 bậc, di vật từ trùm và từ đủ 15 sao |
-| Lâu dài | 6 vùng, 30 màn, 12 di vật, 10 thành tích nhiều mốc, kỷ lục Vô tận |
+| Mỗi ngày | Thử thách ngày với một luật lạ, 3 nhiệm vụ, quà miễn phí, 2 món giá tốt, Pha Lê của thẻ tháng |
+| Mỗi tuần | Săn trùm: sáu trùm liên tiếp, thưởng tính lại mỗi thứ Hai |
+| Vài tuần | Lộ trình 30 bậc, cây kỹ năng của ba nhân vật, rèn bốn đầu búa |
+| Lâu dài | 6 vùng, 30 màn Thường và 30 màn Khó, 12 di vật, 12 thành tích, kỷ lục Vô tận |
 
-Hai loại tiền, hiện **chỉ kiếm bằng cách chơi**:
+## 3. Tiền vào từ đâu, người chơi mua được gì
 
-- **Sắt**: từ mọi trận. Dùng nâng cấp ở xưởng, mua đồ mang vào trận.
-- **Pha Lê**: từ 3 sao lần đầu, nhiệm vụ, thành tích, lộ trình. Dùng mua vệt búa, rương vàng.
+**Đường đi của tiền:** người chơi trả tiền thật, nhận **Pha Lê** hoặc một gói. Pha Lê đổi lấy thứ họ muốn trong game.
 
-## 3. Kiếm tiền thế nào
+### Các gói bán bằng tiền thật (trang Kho báu)
 
-Làm theo thứ tự này, bước sau chỉ mở khi bước trước ổn.
-
-| Thứ tự | Nguồn | Cách đặt trong game | Giá gợi ý |
+| Gói | Giá | Người mua nhận | Vì sao họ mua |
 |---|---|---|---|
-| 1 | Quảng cáo tự chọn xem | Hồi sinh một lần khi thua; nhân đôi Sắt cuối trận; thêm một quà mỗi ngày. Không chèn quảng cáo giữa trận | Miễn phí cho người chơi |
-| 2 | Gói khởi đầu | 400 Sắt, 60 Pha Lê, một vệt búa riêng. Mỗi người mua một lần, hiện sau màn 5 | 25.000–49.000đ |
-| 3 | Lộ trình vàng | Thêm một hàng quà bên cạnh hàng miễn phí, theo mùa 6 tuần. Quà là vệt búa, đầu búa đổi màu, Pha Lê | 79.000–99.000đ mỗi mùa |
-| 4 | Gói Pha Lê | Ba cỡ nhỏ, vừa, lớn | 25.000 / 99.000 / 199.000đ |
-| 5 | Bỏ quảng cáo | Nhận thẳng quà của quảng cáo mà không phải xem | 69.000đ, một lần |
+| Gói khởi đầu | 29.000đ, một lần | 80 Pha Lê, 400 Sắt, 4 Lõi rèn, áo Bình minh | Rẻ, dễ quyết. Hiện sau màn 3 |
+| Hành trang (3 gói) | 39.000–69.000đ, một lần | Pha Lê, Sắt, Lõi rèn, đồ mang vào trận | Hiện sau khi hạ trùm màn 5, 10, 20, lúc sắp gặp vùng khó hơn |
+| Gói Linh | 79.000đ, một lần | Nhân vật Linh, 100 Pha Lê, 6 Lõi rèn | Muốn nhân vật mới ngay |
+| Thẻ tháng | 59.000đ | 80 Pha Lê ngay, 15 mỗi ngày trong 30 ngày | Người chơi đều. Cũng là lý do mở game mỗi ngày |
+| Lộ trình vàng | 99.000đ, một lần | Hàng quà thứ hai của 30 bậc, 900 Pha Lê, áo Hoàng gia | Người đã chơi lâu, thấy quà đang chờ |
+| Pha Lê (6 gói) | 22.000–999.000đ | 60 đến 3.800 Pha Lê, gấp đôi lần đầu | Mua đúng thứ đang thiếu |
 
-**Ba điều không làm**, vì mất lòng người chơi:
+### Pha Lê tiêu vào đâu
 
-1. Không bán sức mạnh mà người không trả tiền không thể có. Tiền chỉ mua đồ đẹp và thời gian.
-2. Không có thanh năng lượng bắt chờ mới được chơi.
-3. Không bán rương ngẫu nhiên bằng tiền thật ở giai đoạn đầu. Google Play yêu cầu ghi rõ tỉ lệ trước khi mua với đồ ngẫu nhiên trả tiền. Rương trong game hiện mua bằng tiền kiếm được và đã ghi tỉ lệ.
+| Thứ | Giá | Lấy miễn phí bằng cách nào |
+|---|---|---|
+| Nhân vật Linh | 240 | Đủ 45 sao |
+| Nhân vật Thiết | 420 | Tới đợt 12 ở Vô tận |
+| Trang phục | 80–160 | Áo Than hồng: 45 sao ở chế độ Khó |
+| Lõi rèn | 24 cho 3 cái | Màn Khó, trùm, thử thách ngày, Săn trùm |
+| Rương vàng | 45 | |
+| Đánh tiếp sau khi thua | 15, mỗi trận một lần | |
+| Vệt búa | 80–150 | Hai vệt ở Lộ trình |
+
+### Bán gì và không bán gì
+
+1. **Kỹ năng không bán.** Cây kỹ năng chỉ lên bằng cách chơi nhân vật đó.
+2. Mọi thứ làm nhân vật mạnh hơn đều lấy được khi không trả tiền. Tiền mua thời gian và đồ đẹp.
+3. Không có thanh năng lượng bắt chờ.
+4. Rương ghi rõ tỉ lệ: 20% ra vệt búa, chậm nhất ở rương thứ 6. Vì Pha Lê giờ mua được bằng tiền thật nên phần này phải theo chính sách của cửa hàng.
+5. Người chơi tự đặt được giới hạn nạp mỗi tháng và xem lại lịch sử nạp.
+
+### Chưa làm
+
+- **Quảng cáo tự chọn xem** (đánh tiếp, nhân đôi Sắt): cần tài khoản quảng cáo.
+- **Lộ trình vàng theo mùa:** hiện là mua một lần, dùng mãi. Đổi sang mùa khi đã có máy chủ và nội dung mới đều đặn.
+
+### Đang ở chế độ chơi thử
+
+Bấm mua là nhận luôn và **không trừ tiền**, vì game chưa nối cổng thanh toán nào. Trước khi thu tiền thật phải làm đủ:
+
+1. Tài khoản nhà phát hành và hồ sơ nhận tiền của chủ game.
+2. Nối thanh toán của cửa hàng vào hàm `charge()` trong `game/flail/shop.gd`, đổi `TEST` thành `false`, xuất bản APK/AAB mới.
+3. Một máy chủ nhỏ để kiểm tra biên lai và lưu tiến trình theo tài khoản. Hiện tiến trình chỉ nằm trên máy: xóa game là mất đồ đã mua, và chỉnh ngày giờ trên máy thì lấy được quà của ngày sau.
+4. Xóa Pha Lê và đồ nhận từ đơn thử (đơn thử có ghi `test: true`).
 
 ## 4. Lộ trình phát triển
 
@@ -46,8 +73,8 @@ Làm theo thứ tự này, bước sau chỉ mở khi bước trước ổn.
 |---|---|---|---|
 | **A. Chơi thử kín** | Tháng 1/2027 | 20–30 người chơi bản này trên máy thật; ghi lại họ thua ở màn nào, bỏ ở đâu | Đa số tự qua được màn 5 mà không cần chỉ |
 | **B. Đưa lên cửa hàng** | Tháng 2 | Tài khoản nhà phát hành, trang giới thiệu, chính sách riêng tư, bản AAB, đo lỗi và đo số liệu | Bản thử trên Google Play chạy ổn |
-| **C. Mở nhỏ** | Tháng 3–4 | Một nước, bật quảng cáo tự chọn và gói khởi đầu | Đạt các mục tiêu ở mục 5 |
-| **D. Mở rộng** | Tháng 5 | Tiếng Anh, thêm vùng 7 và 8, Lộ trình vàng mùa 1 | Thu lớn hơn chi quảng bá |
+| **C. Mở nhỏ** | Tháng 3–4 | Một nước, mở Kho báu bằng tiền thật, bật quảng cáo tự chọn | Đạt các mục tiêu ở mục 5 |
+| **D. Mở rộng** | Tháng 5 | Tiếng Anh, thêm vùng 7 và 8, Lộ trình vàng theo mùa | Thu lớn hơn chi quảng bá |
 | **E. Nuôi lâu dài** | Từ tháng 6 | Mỗi 6 tuần một mùa: một vùng hoặc một trùm mới, thử thách tuần, bảng xếp hạng | Có người chơi quay lại mỗi mùa |
 
 ## 5. Đo cái gì
@@ -80,4 +107,4 @@ Những việc này cần giấy tờ và tài khoản của chính bạn, khôn
 3. Hỏi về giấy phép và thuế.
 4. Cất một bản sao thư mục `build/` ở nơi an toàn. Mất khóa ký trong đó thì không cập nhật được bản đã phát hành.
 
-Khi có tài khoản, phần nối thanh toán và quảng cáo vào game là việc của giai đoạn B–C. Bản 1.13 chưa có chỗ nào thu tiền thật.
+Khi có tài khoản, phần nối thanh toán, máy chủ và quảng cáo là việc của giai đoạn B–C.
