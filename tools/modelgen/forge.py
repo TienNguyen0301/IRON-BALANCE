@@ -100,7 +100,7 @@ def shader(kind, H, image, arts=()):
     else:
         ao = g.n("AmbientOcclusion", samples=12, only_local=False); ao.inputs["Distance"].default_value = .10 * H; ao = ao.outputs["AO"]
         far = g.n("AmbientOcclusion", samples=12, only_local=False); far.inputs["Distance"].default_value = .32 * H; far = far.outputs["AO"]
-        soft = g.n("Bevel", samples=8); soft.inputs[0].default_value = .0075 * H
+        soft = g.n("Bevel", samples=8); soft.inputs[0].default_value = .010 * H
         edge = g.ramp(g.m("SUBTRACT", 1.0, g.v("DOT_PRODUCT", soft.outputs[0], nor)), .02, .22)
         edge = g.m("MULTIPLY", edge, g.ramp(ao, .55, .9))
         # bong khe: toi va dam mau hon chu khong xam
@@ -122,7 +122,7 @@ def shader(kind, H, image, arts=()):
             scr = g.m("MULTIPLY", g.ramp(fine.outputs[0], .60, .74), .22 if kind != "metal" else .16)
             c = g.mix(scr, c, g.v("MULTIPLY", c, (1.5, 1.42, 1.32)))
             wear = g.m("MULTIPLY", edge, g.ramp(fine.outputs[0], .30, .55, .55, 1.0))
-            c = g.mix(g.m("MULTIPLY", wear, {"metal": .80, "hide": .50, "rock": .5}[kind]), c, g.v("ADD", g.v("MULTIPLY", c, (1.75, 1.66, 1.5)), (.035, .03, .025)))
+            c = g.mix(g.m("MULTIPLY", wear, {"metal": .80, "hide": .50, "rock": .5}[kind]), c, g.v("ADD", g.v("MULTIPLY", c, (2.1, 1.98, 1.8)), (.035, .03, .025)))
             if kind == "metal":                               # dai bong nghieng kieu ve tay
                 sheen = g.v("DOT_PRODUCT", nor, (-.42, -.62, .66))
                 c = g.mix(g.m("MULTIPLY", g.ramp(sheen, .72, .97), .42), c, g.v("ADD", g.v("MULTIPLY", c, (1.6, 1.55, 1.45)), (.05, .045, .035)))

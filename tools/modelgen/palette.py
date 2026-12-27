@@ -2,7 +2,7 @@
 import numpy as np
 
 TILES = ["stone", "stone_light", "iron", "wood", "gold", "teal_glow", "ember_glow", "red", "rust", "leather", "skin", "hair", "teal", "linen", "dark", "ivory"]
-RGB = np.array([(82, 74, 76), (152, 137, 127), (92, 83, 82), (165, 95, 50), (198, 143, 56), (62, 200, 208), (248, 112, 40), (150, 60, 50), (182, 82, 46), (108, 66, 46),
+RGB = np.array([(82, 74, 76), (152, 137, 127), (112, 99, 96), (165, 95, 50), (222, 160, 58), (62, 200, 208), (248, 112, 40), (172, 58, 48), (212, 90, 48), (118, 72, 50),
                 (235, 160, 112), (92, 62, 52), (52, 130, 125), (212, 188, 152), (66, 59, 63), (235, 205, 160)], float) / 255
 # model dot v08 muon ten vat lieu nhung mau khac bang chung: ten model -> {so vat lieu: mau}
 PAL = {
