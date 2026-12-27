@@ -6,6 +6,16 @@ const Sim := preload("res://game/flail/flail_sim.gd")
 const Fx := preload("res://game/siege/fx.gd")
 const Trail := preload("res://game/flail/trail.gd")
 const LINKS := 26
+const FIRE := Color(1.0, 0.45, 0.14)
+## Linh dung lai hinh cua linh khac, them do cam tay
+const LOOKS := {"bomber": {"like": "runner", "name": "Lính ôm thùng"}, "stoker": {"like": "foot", "name": "Lính ném than", "weapon": "props/overseer_shovel"}}
+## Dau bua: [model, ten nut, thu phong, chinh tam, lat nguoc]
+const HEADS := {
+	"hammer": ["traps/counterweight_hammer", "Hammer", 1.28, Vector3.ZERO, false],
+	"mace": ["props/captain_mace", "Body", 1.75, Vector3(0, -0.62, 0), true],
+	"gear": ["props/big_gear", "Gear", 1.0, Vector3.ZERO, false],
+	"furnace": ["props/furnace", "Body", 0.72, Vector3(0, -1.1, 0), false],
+}
 
 var war: Sim
 var fx: Fx
@@ -20,18 +30,31 @@ var _roll: Array[float] = []             ## goc lac cua tung dau bua
 var _skid := 0.0
 var _barrels := {}
 var _spin := {}                          ## id -> goc lon khi bay
-var _warn: MeshInstance3D
-var _warn_look: ShaderMaterial
 var _last := {}
 var _look := Vector3.ZERO                ## camera ngo theo An mot chut
 var _whoosh := 0.0
+var weapon := "hammer"
+var _rings: Array[MeshInstance3D] = []   ## vong bao nguy hiem, dung lai moi khung
+var _lanes: Array[MeshInstance3D] = []   ## duong huc
+var _traps: Array = []                   ## [bay, phan dong, vat lieu vong]
+var _coals := {}
+var _pools := {}
+var _picks := {}
+var _coal_mesh: SphereMesh
+var _find: Label3D                       ## "NHAT BUA!" tren qua bua bi dut xich
+var _find_ring: MeshInstance3D
 
 
-func open(w: Sim) -> void:
+func open(w: Sim, region := 0, arm := "hammer") -> void:
 	war = w
+	theme = region
+	weapon = arm
 	sim = BattleSim.new({"id": 1, "gate_at": 16.0, "waves": [], "machines": [{"side": "L", "platform": 6.8}]}, {})
 	var types := GameData.enemies()
-	for id: String in w.data.foes:
+	for id: String in LOOKS:
+		types[id] = (types[LOOKS[id].like] as Dictionary).duplicate()
+		types[id].merge(LOOKS[id], true)
+	for id: String in _needed():
 		_enemy_scenes[id] = load("res://assets/models/%s.glb" % types[id].model)
 	sim.enemy_types = types
 	_build_light()
@@ -40,13 +63,83 @@ func open(w: Sim) -> void:
 	add_child(fx)
 	fx.setup(camera)
 	_build_an()
-	_warn = _flat_ring(Vector2(2.2, 9.0), 1.0)
-	_warn_look = (_warn.mesh as PlaneMesh).material
-	_warn_look.set_shader_parameter("tint", RED)
-	_warn_look.set_shader_parameter("ready", 1.0)
-	_warn.visible = false
+	for i in 14:
+		_rings.append(_danger(Vector2(2, 2), 0.0))
+	for i in 4:
+		_lanes.append(_danger(Vector2(2.2, 11.0), 1.0))
+	_coal_mesh = SphereMesh.new()
+	_coal_mesh.radius = 0.32
+	_coal_mesh.height = 0.6
+	_coal_mesh.radial_segments = 10
+	_coal_mesh.rings = 5
+	var hot := StandardMaterial3D.new()
+	hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hot.albedo_color = Color(1.0, 0.52, 0.16)
+	_coal_mesh.material = hot
+	for o in war.traps:
+		_build_floor_trap(o)
+	_find = Label3D.new()
+	_find.text = "NHẶT BÚA!"
+	_find.font_size = 120
+	_find.outline_size = 40
+	_find.pixel_size = 0.006
+	_find.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_find.no_depth_test = true
+	_find.modulate = TEAL
+	_find.outline_modulate = Color(0.08, 0.07, 0.09)
+	_find.visible = false
+	add_child(_find)
+	_find_ring = _danger(Vector2(3.0, 3.0), 0.0)
+	((_find_ring.mesh as PlaneMesh).material as ShaderMaterial).set_shader_parameter("tint", TEAL)
 	fx.play("puff_a", spot(Vector2.ZERO), 0.02, 0.1)        # may nap san bo ve o khung hinh dau
 	fx.burst("dust", Vector3(0, -6, 0), 0.05)
+
+
+## Chi nap mau linh se gap trong man (vo tan thi nap het).
+func _needed() -> Array:
+	if war.endless():
+		return war.data.foes.keys()
+	var out := {}
+	for w: Dictionary in war.data.waves:
+		for g: Dictionary in w.groups:
+			out[g.type] = true
+			for c: Array in war.data.foes[g.type].get("summon", []):
+				out[c[0]] = true
+	return out.keys()
+
+
+func _danger(size: Vector2, square: float) -> MeshInstance3D:
+	var n := _flat_ring(size, square)
+	var look := (n.mesh as PlaneMesh).material as ShaderMaterial
+	look.set_shader_parameter("tint", RED)
+	look.set_shader_parameter("ready", 1.0)
+	n.visible = false
+	return n
+
+
+func _build_floor_trap(o: Sim.Trap) -> void:
+	var ring := _danger(Vector2.ONE * Sim.Trap.R * 2.1, 1.0 if o.kind == "spikes" else 0.0)
+	ring.position = spot(o.at, 0.07)
+	ring.visible = true
+	var part: Node3D = null
+	if o.kind == "spikes":
+		var n := _model("traps/spike_trap", spot(o.at, -0.86), Vector3(0.94, 1.0, 0.94))
+		part = n.find_child("Spikes", true, false)
+	else:
+		var hole := MeshInstance3D.new()
+		var disc := CylinderMesh.new()
+		disc.top_radius = Sim.Trap.R * 0.86
+		disc.bottom_radius = disc.top_radius
+		disc.height = 0.05
+		var ink := StandardMaterial3D.new()
+		ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ink.albedo_color = Color(0.16, 0.07, 0.05)
+		disc.material = ink
+		hole.mesh = disc
+		hole.position = spot(o.at, 0.035)
+		add_child(hole)
+		part = hole
+	_traps.append([o, part, (ring.mesh as PlaneMesh).material, part.position.y])
 
 
 func spot(p: Vector2, up := 0.0) -> Vector3:
@@ -87,7 +180,7 @@ func _build_yard() -> void:
 	var z := Sim.BOTTOM + 1.0
 	while z > Sim.TOP - 11.0:
 		for x: float in [-3.6, -1.2, 1.2, 3.6]:
-			_model("environment/stone_lane", Vector3(x, LANE_Y - 0.52, z - 1.5), Vector3(1.0, 1, 0.815))
+			_model("environment/" + ("furnace_lane" if theme == 2 and absf(x) > 3.0 else "stone_lane"), Vector3(x, LANE_Y - 0.52, z - 1.5), Vector3(1.0, 1, 0.815))
 		z -= 3.0
 	_box(Vector3(9.6, LANE_Y - 0.5, 26.0), Vector3(0, (LANE_Y - 0.5) * 0.5, -7.6), Color(0.20, 0.19, 0.20))
 	# phu mot lop toi mong len gach cho nen diu lai, linh va bua noi len
@@ -97,7 +190,7 @@ func _build_yard() -> void:
 	var ink := StandardMaterial3D.new()
 	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ink.albedo_color = Color(0.13, 0.12, 0.15, 0.42)
+	ink.albedo_color = [Color(0.13, 0.12, 0.15, 0.42), Color(0.10, 0.12, 0.20, 0.46), Color(0.16, 0.09, 0.08, 0.52)][theme]
 	ink.render_priority = -5
 	sheet.material = ink
 	veil.mesh = sheet
@@ -146,9 +239,19 @@ func _build_an() -> void:
 
 
 func _add_ball() -> void:
-	var src := _model("traps/counterweight_hammer", Vector3.ZERO)
-	var h := src.find_child("Hammer", true, false) as Node3D
-	h.reparent(self)
+	var look: Array = HEADS[weapon]
+	var src := _model(look[0], Vector3.ZERO)
+	var part := src.find_child(look[1], true, false) as Node3D
+	var h := Node3D.new()
+	add_child(h)
+	part.owner = null
+	part.get_parent().remove_child(part)
+	h.add_child(part)
+	part.transform = Transform3D(Basis.from_scale(Vector3.ONE * look[2] / 1.28), look[3] * look[2] / 1.28)
+	if look[4]:                          # chuy: can quay ve phia tay An
+		part.transform = Transform3D(Basis(Vector3.RIGHT, PI), Vector3.ZERO) * part.transform
+	for m in h.find_children("*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	src.queue_free()
 	_heads.append(h)
 	var t := Trail.new()
@@ -184,9 +287,15 @@ func react(ev: Dictionary) -> void:
 			var look: Dictionary = sim.enemy_types[f.type]
 			if f.boss:
 				look = look.duplicate()
-				look.scale = 1.5
+				look.scale = f.def.get("scale", 1.5)
 			v.setup(f, look, _enemy_scenes[f.type])
 			_views[f.id] = v
+			if war.foes.size() > 16 and f.weight < 2.0:      # dong qua thi linh nho chi con vong duoi chan, may do nang
+				for m: MeshInstance3D in v._model.find_children("*", "MeshInstance3D", true, false):
+					m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if f.bomb:
+				var keg := _model("props/barrel", Vector3(0, 1.75, 0.1), Vector3.ONE * 0.72, 0.0, v)
+				keg.rotation.z = PI * 0.5
 			v.position = spot(f.at, f.high)
 			if f.boss:
 				_say("roar", 0.8, 0.0, 0)
@@ -243,6 +352,67 @@ func react(ev: Dictionary) -> void:
 		"charge":
 			_say("roar", 1.1, 0.0, 0)
 			fx.play("gust", spot(ev.foe.at, 0.9), 4.5, 0.45, {"way": Fx.ALONG, "dir": spot(ev.foe.face) - spot(Vector2.ZERO), "start": 0.4})
+		"leap":
+			_say("bolt", 0.5, 0.0, 0)
+			fx.burst("dust", spot(ev.foe.at), 1.4)
+		"whirl":
+			_say("fling", 0.8, 0.0, 0)
+			(_views[ev.foe.id] as EnemyView).say("TRÁNH RA!", 1.6)
+		"pound":
+			_ground_hit(ev.foe.at, ev.r * 1.7)
+			fx.play("shock", spot(ev.foe.at, 0.1), ev.r * 2.3, 0.45, {"way": Fx.FLAT, "start": 0.2, "tint": Color(1.0, 0.7, 0.45)})
+			shake(0.5)
+			_say("strike", 0.55, 3.0, 0)
+		"plate":
+			popup("VỠ GIÁP! CÒN %d" % ev.left if ev.left > 0 else "HẾT GIÁP! ĐẬP ĐI!", spot(ev.foe.at, 3.4), TEAL, 115)
+			fx.burst("chips", spot(ev.foe.at, 1.4), 2.0)
+			fx.play("clash", spot(ev.foe.at, 1.4), 4.0, 0.3, {"roll": randf() * TAU})
+			_mark(ev.foe)
+			_say("snap", 0.9, 2.0, 0)
+			shake(0.35)
+		"lob":
+			_say("fling", 1.2, -4.0, 80)
+		"shot":
+			fx.play("boom", spot(ev.at, 0.4), ev.r * 1.9, 0.4, {"roll": randf() * TAU, "hold": 0.2})
+			fx.play("crack", spot(ev.at, 0.04), ev.r * 2.0, 0.8, {"way": Fx.FLAT, "roll": randf() * TAU, "hold": 0.4})
+			_say("strike", 1.1, -5.0, 90)
+			shake(0.12)
+		"trap":
+			var o: Sim.Trap = ev.trap
+			if o.kind == "spikes":
+				_say("stab", 0.9, -8.0, 200)
+				fx.burst("dust", spot(o.at), 0.6)
+			else:
+				for k in 3:                  # cot lua: ba qua lua noi nhau boc len
+					fx.play("boom", spot(o.at, 0.5), 2.5 - k * 0.45, 0.5, {"roll": randf() * TAU, "hold": 0.35, "wait": k * 0.07, "to": spot(o.at, 1.0 + k * 1.1)})
+				_say("fling", 0.6, -9.0, 200)
+		"sawing":
+			(_views[ev.foe.id] as EnemyView).say("CƯA XÍCH!", 0.9)
+			_say("creak", 1.3, -4.0, 150)
+		"snapped":
+			popup("ĐỨT XÍCH!", spot(war.an, 2.8), RED, 140)
+			fx.play("clash", spot(ev.at, 0.8), 2.6, 0.3, {"roll": randf() * TAU})
+			_say("snap", 0.8, 3.0, 0)
+			shake(0.3)
+		"mended":
+			popup("NỐI LẠI RỒI!", spot(ev.at, 2.2), TEAL, 110)
+			_say("repair", 1.2, 0.0, 0)
+		"picked":
+			if ev.kind == "heart":
+				popup("+1 TIM", spot(war.an, 2.8), Color(1.0, 0.5, 0.45), 120)
+				_say("repair", 1.3, 0.0, 0)
+			else:
+				_say("coin", 1.4, -9.0, 60)
+		"slam":
+			var c := spot(ev.at)
+			for i in 6:
+				fx.play("boom", c + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 6.0) * 2.4 + Vector3(0, 0.5, 0), 2.8, 0.45, {"roll": randf() * TAU, "wait": 0.03 * i})
+			_ground_hit(ev.at, Sim.SLAM_R * 1.9)
+			fx.play("shock", c + Vector3(0, 0.1, 0), Sim.SLAM_R * 2.5, 0.5, {"way": Fx.FLAT, "start": 0.15, "hold": 0.3})
+			popup("NỆN!", spot(ev.at, 3.4), AMBER, 190)
+			shake(0.7)
+			_say("strike", 0.45, 5.0, 0)
+			_say("roar", 1.5, -6.0, 0)
 		"dazed":
 			(_views[ev.foe.id] as EnemyView).say("CHOÁNG", 2.2)
 			if ev.wall:
@@ -350,15 +520,100 @@ func tick(delta: float, ahead: float, moving: bool) -> void:
 			n.position = spot(o.at + (o.vel * on if o.fuse >= 0.0 else Vector2.ZERO), o.high)
 			if o.fuse >= 0.0:
 				n.rotation += Vector3(9.0, 0, 6.0) * delta
-	var big := war.boss()
-	_warn.visible = big != null and big.doing == Sim.Do.TELL
-	if _warn.visible:
-		var mid := big.at + big.face * 5.2
-		_warn.position = spot(mid, 0.06)
-		_warn.rotation.y = atan2(big.face.x, big.face.y)
+	_show_dangers(delta)
+	_show_things(delta)
 	_shake = move_toward(_shake, 0.0, delta * 0.9)
 	_look = _look.lerp(Vector3(war.an.x * 0.10, 0, (war.an.y + 2.0) * 0.05), 1.0 - exp(-4.0 * delta))
 	camera.position = _cam_home + _look + camera.global_basis * Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake * 0.55
+
+
+## Vong do va duong huc: ve lai theo luat moi khung.
+func _show_dangers(delta: float) -> void:
+	var list := war.warnings()
+	for i in _rings.size():
+		var n := _rings[i]
+		n.visible = i < list.size()
+		if n.visible:
+			n.position = spot(list[i][0], 0.06 + i * 0.002)
+			n.scale = Vector3.ONE * float(list[i][1]) * (1.0 + 0.04 * sin(Time.get_ticks_msec() * 0.02))
+			((n.mesh as PlaneMesh).material as ShaderMaterial).set_shader_parameter("tint", RED.lerp(Color(1.0, 0.85, 0.3), 0.6 * (1.0 - float(list[i][2]))))
+	var k := 0
+	for f in war.foes:
+		if f.doing == Sim.Do.TELL and f.move == "charge" and k < _lanes.size():
+			_lanes[k].visible = true
+			_lanes[k].position = spot(f.at + f.face * 6.0, 0.06)
+			_lanes[k].rotation.y = atan2(f.face.x, f.face.y)
+			_lanes[k].scale.x = f.size + 0.35
+			k += 1
+	for i in range(k, _lanes.size()):
+		_lanes[i].visible = false
+	for t: Array in _traps:
+		var o: Sim.Trap = t[0]
+		var w := o.warning()
+		(t[2] as ShaderMaterial).set_shader_parameter("tint", Color(RED, 1.0) if w > 0.0 or o.hot() else Color(0.75, 0.62, 0.45, 0.4))
+		if o.kind == "spikes":
+			var want := 0.55 if o.hot() else -0.42 + 0.12 * w
+			t[1].position.y = lerpf(t[1].position.y, t[3] + want, 1.0 - exp(-30.0 * delta))
+		else:
+			var ink := ((t[1] as MeshInstance3D).mesh as CylinderMesh).material as StandardMaterial3D
+			ink.albedo_color = Color(0.16, 0.07, 0.05).lerp(FIRE, 1.0 if o.hot() else w)
+
+
+## Than bay, vung chay, do roi, bua bi dut.
+func _show_things(delta: float) -> void:
+	var live := {}
+	for s in war.shots:
+		live[s.id] = true
+		if not _coals.has(s.id):
+			var m := MeshInstance3D.new()
+			m.mesh = _coal_mesh
+			add_child(m)
+			_coals[s.id] = m
+		var k := 1.0 - s.left / s.full
+		_coals[s.id].position = spot(s.from.lerp(s.at, k), 1.2 * (1.0 - k) + sin(k * PI) * 5.0)
+	_sweep(_coals, live)
+	live = {}
+	for p in war.pools:
+		live[p.id] = true
+		if not _pools.has(p.id):
+			var n := _danger(Vector2.ONE * p.r * 2.0, 0.0)
+			((n.mesh as PlaneMesh).material as ShaderMaterial).set_shader_parameter("tint", FIRE)
+			n.visible = true
+			n.position = spot(p.at, 0.05)
+			_pools[p.id] = n
+		if randf() < delta * 7.0:
+			fx.play("boom", spot(p.at + Vector2.from_angle(randf() * TAU) * randf() * p.r * 0.7, 0.35), 0.9, 0.35, {"roll": randf() * TAU})
+	_sweep(_pools, live)
+	live = {}
+	for o in war.picks:
+		live[o.id] = true
+		if not _picks.has(o.id):
+			var s := Sprite3D.new()
+			s.texture = UiKit.tex("heart" if o.kind == "heart" else "icon_iron")
+			s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			s.pixel_size = (1.15 if o.kind == "heart" else 0.8) / s.texture.get_width()
+			s.no_depth_test = true
+			s.render_priority = 3
+			add_child(s)
+			_picks[o.id] = s
+		_picks[o.id].position = spot(o.at, 0.7 + 0.15 * sin(o.age * 5.0) + maxf(0.0, 0.35 - o.age) * 4.0)
+	_sweep(_picks, live)
+	var lost: Sim.Ball = null
+	for b in war.balls:
+		if b.loose:
+			lost = b
+	_find.visible = lost != null
+	_find_ring.visible = lost != null
+	if lost:
+		_find.position = spot(lost.at, 2.2 + 0.2 * sin(Time.get_ticks_msec() * 0.01))
+		_find_ring.position = spot(lost.at, 0.08)
+
+
+func _sweep(all: Dictionary, live: Dictionary) -> void:
+	for id: int in all.keys():
+		if not live.has(id):
+			(all[id] as Node).queue_free()
+			all.erase(id)
 
 
 func hand() -> Vector3:
@@ -402,7 +657,10 @@ func _show_ball(i: int, delta: float, on: float) -> void:
 	h.global_transform = Transform3D(Basis(side, up, side.cross(up)).rotated(up, _roll[i]).scaled(Vector3.ONE * size), at)
 	_trails[i].wide = war.head() * 0.95
 	_trails[i].feed(at, heat, delta)
-	_draw_chain(_chains[i], grip, at + up * 0.62 * size, b.len)
+	if b.loose:                          # dut xich: con lai mot doan ngan tren tay
+		_draw_chain(_chains[i], grip, grip + Vector3(0.3, -1.0, 0.2), 1.2)
+	else:
+		_draw_chain(_chains[i], grip, at + up * 0.62 * size, b.len)
 	if i == 0:
 		_whoosh -= delta * v
 		if v > 11.0 and _whoosh <= 0.0:      # moi nua vong mot tieng gio
@@ -440,13 +698,24 @@ func _show_foe(f: Sim.Foe, delta: float, on: float, moving: bool) -> void:
 	var walk := moving and f.doing in [Sim.Do.WALK, Sim.Do.CHARGE]
 	v.animate(f.walked * 1.0 + f.id * 0.37, camera.global_basis, walk, delta)
 	v.rotation.y = atan2(f.face.x, f.face.y)
+	if f.haste > 0.0 and moving and randf() < delta * 1.5:
+		fx.burst("dust", v.position, 0.25)
 	match f.doing:
+		Sim.Do.WHIRL:
+			_spin[f.id] = _spin.get(f.id, 0.0) + delta * 17.0
+			v.rotation.y = _spin[f.id]
+			if randf() < delta * 9.0:
+				fx.play("slash", spot(f.at, 1.1), 3.6, 0.2, {"way": Fx.FLAT, "roll": _spin[f.id]})
+		Sim.Do.LEAP:
+			v.rotation.x = 0.3
+		Sim.Do.CUT:
+			v.rotation.x = 0.3 + sin(Time.get_ticks_msec() * 0.04) * 0.12
 		Sim.Do.FLY:
 			_spin[f.id] = _spin.get(f.id, 0.0) + delta * (6.0 + f.vel.length() * 0.5) * (1.0 if f.dead or f.hp < f.max_hp else 0.0)
 			v.rotation.x = -_spin[f.id]
 			v._bar.visible = false
 		Sim.Do.WIND:
-			v.rotation.x = -0.35 * (1.0 - f.left / 0.62)
+			v.rotation.x = -0.35 * (1.0 - f.left / f.full)
 		Sim.Do.TELL:
 			v.rotation.x = -0.25
 			v.position += Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 0.05

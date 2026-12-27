@@ -195,19 +195,9 @@ func _many(progress: Node) -> void:
 	await frames(6); ok(battle._story == null and battle.sim.tick > t and "before_10" in progress.seen, "doc xong thi vao tran, khong hien lai")
 
 
+## Man hinh ngoai tran nay thuoc ve Bua Xich (tests/test_flail.gd); o day chi con ban luu cu.
 func _menu(progress: Node) -> void:
-	progress.open_screen = "home"; progress.stars = {}; progress.iron = 130; progress.workshop = {}
-	change_scene_to_file("res://game/menu/menu.tscn"); await frames(4)
-	var menu := current_scene
-	for id: String in ["map", "chapter", "workshop", "settings", "home"]:
-		menu.show_screen(id); await frames(2); ok(menu.screen == id and menu._root.get_child_count() > 1, "mo man hinh " + id)
-	menu.show_screen("workshop"); await frames(2)
-	var buy: Button = menu._root.find_child("Buy_gate", true, false)
-	buy.pressed.emit(); await frames(2); ok(progress.iron == 10 and int(progress.workshop.gate) == 1, "mua nang cap tru dung Sat")
-	buy = menu._root.find_child("Buy_chain", true, false); ok(buy.disabled, "thieu Sat thi khong mua duoc")
-	menu.back(); await frames(2); ok(menu.screen == "home", "nut lui ve sanh")
-	ok(menu._next_level() == 1 and not progress.unlocked(11), "nguoi moi bat dau tu man 1")
-	menu._open_level(30); await frames(2); ok(menu._pop != null, "bang thong tin man"); menu.back(); ok(menu._pop == null and menu.screen == "home", "nut lui dong bang truoc")
+	progress.stars = {}; progress.iron = 130; progress.workshop = {}
 	# luu, doc lai va nang cap ban luu cu
 	var old := {"schemaVersion": 1, "stars": {"1": 3, "2": 1}, "sound": false}
 	ok(progress.load_from(old) and progress.stars_of(1) == 3 and progress.iron == 150 + 105 and not progress.sound, "ban luu cu giu sao va duoc bu Sat")

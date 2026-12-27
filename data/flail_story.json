@@ -1,0 +1,182 @@
+{
+ "before_1": [
+  [
+   "",
+   "Thành Trì Xích Sắt chắn ngang khe núi, che chở ngôi làng dưới thung lũng. Đêm nay, sau nhiều năm im lặng, tiếng tù và lại vang lên."
+  ],
+  [
+   "linh",
+   "Anh An! Quân giáp sắt tràn qua cổng rồi. Đông lắm!"
+  ],
+  [
+   "an",
+   "Quả búa đối trọng của cha vẫn còn trên xích. Nặng bằng ba người."
+  ],
+  [
+   "linh",
+   "Anh nhấc sao nổi?"
+  ],
+  [
+   "an",
+   "Không cần nhấc. Cứ chạy vòng, để đà của nó làm việc."
+  ]
+ ],
+ "before_5": [
+  [
+   "linh",
+   "Tên to nhất đang dẫn đầu kìa. Đội trưởng cổng!"
+  ],
+  [
+   "an",
+   "Hắn chỉ biết húc thẳng. Mình tránh, hắn đâm vào tường, rồi tới lượt mình."
+  ]
+ ],
+ "after_5": [
+  [
+   "elder",
+   "Hai đứa giữ được cổng rồi! Cây chùy của hắn nặng mà nhanh, cháu lấy mà dùng."
+  ],
+  [
+   "linh",
+   "Để em gắn nó vào xích. Xưởng của cha còn đủ đồ nghề!"
+  ]
+ ],
+ "before_10": [
+  [
+   "commander",
+   "Một thằng nhóc với cục sắt trên dây mà cản được quân ta sao? Giáp Đồng, dẫm nát nó."
+  ],
+  [
+   "linh",
+   "Hắn mặc ba lớp giáp. Quay búa thật nhanh vào, anh An!"
+  ]
+ ],
+ "after_10": [
+  [
+   "woman",
+   "Cả làng đã xuống hầm an toàn. Cảm ơn hai cháu!"
+  ],
+  [
+   "an",
+   "Tên chỉ huy gọi đúng tên quả búa. Có người đã kể cho hắn nghe về cha."
+  ]
+ ],
+ "before_11": [
+  [
+   "linh",
+   "Chúng bỏ cổng đá, vòng lên hành lang xích rồi. Sàn ở đó toàn chông."
+  ],
+  [
+   "an",
+   "Chông đâu có chọn phe. Mình hất chúng vào đó."
+  ]
+ ],
+ "before_12": [
+  [
+   "linh",
+   "Có cả lính phá xích! Búa đứng yên là chúng cưa ngay."
+  ],
+  [
+   "an",
+   "Vậy thì không cho búa đứng yên. Lỡ đứt thì chạy tới nhặt lại."
+  ]
+ ],
+ "before_15": [
+  [
+   "linh",
+   "Cai Xích! Hắn chuyên giật vũ khí của người khác."
+  ],
+  [
+   "an",
+   "Hắn kéo thì mình kéo ngược lại. Xem ai mỏi tay trước."
+  ]
+ ],
+ "after_15": [
+  [
+   "linh",
+   "Bánh răng tời của hắn to thật. Gắn vào xích là quét được cả hàng!"
+  ]
+ ],
+ "before_20": [
+  [
+   "commander",
+   "Kẻ Phá Xích. Bẻ sợi xích đó, thằng nhóc chỉ còn hai bàn tay không."
+  ],
+  [
+   "an",
+   "Lúc hắn xoay rìu thì đừng tới gần. Xoay xong hắn chóng mặt, đó mới là lúc."
+  ]
+ ],
+ "after_20": [
+  [
+   "linh",
+   "Anh ơi, trong túi hắn có bản vẽ mới, nét chữ của cha!"
+  ],
+  [
+   "an",
+   "Cha còn sống… Ông đang ở dưới lòng thành, ngay cạnh lò máy."
+  ]
+ ],
+ "before_21": [
+  [
+   "",
+   "Dưới lòng thành, những lò máy cổ vẫn đỏ lửa. Cả pháo đài, cả đập nước đầu nguồn, đều nối vào đây."
+  ],
+  [
+   "linh",
+   "Mấy ô sàn đỏ lên là sắp phun lửa đó. Coi chừng chân!"
+  ]
+ ],
+ "before_25": [
+  [
+   "keeper",
+   "An? Linh? Đừng lại gần! Quản Lò canh ở đây, hắn ném than như mưa."
+  ],
+  [
+   "an",
+   "Cha! Cố chờ chúng con một chút."
+  ]
+ ],
+ "after_25": [
+  [
+   "keeper",
+   "Các con lớn quá rồi… Chúng bắt cha sửa máy để mở đập, nhấn chìm cả thung lũng."
+  ],
+  [
+   "keeper",
+   "Cầm lấy lò than này. Treo lên xích, đập tới đâu cháy tới đó."
+  ],
+  [
+   "linh",
+   "Vậy mình chặn chúng trước khi tới đập!"
+  ]
+ ],
+ "before_30": [
+  [
+   "commander",
+   "Ngươi quật ngã được cả đội quân của ta? Vậy thử quật ngã một tòa thành xem."
+  ],
+  [
+   "keeper",
+   "Cự Thú Thành! Nó giậm xong thì thở dốc, lúc đó giáp mới hở. Chờ đúng nhịp, con trai!"
+  ]
+ ],
+ "after_30": [
+  [
+   "commander",
+   "Không thể nào… chỉ là một cục sắt trên dây xích…"
+  ],
+  [
+   "keeper",
+   "Sắt thì ai cũng có. Giữ được đà cho nó mới khó."
+  ],
+  [
+   "linh",
+   "Cổng còn đứng, đập còn nguyên, và cha đã về nhà!"
+  ],
+  [
+   "",
+   "Thành Trì Xích Sắt lại sáng đèn. Cảm ơn bạn đã giữ thành cùng An và Linh."
+  ]
+ ]
+}

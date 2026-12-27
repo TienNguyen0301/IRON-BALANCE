@@ -1,0 +1,148 @@
+extends RefCounted
+## Chien dich Bua Xich: 30 man, xuong, bon loai bua, vo tan. Tien trinh nam trong Progress.war.
+## Khong dat class_name de goi cap nhat chay duoc tren APK dang cai.
+
+const COUNT := 30
+const ENDLESS_FROM := 5                  ## qua man nay thi mo vo tan
+const BOSSES := ["captain", "bronze", "warden", "shatter", "overseer", "fortress"]
+const UPGRADES := {
+	"power": {"name": "Búa nặng", "text": "Đập đau hơn 8% mỗi cấp", "icon": "gear", "prices": [120, 200, 320, 480, 700]},
+	"len":   {"name": "Xích dài", "text": "Xích dài hơn 5% mỗi cấp", "icon": "chain", "prices": [120, 220, 360, 540]},
+	"heart": {"name": "Áo giáp da", "text": "Thêm 1 tim mỗi cấp", "icon": "gate", "prices": [200, 450, 800]},
+	"fury":  {"name": "Tay nóng", "text": "Nộ đầy nhanh hơn 12% mỗi cấp", "icon": "brake", "prices": [120, 220, 360, 540]},
+	"start": {"name": "Túi đồ nghề", "text": "Vào trận có sẵn thẻ nâng cấp", "icon": "blueprint", "prices": [400, 900]},
+}
+## head: co dau bua; power: suc; loss: hao da; fast: toc do toi da; keep: mat da moi cu dap; crack: de vo giap; burn: no lan
+const WEAPONS := {
+	"hammer":  {"name": "Búa đối trọng", "text": "Cân bằng, dễ dùng", "from": 0},
+	"mace":    {"name": "Chùy đội trưởng", "text": "Nhỏ mà nhanh, phá giáp dễ", "from": 5, "head": 0.86, "fast": 1.16, "power": 0.98, "crack": 5.0},
+	"gear":    {"name": "Bánh răng tời", "text": "To bản, đập không mất đà", "from": 15, "head": 1.26, "fast": 0.94, "power": 0.92, "keep": 0.35},
+	"furnace": {"name": "Lò than", "text": "Đập mạnh là nổ lửa", "from": 25, "head": 1.05, "fast": 0.97, "power": 0.95, "burn": 20.0},
+}
+
+
+static func base() -> Dictionary:
+	return GameData._read("res://data/flail.json")
+
+
+static func levels() -> Array:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://data/flail_levels.json"))
+
+
+static func story() -> Dictionary:
+	return GameData._read("res://data/flail_story.json")
+
+
+## "foot 6 .3 0 top,runner 8 .2 5 any" -> cac nhom linh
+static func groups(text: String) -> Array:
+	var out := []
+	for g in text.split(","):
+		var a := g.split(" ")
+		out.append({"type": a[0], "n": int(a[1]), "gap": float(a[2]), "t": float(a[3]), "side": a[4]})
+	return out
+
+
+## Du lieu day du mot man cho flail_sim.
+static func level(n: int) -> Dictionary:
+	var d := base()
+	var l: Dictionary = levels()[n - 1]
+	d.merge(l, true)
+	var w := []
+	for i in l.waves.size():
+		w.append({"groups": groups(l.waves[i]), "barrels": l.barrels[i]})
+	d.waves = w
+	d.id = n
+	return d
+
+
+## Cac loai linh va trum co trong man, theo thu tu gap.
+static func cast(n: int) -> Array[String]:
+	var out: Array[String] = []
+	for w: String in levels()[n - 1].waves:
+		for g: Dictionary in groups(w):
+			if g.type not in out:
+				out.append(g.type)
+	return out
+
+
+static func endless() -> Dictionary:
+	var d := base()
+	d.id = 0
+	d.endless = _endless_wave
+	d.waves = [_endless_wave(0)]
+	d.traps = []
+	return d
+
+
+## Dot thu i (tu 0) cua vo tan: dong dan, cu nam dot mot trum.
+static func _endless_wave(i: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(i * 97 + int(Time.get_unix_time_from_system() / 86400.0))      # moi ngay mot thu tu khac
+	var out := []
+	var room := 14.0 + minf(i, 24.0) * 2.6
+	if i % 5 == 4:
+		out.append({"type": BOSSES[(i / 5) % BOSSES.size()], "n": 1, "gap": 1.0, "t": 0.0, "side": "top"})
+		room *= 0.5
+	var kinds := [["foot", 1.0, 0], ["runner", 0.9, 1], ["armored", 2.6, 2], ["siege", 9.0, 3], ["support", 5.0, 4], ["breaker", 2.0, 6], ["bomber", 2.2, 8], ["stoker", 4.0, 10]]
+	kinds = kinds.filter(func(k: Array) -> bool: return i >= k[2])
+	var t := 0.0
+	while room > 1.0:
+		var k: Array = kinds[rng.randi() % kinds.size()] if out.size() % 2 else kinds[rng.randi() % mini(2, kinds.size())]
+		var n := clampi(int(rng.randf_range(7.0, 14.0) / k[1]), 1, 16)
+		out.append({"type": k[0], "n": n, "gap": 0.13 if k[1] < 1.5 else 0.35 if k[1] < 4.0 else 1.4, "t": t, "side": ["any", "any", "top", "left", "right"][rng.randi() % 5]})
+		room -= n * float(k[1])
+		t += rng.randf_range(2.0, 4.0)
+	return {"groups": out, "barrels": 2}
+
+
+# --- xuong
+static func price(id: String, have: int) -> int:
+	var p: Array = UPGRADES[id].prices
+	return p[have] if have < p.size() else -1
+
+
+static func owned(id: String) -> bool:
+	return WEAPONS[id].from == 0 or Progress.war_stars(WEAPONS[id].from) > 0
+
+
+## Do An mang vao tran.
+static func kit() -> Dictionary:
+	var up: Dictionary = Progress.war.up
+	var w: Dictionary = WEAPONS[weapon()]
+	var k := w.duplicate()
+	k.power = float(w.get("power", 1.0)) * (1.0 + 0.08 * int(up.get("power", 0)))
+	k.len = 1.0 + 0.05 * int(up.get("len", 0))
+	k.hearts = int(up.get("heart", 0))
+	k.fury = 1.0 + 0.12 * int(up.get("fury", 0))
+	var bag := ["area", "ready", "cool", "chain", "damage"]
+	bag.shuffle()
+	k.cards = bag.slice(0, int(up.get("start", 0)))
+	return k
+
+
+static func weapon() -> String:
+	var id: String = Progress.war.get("weapon", "hammer")
+	return id if WEAPONS.has(id) and owned(id) else "hammer"
+
+
+## Lan dau: 100 + 25 moi sao them (+6 moi man). Choi lai: 25 + 25 moi sao moi.
+static func reward(n: int, had: int, got: int) -> int:
+	if got <= 0:
+		return 0
+	return 100 + 6 * (n - 1) + 25 * (got - 1) if had == 0 else 25 + 25 * maxi(0, got - had)
+
+
+## Sao phu cua man: [da dat chua, chu hien]
+static func goal(sim: RefCounted) -> Array:
+	var g: Dictionary = sim.data.goal
+	var v := int(g.value)
+	match String(g.type):
+		"combo": return [sim.best_combo >= v, "%s (cao nhất %d)" % [g.text, sim.best_combo]]
+		"time": return [sim.tick / 60 <= v, "%s (%d giây)" % [g.text, sim.tick / 60]]
+		"hurt": return [sim.hurts <= v, "%s (trúng %d)" % [g.text, sim.hurts]]
+	var n := int(sim.tally.get(g.type, 0))
+	return [n >= v, "%s (được %d)" % [g.text, n]]
+
+
+static func stars(sim: RefCounted) -> int:
+	return 0 if not sim.won() else 1 + int(sim.hearts >= 3) + int(goal(sim)[0])

@@ -11,6 +11,7 @@ var shake := true
 var iron := 0                   ## Sat, de nang cap xuong
 var workshop := {}              ## ten nang cap -> cap
 var seen := []                  ## canh truyen da xem
+var war := {"stars": {}, "up": {}, "weapon": "hammer", "best": 0, "seen": []}      ## chien dich Bua Xich
 var current_level := 1
 var open_screen := "home"       ## menu mo o man hinh nay (khong luu)
 var keep := true                ## bai kiem tra dat false de khong ghi de tien trinh that
@@ -36,6 +37,11 @@ func load_from(data: Dictionary) -> bool:
 	iron = int(data.get("iron", 0))
 	workshop = data.get("workshop", {})
 	seen = data.get("seen", [])
+	var w: Dictionary = data.get("war", {})
+	for k: String in war:
+		if typeof(w.get(k)) == typeof(war[k]) or war[k] is int and w.get(k) is float:
+			war[k] = w[k]
+	war.best = int(war.best)
 	if v == 1:
 		for k: String in stars:
 			iron += Workshop.reward(int(k), 0, int(stars[k]))
@@ -43,7 +49,7 @@ func load_from(data: Dictionary) -> bool:
 
 
 func to_dict() -> Dictionary:
-	return {"schemaVersion": SCHEMA, "stars": stars, "sound": sound, "music": music, "shake": shake, "iron": iron, "workshop": workshop, "seen": seen}
+	return {"schemaVersion": SCHEMA, "stars": stars, "sound": sound, "music": music, "shake": shake, "iron": iron, "workshop": workshop, "seen": seen, "war": war}
 
 
 func stars_of(level: int) -> int:
@@ -68,6 +74,50 @@ func record(level: int, count: int) -> int:
 	stars[str(level)] = maxi(count, stars_of(level))
 	save()
 	return got
+
+
+# --- Bua Xich
+func war_stars(level: int) -> int:
+	return int(war.stars.get(str(level), 0))
+
+
+func war_open(level: int) -> bool:
+	return level == 1 or war_stars(level - 1) > 0
+
+
+func war_total() -> int:
+	var n := 0
+	for k: String in war.stars:
+		n += int(war.stars[k])
+	return n
+
+
+## Ghi ket qua mot man (n > 0) hoac mot luot vo tan (n = 0, count = dot toi duoc).
+func war_record(n: int, count: int, got: int) -> void:
+	iron += got
+	if n > 0:
+		if count > 0:
+			war.stars[str(n)] = maxi(count, war_stars(n))
+	else:
+		war.best = maxi(count, int(war.best))
+	save()
+
+
+func war_buy(id: String, price: int) -> bool:
+	if price < 0 or iron < price:
+		return false
+	iron -= price
+	war.up[id] = int(war.up.get(id, 0)) + 1
+	save()
+	return true
+
+
+func war_seen(id: String) -> bool:
+	if id in war.seen:
+		return true
+	war.seen.append(id)
+	save()
+	return false
 
 
 func buy(id: String) -> bool:

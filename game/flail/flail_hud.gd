@@ -6,7 +6,14 @@ const Sim := preload("res://game/flail/flail_sim.gd")
 var war: Sim
 var guide := 0.0                         ## > 0: dang chi cach keo
 var finger := Vector2.INF
+var note := ""                           ## loi nhac dau man
+var note_left := 0.0
+var goal := ""                           ## sao phu, hien o goc
+var slam_at := Vector2.ZERO
 var _heart: PackedVector2Array
+var shy := 0.0                           ## 0..1: An dang nup duoi nut NEN, lam nut mo di
+var _full := 0.0
+var _nudge := 0.0
 var _lost_glow := 0.0
 var _pop := 0.0
 
@@ -26,6 +33,16 @@ func layout() -> void:
 	super.layout()
 	panel_rect = Rect2(0, get_viewport().get_visible_rect().size.y, get_viewport().get_visible_rect().size.x, 0)
 	_banner.position.y = get_viewport().get_visible_rect().size.y * 0.22
+	slam_at = get_viewport().get_visible_rect().size - Vector2(150, 190)
+
+
+## Cham vao nut NEN?
+func on_slam(at: Vector2) -> bool:
+	return at.distance_to(slam_at) < 135.0
+
+
+func refuse() -> void:
+	_nudge = 1.0
 
 
 func hurt() -> void:
@@ -40,6 +57,9 @@ func update(delta: float) -> void:
 	_time += delta
 	_lost_glow = maxf(0.0, _lost_glow - delta * 1.8)
 	_pop = maxf(0.0, _pop - delta * 5.0)
+	_nudge = maxf(0.0, _nudge - delta * 3.0)
+	_full = _full + delta if war.fury >= 1.0 else 0.0
+	note_left -= delta
 	_canvas.queue_redraw()
 
 
@@ -51,17 +71,26 @@ func _draw_all() -> void:
 	var top := UiKit.safe_top(self)
 	_canvas.draw_rect(Rect2(0, 0, size.x, top + 150), Color(UiKit.INK, 0.93))
 	_canvas.draw_style_box(UiKit.kit("topbar"), Rect2(-6, top + 142, size.x + 12, 36))
+	var step := minf(84.0, 520.0 / war.hearts_max)
 	for i in war.hearts_max:
-		_draw_heart(Vector2(62 + i * 84, top + 48), 2.3, i < war.hearts)
-	_text(Vector2(28, top + 128), "ĐỢT %d/%d" % [war.wave + 1, war.wave_count()], 36, UiKit.BONE)
-	for i in war.wave_count():
-		_canvas.draw_texture_rect(UiKit.sheet("pip_on" if i <= war.wave else "pip_off"), Rect2(222 + i * 86, top + 96, 78, 38), false)
+		_draw_heart(Vector2(62 + i * step, top + 48), 2.3 if step > 70.0 else 2.0, i < war.hearts)
+	if war.endless():
+		_text(Vector2(28, top + 128), "VÔ TẬN · ĐỢT %d" % (war.wave + 1), 36, UiKit.BONE)
+	else:
+		_text(Vector2(28, top + 128), "ĐỢT %d/%d" % [war.wave + 1, war.wave_count()], 36, UiKit.BONE)
+		for i in war.wave_count():
+			_canvas.draw_texture_rect(UiKit.sheet("pip_on" if i <= war.wave else "pip_off"), Rect2(222 + i * 86, top + 96, 78, 38), false)
+	if war.iron > 0:
+		_canvas.draw_texture_rect(UiKit.tex("icon_iron"), Rect2(546, top + 88, 50, 50), false)
+		_text(Vector2(602, top + 128), str(war.iron), 36, UiKit.BONE)
 	_text(Vector2(size.x - 420, top + 66), str(war.kills), 60, UiKit.AMBER, 230, HORIZONTAL_ALIGNMENT_RIGHT, 12)
 	_text(Vector2(size.x - 420, top + 122), "đã hạ", 34, UiKit.MUTED, 230, HORIZONTAL_ALIGNMENT_RIGHT)
 	var big := war.boss()
 	if big:
 		_boss_shown = lerpf(_boss_shown, big.hp / big.max_hp, 0.15)
 		var bar := UiKit.bar(_canvas, "bar_boss", Rect2(40, top + 182, size.x - 80, 112), _boss_shown, "red")
+		if big.plates > 0:
+			_text(Vector2(bar.position.x, bar.end.y - 11), "GIÁP ×%d" % big.plates, 32, UiKit.TEAL, bar.size.x - 24, HORIZONTAL_ALIGNMENT_RIGHT, 12)
 		_text(Vector2(bar.position.x + 26, bar.end.y - 11), sim.enemy_types[big.type].name.to_upper(), 32, UiKit.BONE, -1.0, HORIZONTAL_ALIGNMENT_LEFT, 12)
 		if war.balls.any(func(b: Sim.Ball) -> bool: return b.held != null):
 			var r := Rect2(size.x * 0.5 - 300, size.y * 0.36, 600, 100)
@@ -74,8 +103,30 @@ func _draw_all() -> void:
 		_text(Vector2(0, top + 330), "%d" % war.combo, roundi(120 * k), UiKit.AMBER, size.x - 40, HORIZONTAL_ALIGNMENT_RIGHT, 28)
 		_text(Vector2(0, top + 376), "liên tiếp", 36, UiKit.BONE, size.x - 40, HORIZONTAL_ALIGNMENT_RIGHT, 12)
 		_canvas.draw_rect(Rect2(size.x - 220, top + 392, 180.0 * war.combo_left / 1.6, 10), UiKit.AMBER)
+	if note_left > 0.0 and guide <= 0.0:
+		var a := clampf(note_left / 0.4, 0.0, 1.0)
+		var box := Rect2(40, size.y - 330, size.x - 330, 150)
+		_canvas.draw_style_box(UiKit.box(Color(UiKit.INK, 0.85 * a), 26), box)
+		_canvas.draw_multiline_string(UiKit.bold(), box.position + Vector2(30, 62), note, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 60, 40, 2, Color(UiKit.BONE, a))
 	if guide > 0.0:
 		_draw_guide(size)
+	else:
+		_draw_slam()
+
+
+## Nut NEN: vong no day dan, day thi sang va dap theo nhip.
+func _draw_slam() -> void:
+	var full := war.fury >= 1.0
+	var r := 104.0 * (1.0 + (0.05 * sin(_full * 9.0) if full else 0.0))
+	var c := slam_at + Vector2(sin(_nudge * 30.0) * 10.0 * _nudge, 0)
+	var see := 1.0 - 0.72 * shy
+	_canvas.draw_circle(c, r + 14.0, Color(UiKit.INK, 0.9 * see))
+	_canvas.draw_circle(c, r - 8.0, Color(UiKit.AMBER, see) if full else Color(0.23, 0.2, 0.21, see))
+	_canvas.draw_arc(c, r + 2.0, -PI / 2, -PI / 2 + TAU, 64, Color(0.35, 0.31, 0.31, see), 14.0, true)
+	if war.fury > 0.01:
+		_canvas.draw_arc(c, r + 2.0, -PI / 2, -PI / 2 + TAU * war.fury, 64, Color(1.0, 0.86, 0.45) if full else UiKit.AMBER, 14.0, true)
+	_picture("trap_hammer", c - Vector2(0, 16), 128.0, Color(1, 1, 1, see) if full else Color(0.62, 0.6, 0.62, see))
+	_text(Vector2(c.x - 100, c.y + 78), "NỆN!" if full else "NỆN", 44, UiKit.BONE if full else UiKit.MUTED, 200, HORIZONTAL_ALIGNMENT_CENTER, 18)
 
 
 func _draw_heart(at: Vector2, k: float, on: bool) -> void:

@@ -18,187 +18,212 @@
    "speed": 1.3,
    "weight": 2.0,
    "size": 0.6,
-   "shell": 16.0
+   "shell": 16.0,
+   "iron": 1
   },
   "siege": {
    "hp": 260,
    "speed": 1.5,
    "weight": 4.0,
    "size": 0.9,
-   "shell": 12.0
+   "shell": 12.0,
+   "iron": 3,
+   "moves": [
+    "charge"
+   ],
+   "rest": 4.5
   },
   "warden": {
    "hp": 2200,
    "speed": 1.5,
-   "weight": 9.0,
+   "weight": 9,
    "size": 0.95,
-   "boss": true
+   "boss": true,
+   "traits": [
+    "grab"
+   ],
+   "moves": [
+    "charge",
+    "leap"
+   ],
+   "rest": 2.2,
+   "summon": [
+    [
+     "runner",
+     12
+    ],
+    [
+     "breaker",
+     5
+    ]
+   ],
+   "iron": 14,
+   "scale": 1.5
+  },
+  "support": {
+   "hp": 40,
+   "speed": 1.8,
+   "weight": 1.0,
+   "size": 0.5,
+   "keep": 5.0,
+   "drum": true,
+   "iron": 1
+  },
+  "breaker": {
+   "hp": 45,
+   "speed": 2.5,
+   "weight": 1.3,
+   "size": 0.52,
+   "cutter": true
+  },
+  "bomber": {
+   "hp": 20,
+   "speed": 2.9,
+   "weight": 0.8,
+   "size": 0.5,
+   "bomb": true
+  },
+  "stoker": {
+   "hp": 38,
+   "speed": 1.8,
+   "weight": 1.0,
+   "size": 0.5,
+   "keep": 5.6,
+   "throw": 3.6,
+   "iron": 1
+  },
+  "captain": {
+   "hp": 1300,
+   "speed": 1.7,
+   "weight": 7,
+   "size": 0.9,
+   "boss": true,
+   "moves": [
+    "charge"
+   ],
+   "rest": 2.4,
+   "summon": [
+    [
+     "foot",
+     8
+    ],
+    [
+     "runner",
+     8
+    ]
+   ],
+   "iron": 10,
+   "scale": 1.45
+  },
+  "bronze": {
+   "hp": 1300,
+   "speed": 1.3,
+   "weight": 9,
+   "size": 1.0,
+   "boss": true,
+   "moves": [
+    "leap",
+    "charge"
+   ],
+   "rest": 2.4,
+   "plates": 3,
+   "summon": [
+    [
+     "foot",
+     10
+    ],
+    [
+     "armored",
+     3
+    ]
+   ],
+   "iron": 12,
+   "scale": 1.45
+  },
+  "shatter": {
+   "hp": 2600,
+   "speed": 1.7,
+   "weight": 9,
+   "size": 1.0,
+   "boss": true,
+   "traits": [
+    "cut"
+   ],
+   "moves": [
+    "whirl",
+    "leap",
+    "charge"
+   ],
+   "rest": 2.0,
+   "summon": [
+    [
+     "breaker",
+     6
+    ],
+    [
+     "runner",
+     14
+    ]
+   ],
+   "iron": 16,
+   "scale": 1.45
+  },
+  "overseer": {
+   "hp": 2900,
+   "speed": 1.5,
+   "weight": 9,
+   "size": 1.0,
+   "boss": true,
+   "moves": [
+    "fire",
+    "charge",
+    "fire",
+    "stomp"
+   ],
+   "coals": 6,
+   "rest": 2.0,
+   "summon": [
+    [
+     "bomber",
+     7
+    ],
+    [
+     "stoker",
+     3
+    ]
+   ],
+   "iron": 18,
+   "scale": 1.55
+  },
+  "fortress": {
+   "hp": 4000,
+   "speed": 1.3,
+   "weight": 14,
+   "size": 1.55,
+   "boss": true,
+   "moves": [
+    "charge",
+    "stomp",
+    "fire",
+    "leap"
+   ],
+   "coals": 8,
+   "plates": 2,
+   "rest": 1.8,
+   "summon": [
+    [
+     "armored",
+     4
+    ],
+    [
+     "bomber",
+     7
+    ]
+   ],
+   "iron": 25,
+   "scale": 1.0
   }
  },
- "waves": [
-  {
-   "tip": "Kéo ngón tay để quăng búa",
-   "groups": [
-    {
-     "t": 0.0,
-     "type": "foot",
-     "n": 6,
-     "gap": 0.3,
-     "side": "top"
-    },
-    {
-     "t": 4.0,
-     "type": "foot",
-     "n": 9,
-     "gap": 0.2,
-     "side": "top"
-    },
-    {
-     "t": 9.0,
-     "type": "foot",
-     "n": 14,
-     "gap": 0.15,
-     "side": "any"
-    }
-   ]
-  },
-  {
-   "tip": "Đập thùng than để nổ cả đám",
-   "barrels": 2,
-   "groups": [
-    {
-     "t": 0.0,
-     "type": "foot",
-     "n": 14,
-     "gap": 0.15,
-     "side": "any"
-    },
-    {
-     "t": 4.5,
-     "type": "runner",
-     "n": 8,
-     "gap": 0.2,
-     "side": "left"
-    },
-    {
-     "t": 8.0,
-     "type": "runner",
-     "n": 8,
-     "gap": 0.2,
-     "side": "right"
-    },
-    {
-     "t": 10.0,
-     "type": "foot",
-     "n": 16,
-     "gap": 0.12,
-     "side": "top"
-    }
-   ]
-  },
-  {
-   "tip": "Lính giáp: xoay búa thật nhanh mới vỡ",
-   "barrels": 2,
-   "groups": [
-    {
-     "t": 0.0,
-     "type": "armored",
-     "n": 4,
-     "gap": 0.5,
-     "side": "top"
-    },
-    {
-     "t": 3.0,
-     "type": "foot",
-     "n": 18,
-     "gap": 0.12,
-     "side": "any"
-    },
-    {
-     "t": 8.0,
-     "type": "armored",
-     "n": 6,
-     "gap": 0.35,
-     "side": "any"
-    },
-    {
-     "t": 11.0,
-     "type": "runner",
-     "n": 16,
-     "gap": 0.12,
-     "side": "any"
-    }
-   ]
-  },
-  {
-   "tip": "Thú công thành tới!",
-   "barrels": 3,
-   "groups": [
-    {
-     "t": 0.0,
-     "type": "siege",
-     "n": 1,
-     "gap": 1.0,
-     "side": "top"
-    },
-    {
-     "t": 1.0,
-     "type": "foot",
-     "n": 20,
-     "gap": 0.12,
-     "side": "any"
-    },
-    {
-     "t": 7.0,
-     "type": "armored",
-     "n": 6,
-     "gap": 0.3,
-     "side": "any"
-    },
-    {
-     "t": 10.0,
-     "type": "siege",
-     "n": 2,
-     "gap": 1.0,
-     "side": "any"
-    },
-    {
-     "t": 11.0,
-     "type": "runner",
-     "n": 22,
-     "gap": 0.1,
-     "side": "any"
-    }
-   ]
-  },
-  {
-   "tip": "CAI XÍCH: nhử nó húc hụt rồi đập",
-   "barrels": 2,
-   "groups": [
-    {
-     "t": 0.0,
-     "type": "warden",
-     "n": 1,
-     "gap": 1.0,
-     "side": "top"
-    },
-    {
-     "t": 5.0,
-     "type": "foot",
-     "n": 10,
-     "gap": 0.2,
-     "side": "any"
-    },
-    {
-     "t": 12.0,
-     "type": "armored",
-     "n": 3,
-     "gap": 0.5,
-     "side": "any"
-    }
-   ]
-  }
- ],
  "cards": {
   "area": {
    "name": "Búa to",
@@ -234,6 +259,11 @@
    "name": "Băng bó",
    "text": "Hồi 2 tim",
    "max": 9
+  },
+  "repair": {
+   "name": "Nộ khí",
+   "text": "Thanh nộ đầy nhanh hơn 60%",
+   "max": 1
   }
  }
 }

@@ -1,7 +1,9 @@
 extends Control
 ## Cac man hinh ngoai tran: sanh, ban do chien dich, chuong, xuong, tuy chon.
 
-const BATTLE := "res://game/battle/battle.tscn"
+const FLAIL := "res://game/flail/flail.tscn"
+const Campaign := preload("res://game/flail/campaign.gd")
+const View := preload("res://game/flail/flail_view.gd")
 const NODES := [Vector2(0.24, 0.0), Vector2(0.52, 0.09), Vector2(0.78, 0.19), Vector2(0.52, 0.30), Vector2(0.24, 0.42), Vector2(0.50, 0.52), Vector2(0.78, 0.61), Vector2(0.52, 0.72), Vector2(0.24, 0.83), Vector2(0.55, 0.96)]
 const ROMAN := ["I", "II", "III"]
 
@@ -13,7 +15,7 @@ var _pop: Control
 
 func _ready() -> void:
 	Sfx.music("menu")
-	_chapter = GameData.chapter(Progress.current_level)
+	_chapter = GameData.chapter(maxi(1, (load("res://game/flail/flail.gd") as GDScript).current))
 	show_screen(Progress.open_screen)
 	if Updater.apk_url != "" and not Updater.told:
 		Updater.told = true
@@ -107,7 +109,7 @@ func _header(title: String, to: String) -> void:
 	row.offset_right = -20
 	row.offset_top = top + 36
 	row.offset_bottom = top + 114
-	for p: Array in [["icon_iron", str(Progress.iron)], ["icon_star", "%d/%d" % [Progress.total_stars(), GameData.LEVEL_COUNT * 3]]]:
+	for p: Array in [["icon_iron", str(Progress.iron)], ["icon_star", "%d/%d" % [Progress.war_total(), Campaign.COUNT * 3]]]:
 		var pill := UiKit.panel("pill")
 		pill.custom_minimum_size = Vector2(224, 78)
 		row.add_child(pill)
@@ -162,46 +164,34 @@ func _home() -> void:
 	v.add_child(logo)
 	_space(v)
 	var next := _next_level()
-	v.add_child(UiKit.button("CHƠI THỬ: BÚA XÍCH", _flail, true, "play"))
-	(v.get_child(-1) as Button).custom_minimum_size.y = 160
-	v.add_child(UiKit.button("Thử: Thủ thành", _trial, false, "play"))
-	v.add_child(UiKit.button("Bản cũ  ·  Màn %d" % next, _open_level.bind(next), false, "play"))
+	v.add_child(UiKit.button(("BẮT ĐẦU" if Progress.war_stars(1) == 0 else "CHƠI TIẾP") + "  ·  MÀN %d" % next, _open_level.bind(next), true, "play"))
+	(v.get_child(-1) as Button).custom_minimum_size.y = 170
+	var open := Progress.war_stars(Campaign.ENDLESS_FROM) > 0
+	var best := int(Progress.war.best)
+	var e := UiKit.button("Vô tận" + ("  ·  kỷ lục đợt %d" % best if best > 0 else "") if open else "Vô tận (qua màn %d)" % Campaign.ENDLESS_FROM, _play.bind(0), false, "play" if open else "lock")
+	e.disabled = not open
+	e.name = "Endless"
+	v.add_child(e)
 	v.add_child(UiKit.button("Bản đồ chiến dịch", show_screen.bind("map"), false, "map"))
 	v.add_child(UiKit.button("Xưởng của An", show_screen.bind("workshop"), false, "tools"))
 	v.add_child(UiKit.button("Tùy chọn", show_screen.bind("settings"), false, "gear"))
-	v.add_child(UiKit.center(UiKit.label("Mượn sức nặng của địch để đánh chính chúng", 36, UiKit.MUTED)))
+	v.add_child(UiKit.center(UiKit.label("Giữ được đà thì sắt nặng mấy cũng bay", 36, UiKit.MUTED)))
 
 
-func _flail() -> void:
+## Vao tran: man n, hoac 0 la vo tan.
+func _play(n: int) -> void:
 	_popup().add_child(UiKit.center(UiKit.label("Đang ra sân…", 60, UiKit.AMBER, true)))
 	for k in 2:                          # cho chu hien len roi moi tai canh
 		await get_tree().process_frame
-	get_tree().change_scene_to_file("res://game/flail/flail.tscn")
-
-
-## Ba man choi thu cua che do Thu Thanh, chon man nao cung duoc.
-func _trial() -> void:
-	var v := _popup()
-	v.add_child(UiKit.center(UiKit.label("Thủ thành", 64, UiKit.AMBER, true)))
-	v.add_child(UiKit.center(UiKit.label("Kéo bẫy lên bệ, ghép hai cái giống nhau, kéo ná ném lính địch vào nhau.", 40)))
-	var levels: Array = GameData._read("res://data/siege.json").levels
-	for i in levels.size():
-		var done := "siege_won_%d" % (i + 1) in Progress.seen
-		v.add_child(UiKit.button("Màn %d: %s%s" % [i + 1, levels[i].title, " (xong)" if done else ""], func() -> void:
-			_close_pop()
-			_popup().add_child(UiKit.center(UiKit.label("Đang vào thành…", 60, UiKit.AMBER, true)))
-			for k in 2:                      # cho chu hien len roi moi tai canh
-				await get_tree().process_frame
-			(load("res://game/siege/siege.gd") as GDScript).current = i + 1
-			get_tree().change_scene_to_file("res://game/siege/siege.tscn"), not done, "play"))
-	v.add_child(UiKit.button("Để sau", _close_pop, false, "close"))
+	(load("res://game/flail/flail.gd") as GDScript).current = n
+	get_tree().change_scene_to_file(FLAIL)
 
 
 func _next_level() -> int:
-	for n in range(1, GameData.LEVEL_COUNT + 1):
-		if Progress.stars_of(n) == 0:
+	for n in range(1, Campaign.COUNT + 1):
+		if Progress.war_stars(n) == 0:
 			return n
-	return GameData.LEVEL_COUNT
+	return Campaign.COUNT
 
 
 # --- ban do: ba vung ung voi ba chuong, tu duoi len
@@ -209,10 +199,10 @@ func _map() -> void:
 	_root.add_child(UiKit.picture("bg_map"))
 	_header("Bản đồ", "home")
 	for c in 3:
-		var open := Progress.unlocked(c * 10 + 1)
+		var open := Progress.war_open(c * 10 + 1)
 		var got := 0
 		for n in range(c * 10 + 1, c * 10 + 11):
-			got += Progress.stars_of(n)
+			got += Progress.war_stars(n)
 		var b := Button.new()
 		b.focus_mode = FOCUS_NONE
 		b.disabled = not open
@@ -266,7 +256,7 @@ func _chapter_path() -> Control:
 	c.mouse_filter = MOUSE_FILTER_IGNORE
 	c.draw.connect(func() -> void:
 		for i in 9:
-			var on := Progress.stars_of(_chapter * 10 + i + 1) > 0
+			var on := Progress.war_stars(_chapter * 10 + i + 1) > 0
 			c.draw_dashed_line(_chapter_point(i), _chapter_point(i + 1), Color(UiKit.TEAL if on else UiKit.BONE, 0.95 if on else 0.4), 12.0, 30.0))
 	return c
 
@@ -277,10 +267,10 @@ func _chapter_screen() -> void:
 	_header("%s · %s" % [ROMAN[_chapter], GameData.CHAPTERS[_chapter]], "map")
 	for i in 10:
 		var n := _chapter * 10 + i + 1
-		var open := Progress.unlocked(n)
+		var open := Progress.war_open(n)
 		var boss := n % 5 == 0
 		var size := 196.0 if boss else 164.0
-		var got := Progress.stars_of(n)
+		var got := Progress.war_stars(n)
 		var id := "node_locked" if not open else "node_done" if got > 0 else "node_next"
 		if boss:
 			id = "node_boss" if open else "node_boss_locked"
@@ -315,98 +305,111 @@ func _chapter_screen() -> void:
 
 
 func _open_level(n: int) -> void:
-	var level := GameData.level(n)
+	var level: Dictionary = Campaign.levels()[n - 1]
 	var types := GameData.enemies()
 	var v := _popup()
 	v.add_child(UiKit.center(UiKit.label("MÀN %d" % n, 40, UiKit.MUTED, true)))
 	v.add_child(UiKit.center(UiKit.label(level.title, 66, UiKit.AMBER, true)))
-	var got := Progress.stars_of(n)
+	var got := Progress.war_stars(n)
 	var stars := Control.new()
 	stars.custom_minimum_size.y = 96
 	stars.draw.connect(func() -> void:
 		for k in 3:
 			UiKit.star(stars, Vector2(stars.size.x * 0.5 + (k - 1) * 110, 48), 44, k < got))
 	v.add_child(stars)
-	var traps := []
-	for m: Dictionary in level.get("machines", [{}]):
-		var id: String = m.get("trap", "hammer")
-		traps.append(["trap_" + id, BattleSim.TRAPS[id].name])
-	var foes := []
-	for w: Array in level.waves:
-		for g: Dictionary in w:
-			var f := ["foe_" + String(types[g.type].model).get_file(), types[g.type].name]
-			if f not in foes:
-				foes.append(f)
-	for r: Array in [["Bẫy của bạn", traps], ["Địch sẽ tới", foes]]:
-		v.add_child(UiKit.label(r[0], 34, UiKit.TEAL, true))
-		var row := HFlowContainer.new()
-		row.add_theme_constant_override("h_separation", 12)
-		row.add_theme_constant_override("v_separation", 8)
-		for it: Array in r[1]:
-			var c := VBoxContainer.new()
-			c.add_theme_constant_override("separation", 2)
-			var pic := UiKit.slot(it[0], 150)
-			pic.size_flags_horizontal = SIZE_SHRINK_CENTER
-			c.add_child(pic)
-			var t := UiKit.center(UiKit.label(it[1], 32))
-			t.custom_minimum_size.x = 176
-			c.add_child(t)
-			row.add_child(c)
-		v.add_child(row)
-	var goal := HBoxContainer.new()
-	goal.add_theme_constant_override("separation", 14)
-	goal.add_child(UiKit.icon("icon_star", 52))
-	var gt := UiKit.label("Sao phụ: " + level.goal.text, 34)
-	gt.size_flags_horizontal = SIZE_EXPAND_FILL
-	gt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	goal.add_child(gt)
-	v.add_child(goal)
-	v.add_child(UiKit.button("VÀO TRẬN", func() -> void:
-		Progress.current_level = n
-		get_tree().change_scene_to_file(BATTLE), true, "play"))
+	v.add_child(UiKit.center(UiKit.label(level.tip, 38)))
+	v.add_child(UiKit.label("Địch sẽ tới", 34, UiKit.TEAL, true))
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 12)
+	row.add_theme_constant_override("v_separation", 8)
+	for id: String in Campaign.cast(n):
+		var look: Dictionary = View.LOOKS.get(id, {})
+		var type: Dictionary = types[look.get("like", id)]
+		var c := VBoxContainer.new()
+		c.add_theme_constant_override("separation", 2)
+		var pic := UiKit.slot("foe_" + (id if look.has("like") else String(type.model).get_file()), 150)
+		pic.size_flags_horizontal = SIZE_SHRINK_CENTER
+		c.add_child(pic)
+		var t := UiKit.center(UiKit.label(look.get("name", type.name), 32))
+		t.custom_minimum_size.x = 176
+		c.add_child(t)
+		row.add_child(c)
+	v.add_child(row)
+	v.add_child(UiKit.label("Ba sao", 34, UiKit.TEAL, true))
+	for g: String in ["Thắng màn", "Còn từ 3 tim", level.goal.text]:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 14)
+		line.add_child(UiKit.icon("icon_star", 46))
+		var gt := UiKit.label(g, 34)
+		gt.size_flags_horizontal = SIZE_EXPAND_FILL
+		gt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.add_child(gt)
+		v.add_child(line)
+	v.add_child(UiKit.button("VÀO TRẬN", _play.bind(n), true, "play"))
 	v.add_child(UiKit.button("Đóng", _close_pop, false, "close"))
 
 
 # --- xuong
 func _workshop() -> void:
-	_root.add_child(UiKit.picture("bg_workshop", 0.15))
+	_root.add_child(UiKit.picture("bg_workshop", 0.25))
 	_header("Xưởng", "home")
-	var v := _column(210, 18)
-	_space(v)
-	for id: String in Workshop.UPGRADES:
-		v.add_child(_upgrade_row(id))
-	var plans := UiKit.panel("hint")
-	v.add_child(plans)
-	var pv := VBoxContainer.new()
-	pv.add_theme_constant_override("separation", 12)
-	plans.add_child(pv)
-	pv.add_child(UiKit.label("Bản vẽ của cha", 42, UiKit.TEAL, true))
+	var v := _column(206, 14)
+	var arms := UiKit.panel("hint")
+	v.add_child(arms)
+	var av := VBoxContainer.new()
+	av.add_theme_constant_override("separation", 8)
+	arms.add_child(av)
+	var using := Campaign.weapon()
+	av.add_child(UiKit.label("Đầu búa: %s" % Campaign.WEAPONS[using].name, 40, UiKit.TEAL, true))
+	av.add_child(UiKit.label(Campaign.WEAPONS[using].text, 32, UiKit.MUTED))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	pv.add_child(row)
-	for p: Array in Workshop.BLUEPRINTS:
-		var open: bool = p[1] == 0 or Progress.stars_of(p[1]) > 0
-		var c := VBoxContainer.new()
-		c.size_flags_horizontal = SIZE_EXPAND_FILL
-		var pic := UiKit.slot("trap_" + p[0] if open else "sym_lock", 148, not open)
-		pic.size_flags_horizontal = SIZE_SHRINK_CENTER
-		c.add_child(pic)
-		var t := UiKit.center(UiKit.label(BattleSim.TRAPS[p[0]].name if open else "Qua màn %d" % p[1], 32, UiKit.BONE if open else UiKit.MUTED))
-		t.custom_minimum_size = Vector2(200, 84)
-		c.add_child(t)
-		row.add_child(c)
+	av.add_child(row)
+	for id: String in Campaign.WEAPONS:
+		row.add_child(_arm(id, id == using))
+	for id: String in Campaign.UPGRADES:
+		v.add_child(_upgrade_row(id))
+
+
+func _arm(id: String, using: bool) -> Control:
+	var open := Campaign.owned(id)
+	var c := VBoxContainer.new()
+	c.size_flags_horizontal = SIZE_EXPAND_FILL
+	var b := Button.new()
+	b.name = "Arm_" + id
+	b.focus_mode = FOCUS_NONE
+	b.disabled = not open
+	b.custom_minimum_size = Vector2(176, 160)
+	b.size_flags_horizontal = SIZE_SHRINK_CENTER
+	var frame := UiKit.box(Color(UiKit.INK, 0.75), 24, 8 if using else 3, UiKit.AMBER if using else Color(UiKit.MUTED, 0.5))
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(state, frame)
+	var pic := UiKit.icon("kit/arm_" + id if open else "kit/sym_lock", 0)
+	pic.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 16 if open else 44)
+	pic.mouse_filter = MOUSE_FILTER_IGNORE
+	b.add_child(pic)
+	b.pressed.connect(func() -> void:
+		Sfx.play("repair")
+		Progress.war.weapon = id
+		Progress.save()
+		show_screen("workshop"))
+	c.add_child(b)
+	var t := UiKit.center(UiKit.label("Đang dùng" if using else Campaign.WEAPONS[id].name if open else "Qua màn %d" % Campaign.WEAPONS[id].from, 30, UiKit.AMBER if using else UiKit.BONE if open else UiKit.MUTED))
+	t.custom_minimum_size = Vector2(200, 76)
+	c.add_child(t)
+	return c
 
 
 func _upgrade_row(id: String) -> Control:
-	var d: Dictionary = Workshop.UPGRADES[id]
-	var level := int(Progress.workshop.get(id, 0))
-	var price := Workshop.price(id, level)
+	var d: Dictionary = Campaign.UPGRADES[id]
+	var level := int(Progress.war.up.get(id, 0))
+	var price := Campaign.price(id, level)
 	var box := UiKit.panel("row")
 	box.custom_minimum_size.y = 190
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 30)
 	box.add_child(row)
-	row.add_child(UiKit.icon("icon_" + d.icon, 108))
+	row.add_child(UiKit.icon("icon_" + d.icon, 100))
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = SIZE_EXPAND_FILL
 	v.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -418,11 +421,11 @@ func _upgrade_row(id: String) -> Control:
 	var pips := Control.new()
 	pips.custom_minimum_size.y = 40
 	pips.draw.connect(func() -> void:
-		for i in Workshop.PRICES.size():
+		for i in d.prices.size():
 			pips.draw_texture_rect(UiKit.sheet("pip_on" if i < level else "pip_off"), Rect2(i * 84, 6, 78, 35), false))
 	v.add_child(pips)
 	var b := UiKit.button("Tối đa" if price < 0 else str(price), func() -> void:
-		if Progress.buy(id):
+		if Progress.war_buy(id, price):
 			Sfx.play("repair")
 			show_screen("workshop"), price >= 0 and Progress.iron >= price)
 	b.custom_minimum_size = Vector2(218, 112)
@@ -448,7 +451,7 @@ func _settings() -> void:
 			Progress.save()
 			Sfx.refresh_music()))
 	v.add_child(UiKit.button("Xem lại cốt truyện", func() -> void:
-		Progress.seen.clear()
+		Progress.war.seen = Progress.war.seen.filter(func(id: String) -> bool: return id.begins_with("foe_"))
 		Progress.save()
 		var pv := _popup()
 		pv.add_child(UiKit.center(UiKit.label("Các cảnh truyện sẽ hiện lại khi bạn vào màn.", 42)))
