@@ -9,6 +9,7 @@ const MENU := "res://game/menu/menu.tscn"
 const LIFT := Vector2(0, -90)            ## bay hien cao hon ngon tay de khong bi che
 const CARRY_PACE := 0.45                 ## dang cam bay thi tran cham lai cho de tha
 const COUNT := 3
+const CARDS_WAIT := 1.2                  ## het dot thi cho chung nay giay roi moi mo bang the
 
 static var current := 1                  ## man choi thu dang chon
 
@@ -20,6 +21,7 @@ var _acc := 0.0
 var _stop := 0.0
 var _paused := false
 var _resume := 0.0
+var _cards_in := 0.0                     ## con bao lau thi mo bang chon the
 var _ended := false
 var _finger := -1
 var _hold := {}                          ## dang cam: {kind, level, card, from, at, start, moved}
@@ -102,6 +104,12 @@ func _process(delta: float) -> void:
 	if _resume > 0.0:
 		_resume -= delta
 		hud.countdown(str(ceili(_resume / 0.5)) if _resume > 0.0 else "")
+	if _cards_in > 0.0 and not _paused:
+		_cards_in -= delta
+		if _cards_in <= 0.0:
+			hud.show_cards(sim.cards, sim.data.cards)
+			if _bot:
+				_bot_card()
 	var running := not _busy() and not _frozen()
 	if _stop > 0.0:
 		_stop -= delta
@@ -153,9 +161,7 @@ func _flush() -> void:
 				_buzz(70)
 			"cards":
 				_cancel()
-				hud.show_cards(sim.cards, sim.data.cards)
-				if _bot:
-					_bot_card()
+				_cards_in = CARDS_WAIT       # de kip xem cu danh cuoi cua dot
 			"won", "lost":
 				_finish()
 		if ev.name in ["placed", "merged", "moved", "sold"] and not (_steps.size() > 1):
@@ -378,6 +384,7 @@ func resume() -> void:
 	_paused = false
 	hud.close_modal()
 	if sim.phase == Sim.Phase.CARDS:
+		_cards_in = 0.0
 		hud.show_cards(sim.cards, sim.data.cards)
 	else:
 		_resume = 1.5
