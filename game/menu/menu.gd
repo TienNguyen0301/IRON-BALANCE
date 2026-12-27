@@ -244,18 +244,19 @@ func _place(c: Control, r: Rect2) -> void:
 	_root.add_child(c)
 
 
-## Hang tren cung cua sanh: tuy chon, Sat, Pha Le, ho so nguoi choi o goc phai.
+## Hang tren cung cua sanh: ho so nguoi choi o goc trai; Sat, Pha Le, tuy chon ben phai.
 func _player_bar(top: float) -> void:
 	var wide := get_viewport_rect().size.x
 	var gear := UiKit.round_button("gear", show_screen.bind("settings"), 116)
-	gear.position = Vector2(20, top + 20)
+	gear.position = Vector2(wide - 136, top + 20)
 	_root.add_child(gear)
 	gear.size = Vector2(116, 116)
 	var row := _purse(196)
 	row.set_anchors_preset(PRESET_TOP_LEFT)
-	row.position = Vector2(146, top + 39)
 	_root.add_child(row)
-	profile.box(Rect2(wide - 20 - 344, top + 20, 344, 116))
+	row.position = Vector2(wide - 150 - row.get_combined_minimum_size().x, top + 39)
+	row.resized.connect(func() -> void: row.position.x = wide - 150 - row.size.x)
+	profile.box(Rect2(20, top + 20, 344, 116))
 	spots["xp"] = _root.find_child("Me", false, false)
 
 
@@ -775,7 +776,7 @@ func _upgrade_row(id: String) -> Control:
 
 # --- tuy chon
 func _settings() -> void:
-	_root.add_child(UiKit.picture("bg_menu", 0.35))
+	_root.add_child(UiKit.picture("bg_lobby", 0.2))
 	_header("Tùy chọn", "home")
 	var v := _column(320, 30)
 	for o: Array in [["music", "Nhạc nền", "music"], ["sound", "Âm thanh", "sound"], ["shake", "Rung và lắc màn hình", "vibrate"]]:

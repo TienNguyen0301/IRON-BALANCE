@@ -1,5 +1,5 @@
 extends RefCounted
-## O ho so o goc phai sanh va bang thong tin nguoi choi: ten, anh, khung, cap, hang, thanh tich. `m` la menu.gd.
+## O ho so o goc trai sanh va bang thong tin nguoi choi: ten, anh, khung, cap, hang, thanh tich. `m` la menu.gd.
 
 const Me := preload("res://game/flail/me.gd")
 const Meta := preload("res://game/flail/meta.gd")
@@ -72,21 +72,21 @@ func _fill() -> void:
 		n.queue_free()
 	var side := _box.size.y - 16.0
 	var pic := face(side)
-	pic.position = Vector2(_box.size.x - side - 8, 8)
+	pic.position = Vector2(8, 8)
 	_box.add_child(pic)
 	var wide := _box.size.x - side - 34.0
 	var name_of := UiKit.label(Me.title(), 32, UiKit.BONE, true)
-	name_of.position = Vector2(16, 6)
+	name_of.position = Vector2(side + 22, 6)
 	name_of.size = Vector2(wide, 40)
 	name_of.clip_text = true
 	name_of.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_box.add_child(name_of)
 	var at := Meta.road()
 	var l := UiKit.label("Cấp %d" % at[0], 28, UiKit.TEAL, true)
-	l.position = Vector2(16, 46)
+	l.position = Vector2(side + 22, 46)
 	_box.add_child(l)
 	var bar: Control = m.pages.meter(float(at[1]) / at[2], UiKit.TEAL, 20.0)
-	bar.position = Vector2(16, 86)
+	bar.position = Vector2(side + 22, 86)
 	bar.size = Vector2(wide, 20)
 	_box.add_child(bar)
 	m.dot(_box, Meta.road_ready())

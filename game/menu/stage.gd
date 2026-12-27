@@ -3,8 +3,8 @@ extends "res://game/flail/flail_view.gd"
 ## Giu va keo thi xoay het mot vong; cham mot cai thi vung bua may vong tren dau.
 
 const Meta := preload("res://game/flail/meta.gd")
-const REST := Vector2(-0.86, 0.38)       ## cho dat bua, ben tay phai
-const HEAD_SIZE := 0.62                  ## nho lai mot chut cho khoi lan nguoi
+const REST := Vector2(-0.80, 0.40)       ## cho dat bua, ben tay phai
+const HEAD_SIZE := 0.58                  ## nho lai mot chut cho khoi lan nguoi
 const TOP_OF := 0.17                     ## mat be cao hon san
 const WHIRL := 2.7                       ## mot lan vung bua keo dai bao lau
 
@@ -16,8 +16,10 @@ var held := false
 var _push := 0.0                         ## da xoay con lai sau khi tha tay
 var _rest := 0.0                         ## tha tay bao lau roi
 var _turn := 0.0
+var _rim: DirectionalLight3D
 var _whirl := -1.0
 var _peak := 0.3                         ## khoen moc xich cao hon tam bao nhieu
+var _size := HEAD_SIZE
 var _foot := 0.0                         ## day bua thap hon tam bao nhieu
 
 
@@ -36,6 +38,13 @@ func _ready() -> void:
 	_build_light()
 	_env.background_mode = Environment.BG_CLEAR_COLOR
 	_env.fog_enabled = false
+	_env.ambient_light_energy = 0.85
+	sun.light_energy = 1.9
+	_rim = DirectionalLight3D.new()      # den vien tu sau lung, tach nguoi khoi nen
+	_rim.light_color = Color(0.45, 0.90, 1.0)
+	_rim.light_energy = 1.5
+	_rim.light_cull_mask = 1             # khong chieu vao be da
+	add_child(_rim)
 	fx = Fx.new()
 	add_child(fx)
 	fx.setup(camera)
@@ -47,11 +56,14 @@ func _ready() -> void:
 	if not near:
 		me._add()
 		var low := 0.0
+		var top := 0.0
 		for m: MeshInstance3D in me.heads[0].find_children("*", "MeshInstance3D", true, false):
 			var box := (me.heads[0].global_transform.affine_inverse() * m.global_transform) * m.get_aabb()
 			low = minf(low, box.position.y)
-			_peak = maxf(_peak, box.end.y * HEAD_SIZE - 0.03)
-		_foot = -low * HEAD_SIZE
+			top = maxf(top, box.end.y)
+		_size = HEAD_SIZE * clampf(1.05 / ((top - low) * HEAD_SIZE), 0.7, 1.0)      # bua can dai thi thu lai cho thap hon tay cam
+		_peak = maxf(0.3, top * _size - 0.03)
+		_foot = -low * _size
 
 
 func _build_base() -> void:
@@ -72,26 +84,28 @@ func _build_base() -> void:
 		c.material = ink
 		var m := MeshInstance3D.new()
 		m.mesh = c
+		m.layers = 2
 		m.position = Vector3(0, LANE_Y + y, 0)
 		add_child(m)
-	stone.call(1.42, 0.12, -0.02, Color(0.20, 0.19, 0.22))
-	stone.call(1.36, 0.05, 0.065, Color(0.86, 0.60, 0.22))
-	stone.call(1.32, 0.06, 0.12, Color(0.31, 0.29, 0.32))
-	stone.call(1.16, 0.01, 0.152, Color(0.22, 0.85, 0.80), 0.6)
-	stone.call(1.12, 0.016, 0.158, Color(0.36, 0.34, 0.37))
+	stone.call(1.16, 0.12, -0.02, Color(0.20, 0.19, 0.22))
+	stone.call(1.12, 0.05, 0.065, Color(0.86, 0.60, 0.22))
+	stone.call(1.09, 0.06, 0.12, Color(0.31, 0.29, 0.32))
+	stone.call(0.97, 0.01, 0.152, Color(0.22, 0.85, 0.80), 0.6)
+	stone.call(0.94, 0.016, 0.158, Color(0.36, 0.34, 0.37))
 
 
 func place_camera() -> void:
 	var from := Vector3(0, 2.25, 6.9)
 	var to := Vector3(0, 1.10, 0)
-	camera.fov = 30.0
+	camera.fov = 21.2
 	if near:
 		camera.fov = 26.0
 		from = Vector3(0, 2.6, 6.4)
 		to = Vector3(0, 1.22, 0)
 	from = from.rotated(Vector3.UP, -yaw)      # xoay may quanh nguoi, den di theo: nhin nhu nguoi xoay
 	camera.look_at_from_position(from + Vector3.UP * LANE_Y, to + Vector3.UP * LANE_Y)
-	if sun:
+	if sun and _rim:
+		_rim.rotation = Vector3(deg_to_rad(-28.0), deg_to_rad(152.0) - yaw, 0)
 		sun.rotation = Vector3(deg_to_rad(-48.0), deg_to_rad(-30.0) - yaw, 0)
 
 
@@ -145,7 +159,7 @@ func _shoulder(side: String) -> Vector3:
 
 
 func _arm() -> float:
-	return (me._arms.Right.l_up + me._arms.Right.l_low) * an._skeleton.global_transform.basis.get_scale().x
+	return (me._arms.Right.l_up + me._arms.Right.l_low + Wielder.PALM) * an._skeleton.global_transform.basis.get_scale().x
 
 
 ## Tay trai chong hong, khuyu dua ra ngoai.
@@ -170,18 +184,19 @@ func _show_hammer(delta: float, breath: float) -> void:
 	var flat := Vector3(REST.x, 0, REST.y).rotated(Vector3.UP, turned)
 	var at := flat * lerpf(1.0, 1.12, k) + Vector3.UP * lerpf(LANE_Y + TOP_OF + _foot, s.y + arm * 1.45, k)
 	# chuoi cam: luc nghi thi ngang hong, luc vung thi gio qua dau
-	var low := s + a * Vector3(-0.42, -0.60 + 0.012 * breath, 0.50) * arm
+	var low := s + a * Vector3(-0.30, -0.52 + 0.012 * breath, 0.52) * arm
 	var high := Vector3(0, s.y + arm * 0.93, 0).lerp(s, 0.35) + Vector3.UP * arm * 0.2
+	low.y = maxf(low.y, LANE_Y + TOP_OF + _foot + _peak + 0.42 + me.half_grip * 0.6)
 	var grip := low.lerp(high, k)
-	var out := (at + Vector3.UP * 0.45 * (1.0 - k) - grip).normalized()
+	var out := (at + Vector3.UP * maxf(0.45, _peak) * (1.0 - k) - grip).normalized()
 	var x := out.cross(Vector3.UP).normalized()
 	var g := me._grips[0]
 	g.global_transform = Transform3D(Basis(x, out, x.cross(out)), grip)
-	me._reach("Right", grip, Vector3(-0.8, -0.7, -0.5).lerp(Vector3(-1.0, 0.1, 0.0), k))
-	var tip := grip + out * (Wielder.HALF_GRIP + 0.05)
+	me._hold("Right", grip, -out, Vector3(-0.8, -0.7, -0.5).lerp(Vector3(-1.0, 0.1, 0.0), k))
+	var tip := grip + out * (me.half_grip + 0.05)
 	var up := Vector3.UP.lerp((tip - at).normalized(), k).normalized()
 	var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
-	me.heads[0].global_transform = Transform3D(Basis(side, up, side.cross(up)).rotated(up, 0.35 + turned * 0.4).scaled(Vector3.ONE * HEAD_SIZE), at)
+	me.heads[0].global_transform = Transform3D(Basis(side, up, side.cross(up)).rotated(up, 0.35 + turned * 0.4).scaled(Vector3.ONE * _size), at)
 	var ring := at + up * _peak
 	var rope: Wielder.Rope = me._ropes[0]
 	rope.pull(tip, ring, tip.distance_to(ring) * lerpf(1.16, 1.02, k), LANE_Y + TOP_OF + 0.05, delta)

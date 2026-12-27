@@ -18,21 +18,18 @@ func _init(menu: Control) -> void:
 
 func home() -> void:
 	stage = null
-	m._root.add_child(UiKit.picture("bg_menu"))
+	m._root.add_child(UiKit.picture("bg_lobby"))
 	var size: Vector2 = m.get_viewport_rect().size
 	var top := UiKit.safe_top(m)
 	var dots := Meta.dots()
 	m._player_bar(top)
-	var logo := UiKit.icon("logo", 0)
-	logo.name = "Logo"
-	m._place(logo, Rect2(size.x * 0.5 - 300, top + 146, 600, 345))
 	var play_y := size.y - 262.0 - 52.0 - 168.0
-	var floor_y := play_y - 84.0            # chan nguoi dung khoang nay
+	var floor_y := play_y - 160.0           # chan nguoi dung khoang nay
 	var frame := SubViewportContainer.new()
 	frame.stretch = true
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.position = Vector2(0, floor_y - 900.0)
-	frame.size = Vector2(size.x, 1000)
+	frame.position = Vector2(0, floor_y - 1025.0)
+	frame.size = Vector2(size.x, 1250)
 	m._root.add_child(frame)
 	if DisplayServer.get_name() != "headless":
 		var port := SubViewport.new()
@@ -43,7 +40,7 @@ func home() -> void:
 		stage = Stage.new()
 		port.add_child(stage)
 	# trai: viec moi ngay
-	var y := top + 500.0
+	var y := top + 176.0
 	var i := 0
 	for o: Array in [["quests", "relic/quest", "Nhiệm vụ", dots.quests, "quests"], ["gift", "relic/chest", "Quà ngày", dots.market, "market"], ["board", "arena/podium", "Xếp hạng", 0, "arena"]]:
 		var b := UiKit.image_button(o[1], o[2], m.show_screen.bind(o[4]))
@@ -54,9 +51,9 @@ func home() -> void:
 	# phai: uu dai
 	i = 0
 	for sku: String in _offers():
-		_banner(sku, Rect2(size.x - 256, y + i * 262, 236, 248))
+		_banner(sku, Rect2(size.x - 210, y + i * 214, 190, 200))
 		i += 1
-	m._place(spinner(func() -> Node3D: return stage), Rect2(230, floor_y - 700.0, 580, 760))
+	m._place(spinner(func() -> Node3D: return stage), Rect2(120, floor_y - 860.0, 840, 920))
 	# mot nut choi duy nhat; dau hang nam trong muc Xep hang
 	var next: int = m._next_level()
 	var play := UiKit.button("MÀN %d" % next, m._open_level.bind(next), true)
@@ -143,25 +140,27 @@ func _banner(sku: String, r: Rect2) -> void:
 	m._place(b, r)
 	var glow := Control.new()
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glow.position = Vector2(r.size.x * 0.5, 100)
+	glow.position = Vector2(r.size.x * 0.5, 74)
 	glow.draw.connect(func() -> void:
 		for k in 10:
 			var a := TAU * k / 10.0
 			glow.draw_colored_polygon(PackedVector2Array([Vector2.ZERO, Vector2.from_angle(a) * 190, Vector2.from_angle(a + 0.3) * 190]), Color(tone, 0.20)))
 	b.add_child(glow)
-	glow.create_tween().set_loops().tween_property(glow, "rotation", TAU, 14.0).from(0.0)
 	var pic := UiKit.icon("arena/first_gift" if first else Shop.PACKS[sku].pic, 0)
-	pic.position = Vector2(r.size.x * 0.5 - 80, 12)
-	pic.size = Vector2(160, 150)
+	pic.position = Vector2(r.size.x * 0.5 - 58, 10)
+	pic.size = Vector2(116, 116)
 	pic.pivot_offset = pic.size * 0.5
 	b.add_child(pic)
 	var t := pic.create_tween().set_loops()
-	t.tween_property(pic, "scale", Vector2.ONE * 1.07, 0.7).set_trans(Tween.TRANS_SINE)
-	t.tween_property(pic, "scale", Vector2.ONE, 0.7).set_trans(Tween.TRANS_SINE)
-	for o: Array in [["Nạp lần đầu" if first else String(Shop.PACKS[sku].name).replace("Hành trang ", "Gói "), 160, 30, UiKit.BONE], ["Tặng búa Rồng" if first else Shop.money(Shop.PACKS[sku].price), 198, 27 if first else 32, tone.lightened(0.25)]]:
+	t.tween_property(pic, "scale", Vector2.ONE * 1.04, 1.1).set_trans(Tween.TRANS_SINE)
+	t.tween_property(pic, "scale", Vector2.ONE, 1.1).set_trans(Tween.TRANS_SINE)
+	for o: Array in [["Nạp lần đầu" if first else String(Shop.PACKS[sku].name).replace("Hành trang ", "Gói "), 126, 26, UiKit.BONE], ["Tặng búa Rồng" if first else Shop.money(Shop.PACKS[sku].price), 158, 23 if first else 28, tone.lightened(0.25)]]:
 		var l := UiKit.label(o[0], o[2], o[3], true)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.position = Vector2(4, o[1])
 		l.size = Vector2(r.size.x - 8, 40)
+		var fit := UiKit.bold().get_string_size(o[0], HORIZONTAL_ALIGNMENT_LEFT, -1, o[2]).x
+		if fit > r.size.x - 20:
+			l.add_theme_font_size_override("font_size", int(o[2] * (r.size.x - 20) / fit))
 		l.clip_text = true
 		b.add_child(l)

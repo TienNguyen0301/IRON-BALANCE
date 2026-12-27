@@ -8,6 +8,7 @@ const Sim := preload("res://game/flail/flail_sim.gd")
 const Trail := preload("res://game/flail/trail.gd")
 const Rope := preload("res://game/flail/rope.gd")
 const LINKS := 26
+const TILT := 0.95                       ## chuoi nghieng len so voi huong keo cua xich
 ## Dau bua: [model, ten nut, thu phong, chinh tam, lat nguoc]
 const HEADS := {
 	"hammer": ["traps/counterweight_hammer", "Hammer", 1.28, Vector3.ZERO, false],
@@ -19,7 +20,17 @@ const HEADS := {
 	"star": ["weapons/star_mace", "Head", 1.18, Vector3(0, -0.60, 0), false],
 	"anchor": ["weapons/storm_anchor", "Head", 1.45, Vector3(0, -0.50, 0), false],
 }
-const HALF_GRIP := 0.21                  ## nua do dai chuoi cam
+## Long nam tay cua tung model, do tools/close_fist.py tinh ra: [ban kinh chuoi, be ngang nam tay, tam nam tay phai, tam nam tay trai]
+const FISTS := {
+	"an": [0.046, 0.25, Vector3(0.0339, -0.0954, 0.0162), Vector3(-0.0428, -0.0955, 0.0159)],
+	"linh": [0.034, 0.145, Vector3(0.0243, -0.0723, 0.0061), Vector3(-0.0236, -0.0726, 0.0069)],
+	"thiet": [0.056, 0.31, Vector3(0.0536, -0.1279, 0.0094), Vector3(-0.0550, -0.1286, 0.0153)],
+	"loi": [0.042, 0.21, Vector3(0.0223, -0.0836, 0.0106), Vector3(-0.0161, -0.0836, 0.0107)],
+	"da": [0.034, 0.14, Vector3(0.0193, -0.0741, 0.0059), Vector3(-0.0203, -0.0742, 0.0047)],
+	"an_dongson": [0.044, 0.25, Vector3(0.0337, -0.0929, 0.0111), Vector3(-0.0330, -0.0930, 0.0151)],
+	"linh_aodai": [0.032, 0.13, Vector3(0.0180, -0.0780, 0.0052), Vector3(-0.0203, -0.0780, 0.0058)],
+}
+const PALM := 0.07                       ## tu co tay toi giua long ban tay, cho tay khong cam gi
 
 var view: Node3D                         ## flail_view: cho hieu ung, camera, noi hinh giua hai nhip
 var body: EnemyView
@@ -40,6 +51,8 @@ var _gait := 0.0
 var _skid := 0.0
 var _lift := {}                          ## bua dang luot tren dau tuong: 0..1
 var down := 0.0                          ## 0..1: da nga xuong
+var half_grip := 0.21                    ## nua do dai chuoi cam
+var _fist: Array = FISTS.an
 var _arms := {}                          ## ben -> cac xuong va so do cua tay
 
 
@@ -53,6 +66,8 @@ func setup(v: Node3D, hero: String, outfit: String, arm: String, ring: Color) ->
 	body = EnemyView.new()
 	add_child(body)
 	var who := Crew.look(hero, outfit)
+	_fist = FISTS.get(String(who.model).get_file(), FISTS.an)
+	half_grip = maxf(0.21, _fist[1] + 0.03)      # du cho hai nam tay
 	body.setup(_data, {"scale": who.scale}, load("res://assets/models/%s.glb" % who.model))
 	Crew.dress(body._model, hero, outfit)
 	body.side_offset = 0.0
@@ -75,7 +90,9 @@ func setup(v: Node3D, hero: String, outfit: String, arm: String, ring: Color) ->
 		a.d_up = (e.origin - s.origin).normalized()
 		a.d_low = (w.origin - e.origin).normalized()
 		a.l_up = s.origin.distance_to(e.origin)
-		a.l_low = e.origin.distance_to(w.origin) + 0.07      # toi giua long ban tay
+		a.l_low = e.origin.distance_to(w.origin)
+		a.r_hand = w.basis.orthonormalized()
+		a.fist = _fist[2 if side == "Right" else 3]
 		_arms[side] = a
 
 
@@ -134,9 +151,10 @@ func _handle() -> Node3D:
 		m.mesh = c
 		m.position.y = y
 		n.add_child(m)
-	part.call(0.052, HALF_GRIP * 2.0, 0.0, Color(0.36, 0.20, 0.12))
-	part.call(0.075, 0.07, HALF_GRIP, Color(0.92, 0.66, 0.24))
-	part.call(0.075, 0.07, -HALF_GRIP, Color(0.92, 0.66, 0.24))
+	var r: float = _fist[0]
+	part.call(r, half_grip * 2.0, 0.0, Color(0.36, 0.20, 0.12))
+	part.call(r * 1.4, 0.07, half_grip, Color(0.92, 0.66, 0.24))
+	part.call(r * 1.4, 0.07, -half_grip, Color(0.92, 0.66, 0.24))
 	return n
 
 
@@ -196,20 +214,59 @@ func _grab(i: int, two: bool, taut: float) -> void:
 	var side := "Right" if i == 0 else "Left"
 	var size := bones.global_transform.basis.get_scale().x
 	var sh := bones.global_transform * bones.get_bone_global_pose(_arms[side].up).origin
-	if not two:
+	var solo: bool = not two and _fist[1] > 0.3      # Thiet: bung to, hai tay khong chum lai duoc, vung bang canh tay may
+	var apart := 0.0
+	if not two and not solo:
+		apart = sh.distance_to(bones.global_transform * bones.get_bone_global_pose(_arms.Left.up).origin) * 0.5
 		sh = (sh + bones.global_transform * bones.get_bone_global_pose(_arms.Left.up).origin) * 0.5
-	var arm: float = (_arms[side].l_up + _arms[side].l_low) * size
+	var arm: float = (_arms[side].l_up + _arms[side].l_low + PALM) * size
 	var out := (_pull[i] + Vector3.DOWN * lerpf(0.75, 0.16, taut)).normalized()
-	var mid := sh + out * arm * (lerpf(0.72, 0.95, taut) if two else lerpf(0.66, 0.84, taut))
+	var far := arm * (lerpf(0.68, 0.86, taut) if two or solo else lerpf(0.66, 0.84, taut))
+	if apart > 0.0:                      # tay truoc phai voi toi: vai cach xa thi chuoi vao gan nguoi hon
+		far = minf(far, sqrt(maxf(0.04, pow(arm * 0.93, 2.0) - apart * apart)) - _fist[1] * 0.25)
+	var mid := sh + out * far
 	var g := _grips[i]
 	var x := out.cross(Vector3.UP).normalized()
+	out = out.rotated(x, TILT if not (two or solo) else 1.05)           # chuoi dung cheo len nhu cam can cau: co tay khong phai be gap
 	g.visible = body.visible
 	g.global_transform = Transform3D(Basis(x, out, x.cross(out)), mid)
-	if two:
-		_reach(side, mid)
+	if two or solo:
+		_hold(side, mid, out)
+		if solo:                         # tay kia dang ra sau cho can
+			_reach("Left", bones.global_transform * (bones.get_bone_global_pose(_arms.Left.up).origin + Vector3(0.62, -0.62, -0.25) * (_arms.Left.l_up + _arms.Left.l_low)))
 	else:                                # tay phai nam phia truoc, tay trai nam ngay sau
-		_reach("Right", mid + out * 0.085)
-		_reach("Left", mid - out * 0.085)
+		_hold("Right", mid + out * _fist[1] * 0.5, out)
+		_hold("Left", mid - out * _fist[1] * 0.5, out)
+
+
+## Nam chuoi: tam long nam tay dat dung `goal` tren chuoi, nam tay xoay theo huong chuoi `axis` (ngon cai ve phia do).
+## Cang tay ganh mot nua do xoan de co tay khong bi vat.
+func _hold(side: String, goal: Vector3, axis: Vector3, bow := Vector3.ZERO) -> void:
+	var bones := body._skeleton
+	var a: Dictionary = _arms[side]
+	var inv := bones.global_transform.affine_inverse()
+	var to := inv * goal
+	var z := (inv.basis * axis).normalized()
+	var fore: Vector3 = (to - bones.get_bone_global_pose(a.up).origin).normalized()
+	var spin := Basis.IDENTITY
+	var f := Vector3.ZERO
+	for i in 7:                          # co tay o dau tuy huong cang tay, cang tay lai tuy cho co tay: lap vai lan la khop
+		var g := fore - z * fore.dot(z)
+		g = g.normalized() if g.length() > 0.05 else z.cross(Vector3.RIGHT).normalized()
+		f = (f + g).normalized() if (f + g).length() > 0.1 else g      # di nua duong moi lan, khong dao qua dao lai
+		f = (f - z * f.dot(z)).normalized()
+		spin = Basis((-f).cross(z), -f, z)
+		fore = _bend_arm(a, to - spin * (a.fist as Vector3), bow if bow != Vector3.ZERO else _bow(side))
+	var swing := Quaternion(a.d_low, fore)
+	var palm := Vector3.RIGHT if side == "Right" else Vector3.LEFT
+	var flat: Vector3 = swing * palm
+	flat = (flat - fore * flat.dot(fore)).normalized()
+	_turn(a.low, Quaternion(fore, flat.signed_angle_to(spin * palm, fore) * 0.5) * swing, a.r_low)
+	_turn(a.hand, spin.get_rotation_quaternion(), a.r_hand)
+
+
+func _bow(side: String) -> Vector3:
+	return Vector3(0.55 if side == "Left" else -0.55, -1.0, -0.35)
 
 
 ## Hai khuc tay toi mot diem: khuyu chui xuong va ra ngoai.
@@ -218,15 +275,23 @@ func _reach(side: String, goal: Vector3, bow := Vector3.ZERO) -> void:
 	var a: Dictionary = _arms[side]
 	var to: Vector3 = bones.global_transform.affine_inverse() * goal
 	var from := bones.get_bone_global_pose(a.up).origin
+	to -= (to - from).normalized() * PALM
+	var fore := _bend_arm(a, to, bow if bow != Vector3.ZERO else _bow(side))
+	_turn(a.low, Quaternion(a.d_low, fore), a.r_low)
+
+
+## Dat co tay vao `to` (theo khung xuong); tra ve huong cang tay.
+func _bend_arm(a: Dictionary, to: Vector3, pole: Vector3) -> Vector3:
+	var bones := body._skeleton
+	var from := bones.get_bone_global_pose(a.up).origin
 	var d := to - from
 	var far := clampf(d.length(), absf(a.l_up - a.l_low) + 0.01, (a.l_up + a.l_low) * 0.995)
 	d = d.normalized()
 	var along: float = (a.l_up * a.l_up - a.l_low * a.l_low + far * far) / (2.0 * far)
-	var pole := bow if bow != Vector3.ZERO else Vector3(0.55 if side == "Left" else -0.55, -1.0, -0.35)
 	pole = (pole - d * pole.dot(d)).normalized()
 	var elbow := from + d * along + pole * sqrt(maxf(0.0, a.l_up * a.l_up - along * along))
 	_turn(a.up, Quaternion(a.d_up, (elbow - from).normalized()), a.r_up)
-	_turn(a.low, Quaternion(a.d_low, (from + d * far - elbow).normalized()), a.r_low)
+	return (from + d * far - elbow).normalized()
 
 
 func _turn(bone: int, spin: Quaternion, rest: Basis) -> void:
@@ -245,7 +310,7 @@ func _show_ball(i: int, b: Object, r: float, delta: float) -> void:
 	_lift[i] = lerpf(_lift.get(i, 0.0), over, 1.0 - exp(-14.0 * delta))
 	var at: Vector3 = view.spot(view.between(b.was, b.at), 0.35 * size + 0.55 * clampf(v / 14.0, 0.0, 1.0) + 1.15 * _lift[i])
 	var g := _grips[mini(i, _grips.size() - 1)].global_transform
-	var tip := g.origin + g.basis.y * (HALF_GRIP + 0.05)
+	var tip := g.origin + g.basis.y * (half_grip + 0.05)
 	# dau xich cua bua luon quay ve phia tay
 	var up := (tip - at).normalized()
 	up = up.lerp(Vector3.UP, 0.25).normalized()

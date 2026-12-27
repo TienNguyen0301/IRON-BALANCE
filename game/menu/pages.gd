@@ -218,7 +218,7 @@ func _skin(id: String) -> Control:
 
 # --- lo trinh thuong
 func road() -> void:
-	m._root.add_child(UiKit.picture("bg_menu", 0.5))
+	m._root.add_child(UiKit.picture("bg_lobby", 0.3))
 	m._header("Lộ trình", "home")
 	var at := Meta.road()
 	var top := plate(UiKit.TEAL, 0.8)
