@@ -78,3 +78,13 @@ bash tools/godot.sh --path . res://game/battle/battle.tscn -- --level=20 --bot=g
 - `python tools/release.py patch "ghi chú"`: phát hành code, màn chơi, hình, tiếng mới. Không cần cài lại.
 - `python tools/release.py apk "ghi chú"`: chỉ cần khi thêm lớp `class_name` mới, đổi `project.godot`, đổi `updater.gd` hoặc nâng bản Godot; công cụ tự báo. Tăng `BUILD` và `version/code` trước. Cài đè được, miễn là ký cùng một khóa.
 - `build/` không đưa lên git: khóa ký, `android.json` và gói gốc `base_N.pck` (cần để làm gói cập nhật cho APK số N). Phải giữ bản sao của thư mục này.
+
+## Thủ Thành (bản chơi thử)
+
+Lối chơi thay thế cho phanh và cân: kéo bẫy lên 10 bệ hai bên đường, kéo hai bẫy cùng loại cùng cấp chồng lên nhau để ghép (tối đa cấp 4), bấm HẤT khi sàn giữa đường đầy sức nặng. Vào từ nút "CHƠI THỬ" ở sảnh, có 3 màn, không ghi vào sao hay Sắt của chiến dịch.
+
+- `data/siege.json`: chỉ số bẫy, lính, thẻ và 3 màn. `game/siege/siege_sim.gd`: luật. `siege_view.gd`, `trap_view.gd`, `siege_hud.gd`: hình và bảng điều khiển, kế thừa BattleView và BattleHud. `siege.gd`: ngón tay và hướng dẫn.
+- Các file này không có `class_name` để gói cập nhật chạy được trên APK đang cài.
+- `tests/test_siege.gd`: luật và độ khó. Đứng yên phải thua; không ghép (màn 3) hoặc không hất (màn 2, 3) phải thiệt rõ; chơi bình thường vẫn thắng.
+- `tests/test_siege_input.gd`: ngón tay thật trên cảnh chơi; hình trên bệ phải luôn khớp luật.
+- Hình thẻ mua: `godot --path . --resolution 512x512 -s tools/make_trap_icons.gd`.

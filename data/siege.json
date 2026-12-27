@@ -1,0 +1,529 @@
+{
+ "traps": {
+  "ballista": {
+   "name": "Nỏ",
+   "text": "Bắn xa, trúng tên đi đầu",
+   "price": 10,
+   "damage": 15,
+   "cool": 0.85,
+   "reach": 5.4
+  },
+  "hammer": {
+   "name": "Búa",
+   "text": "Đập cả đám trước mặt",
+   "price": 14,
+   "damage": 30,
+   "cool": 2.2,
+   "reach": 1.6
+  },
+  "spikes": {
+   "name": "Chông",
+   "text": "Xuyên giáp, đánh làn sát bên",
+   "price": 10,
+   "damage": 14,
+   "cool": 0.95,
+   "reach": 1.5,
+   "own_lane": true,
+   "pierce": true
+  },
+  "stone": {
+   "name": "Bắn đá",
+   "text": "Bắn rất xa, nổ lan",
+   "price": 16,
+   "damage": 24,
+   "cool": 2.8,
+   "reach": 8.0,
+   "splash": 1.5,
+   "fly": 0.7
+  },
+  "bridge": {
+   "name": "Cầu hất",
+   "text": "Đẩy lùi địch ở làn sát bên",
+   "price": 12,
+   "damage": 12,
+   "cool": 4.0,
+   "reach": 1.6,
+   "own_lane": true,
+   "push": 2.6
+  },
+  "cage": {
+   "name": "Lồng",
+   "text": "Nhốt tên khỏe nhất, địch bị nhốt đau hơn",
+   "price": 14,
+   "damage": 10,
+   "cool": 6.5,
+   "reach": 4.0,
+   "hold": 2.6
+  }
+ },
+ "foes": {
+  "foot": {
+   "hp": 36,
+   "speed": 0.95,
+   "weight": 1,
+   "gate": 6,
+   "iron": 2
+  },
+  "runner": {
+   "hp": 24,
+   "speed": 1.75,
+   "weight": 0.5,
+   "gate": 5,
+   "iron": 2
+  },
+  "armored": {
+   "hp": 110,
+   "speed": 0.68,
+   "weight": 3,
+   "gate": 14,
+   "iron": 5,
+   "armor": 0.6
+  },
+  "support": {
+   "hp": 55,
+   "speed": 0.9,
+   "weight": 1,
+   "gate": 8,
+   "iron": 3
+  },
+  "breaker": {
+   "hp": 75,
+   "speed": 0.85,
+   "weight": 1.5,
+   "gate": 10,
+   "iron": 4
+  },
+  "siege": {
+   "hp": 230,
+   "speed": 0.55,
+   "weight": 4,
+   "gate": 25,
+   "iron": 9,
+   "armor": 0.75
+  },
+  "captain": {
+   "hp": 900,
+   "speed": 0.42,
+   "weight": 5,
+   "gate": 60,
+   "iron": 25,
+   "armor": 0.75,
+   "boss": true
+  },
+  "bronze": {
+   "hp": 1300,
+   "speed": 0.4,
+   "weight": 6,
+   "gate": 100,
+   "iron": 40,
+   "armor": 0.75,
+   "boss": true
+  }
+ },
+ "cards": {
+  "damage": {
+   "name": "Đòn nặng",
+   "text": "Mọi bẫy mạnh thêm 20%",
+   "max": 2
+  },
+  "area": {
+   "name": "Đầu búa rộng",
+   "text": "Búa và Bắn đá đánh rộng thêm 30%",
+   "max": 2
+  },
+  "cool": {
+   "name": "Dầu máy",
+   "text": "Mọi bẫy đánh nhanh hơn 18%",
+   "max": 2
+  },
+  "gate": {
+   "name": "Vá cổng",
+   "text": "Hồi 30% máu cổng",
+   "max": 9
+  },
+  "chain": {
+   "name": "Xích dày",
+   "text": "Sàn hất đầy nhanh hơn 40%",
+   "max": 1
+  },
+  "ready": {
+   "name": "Chốt nhạy",
+   "text": "Nỏ bắn thêm một mũi tên",
+   "max": 2
+  },
+  "combo": {
+   "name": "Khóa chặt",
+   "text": "Địch bị nhốt chịu thêm 50% đòn",
+   "max": 1,
+   "needs": [
+    "cage"
+   ]
+  },
+  "repair": {
+   "name": "Kho sắt",
+   "text": "Nhận ngay 30 Sắt",
+   "max": 9
+  }
+ },
+ "levels": [
+  {
+   "title": "Giữ cổng",
+   "theme": 0,
+   "iron": 30,
+   "tough": 1.45,
+   "grow": 0.3,
+   "charge": 9,
+   "fling_goal": 8,
+   "traps": [
+    "ballista",
+    "hammer"
+   ],
+   "shop": [
+    "ballista",
+    "ballista",
+    "hammer"
+   ],
+   "waves": [
+    [
+     {
+      "t": 0,
+      "type": "foot",
+      "n": 6,
+      "gap": 1.0
+     }
+    ],
+    [
+     {
+      "t": 0,
+      "type": "foot",
+      "n": 12,
+      "gap": 0.6
+     }
+    ],
+    [
+     {
+      "t": 0,
+      "type": "foot",
+      "n": 10,
+      "gap": 0.5
+     },
+     {
+      "t": 6,
+      "type": "runner",
+      "n": 8,
+      "gap": 0.35
+     }
+    ],
+    [
+     {
+      "t": 0,
+      "type": "foot",
+      "n": 14,
+      "gap": 0.4
+     },
+     {
+      "t": 6,
+      "type": "armored",
+      "n": 3,
+      "gap": 1.2
+     },
+     {
+      "t": 10,
+      "type": "foot",
+      "n": 10,
+      "gap": 0.35
+     }
+    ],
+    [
+     {
+      "t": 0,
+      "type": "runner",
+      "n": 10,
+      "gap": 0.3
+     },
+     {
+      "t": 3,
+      "type": "armored",
+      "n": 4,
+      "gap": 1.0
+     },
+     {
+      "t": 7,
+      "type": "foot",
+      "n": 18,
+      "gap": 0.3
+     },
+     {
+      "t": 14,
+      "type": "runner",
+      "n": 12,
+      "gap": 0.25
+     }
+    ]
+   ]
+  },
+  {
+   "title": "Đoàn xe xích",
+   "theme": 1,
+   "iron": 35,
+   "tough": 2.85,
+   "grow": 0.34,
+   "charge": 12,
+   "fling_goal": 15,
+   "traps": [
+    "ballista",
+    "hammer",
+    "stone",
+    "spikes"
+   ],
+   "waves": [
+    [
+     {
+      "t": 0,
+      "type": "foot",
+      "n": 10,
+      "gap": 0.7
+     }
+    ],
+    [
+     {
+      "t": 0,
+      "type": "foot",
+      "n": 12,
+      "gap": 0.45
+     },
+     {
+      "t": 5,
+      "type": "armored",
+      "n": 3,
+      "gap": 1.2
+     }
+    ],
+    [
+     {
+      "t": 0,
+      "type": "runner",
+      "n": 12,
+      "gap": 0.3
+     },
+     {
+      "t": 4,
+      "type": "foot",
+      "n": 14,
+      "gap": 0.35
+     }
+    ],
+    [
+     {
+      "t": 0,
+      "type": "armored",
+      "n": 5,
+      "gap": 1.0
+     },
+     {
+      "t": 4,
+      "type": "support",
+      "n": 8,
+      "gap": 0.45
+     },
+     {
+      "t": 8,
+      "type": "foot",
+      "n": 14,
+      "gap": 0.3
+     }
+    ],
+    [
+     {
+      "t": 0,
+      "type": "foot",
+      "n": 18,
+      "gap": 0.28
+     },
+     {
+      "t": 5,
+      "type": "siege",
+      "n": 2,
+      "gap": 2.5
+     },
+     {
+      "t": 9,
+      "type": "runner",
+      "n": 14,
+      "gap": 0.25
+     }
+    ],
+    [
+     {
+      "t": 0,
+      "type": "armored",
+      "n": 6,
+      "gap": 0.8
+     },
+     {
+      "t": 3,
+      "type": "foot",
+      "n": 20,
+      "gap": 0.27
+     },
+     {
+      "t": 9,
+      "type": "siege",
+      "n": 2,
+      "gap": 2.0
+     },
+     {
+      "t": 13,
+      "type": "breaker",
+      "n": 10,
+      "gap": 0.4
+     },
+     {
+      "t": 17,
+      "type": "runner",
+      "n": 14,
+      "gap": 0.22
+     }
+    ]
+   ],
+   "shop": [
+    "ballista",
+    "hammer",
+    "stone"
+   ]
+  },
+  {
+   "title": "Giáp Đồng",
+   "theme": 2,
+   "iron": 40,
+   "tough": 1.95,
+   "grow": 0.32,
+   "charge": 14,
+   "fling_goal": 20,
+   "traps": [
+    "ballista",
+    "hammer",
+    "stone",
+    "spikes",
+    "bridge",
+    "cage"
+   ],
+   "waves": [
+    [
+     {
+      "t": 0,
+      "type": "foot",
+      "n": 12,
+      "gap": 0.55
+     }
+    ],
+    [
+     {
+      "t": 0,
+      "type": "runner",
+      "n": 12,
+      "gap": 0.3
+     },
+     {
+      "t": 4,
+      "type": "armored",
+      "n": 3,
+      "gap": 1.2
+     }
+    ],
+    [
+     {
+      "t": 0,
+      "type": "foot",
+      "n": 16,
+      "gap": 0.35
+     },
+     {
+      "t": 5,
+      "type": "breaker",
+      "n": 8,
+      "gap": 0.5
+     }
+    ],
+    [
+     {
+      "t": 0,
+      "type": "siege",
+      "n": 2,
+      "gap": 2.0
+     },
+     {
+      "t": 3,
+      "type": "foot",
+      "n": 16,
+      "gap": 0.3
+     },
+     {
+      "t": 8,
+      "type": "runner",
+      "n": 12,
+      "gap": 0.28
+     }
+    ],
+    [
+     {
+      "t": 0,
+      "type": "armored",
+      "n": 7,
+      "gap": 0.7
+     },
+     {
+      "t": 4,
+      "type": "breaker",
+      "n": 10,
+      "gap": 0.4
+     },
+     {
+      "t": 9,
+      "type": "foot",
+      "n": 18,
+      "gap": 0.27
+     }
+    ],
+    [
+     {
+      "t": 0,
+      "type": "foot",
+      "n": 14,
+      "gap": 0.35
+     },
+     {
+      "t": 5,
+      "type": "bronze",
+      "n": 1,
+      "gap": 1,
+      "lane": "R"
+     },
+     {
+      "t": 9,
+      "type": "foot",
+      "n": 14,
+      "gap": 0.5
+     },
+     {
+      "t": 16,
+      "type": "armored",
+      "n": 5,
+      "gap": 0.9
+     },
+     {
+      "t": 22,
+      "type": "runner",
+      "n": 14,
+      "gap": 0.3
+     }
+    ]
+   ],
+   "shop": [
+    "ballista",
+    "hammer",
+    "ballista"
+   ]
+  }
+ ]
+}

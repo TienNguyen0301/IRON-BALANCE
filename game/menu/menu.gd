@@ -162,12 +162,27 @@ func _home() -> void:
 	v.add_child(logo)
 	_space(v)
 	var next := _next_level()
-	v.add_child(UiKit.button("CHƠI  ·  Màn %d" % next, _open_level.bind(next), true, "play"))
+	v.add_child(UiKit.button("CHƠI THỬ: THỦ THÀNH", _trial, true, "play"))
 	(v.get_child(-1) as Button).custom_minimum_size.y = 160
+	v.add_child(UiKit.button("Bản cũ  ·  Màn %d" % next, _open_level.bind(next), false, "play"))
 	v.add_child(UiKit.button("Bản đồ chiến dịch", show_screen.bind("map"), false, "map"))
 	v.add_child(UiKit.button("Xưởng của An", show_screen.bind("workshop"), false, "tools"))
 	v.add_child(UiKit.button("Tùy chọn", show_screen.bind("settings"), false, "gear"))
 	v.add_child(UiKit.center(UiKit.label("Mượn sức nặng của địch để đánh chính chúng", 36, UiKit.MUTED)))
+
+
+## Ba man choi thu cua che do Thu Thanh, chon man nao cung duoc.
+func _trial() -> void:
+	var v := _popup()
+	v.add_child(UiKit.center(UiKit.label("Thủ thành", 64, UiKit.AMBER, true)))
+	v.add_child(UiKit.center(UiKit.label("Kéo bẫy lên bệ, ghép hai cái giống nhau, hất lính bay khỏi thành.", 40)))
+	var levels: Array = GameData._read("res://data/siege.json").levels
+	for i in levels.size():
+		var done := "siege_won_%d" % (i + 1) in Progress.seen
+		v.add_child(UiKit.button("Màn %d: %s%s" % [i + 1, levels[i].title, " (xong)" if done else ""], func() -> void:
+			(load("res://game/siege/siege.gd") as GDScript).current = i + 1
+			get_tree().change_scene_to_file("res://game/siege/siege.tscn"), not done, "play"))
+	v.add_child(UiKit.button("Để sau", _close_pop, false, "close"))
 
 
 func _next_level() -> int:

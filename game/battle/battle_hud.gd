@@ -220,7 +220,7 @@ func modal(title: String, color: Color, body: Array[Control], buttons: Array, ba
 
 
 ## Ba the ve tay: cham de lay, hoac bo qua.
-func show_cards(ids: Array[String]) -> void:
+func show_cards(ids: Array[String], all: Dictionary = Cards.ALL) -> void:
 	close_modal()
 	_modal = ColorRect.new()
 	(_modal as ColorRect).color = Color(0.05, 0.04, 0.05, 0.78)
@@ -238,7 +238,7 @@ func show_cards(ids: Array[String]) -> void:
 	row.add_theme_constant_override("separation", 12)
 	v.add_child(row)
 	for i in ids.size():
-		var d: Dictionary = Cards.ALL[ids[i]]
+		var d: Dictionary = all[ids[i]]
 		var b := TextureButton.new()
 		b.texture_normal = UiKit.tex("card_" + ids[i])
 		b.ignore_texture_size = true
