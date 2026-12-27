@@ -123,6 +123,8 @@ func _ready() -> void:
 
 
 func _begin() -> void:
+	while Veil.busy():                       # cua chuyen canh mo xong moi hien ten man
+		await get_tree().process_frame
 	if mode != "":
 		var twist: Array = Modes.TWISTS[Modes.daily()[0]]
 		hud.banner("SĂN TRÙM" if mode == "hunt" else "THỬ THÁCH NGÀY\n" + String(twist[0]).to_upper())
@@ -566,7 +568,7 @@ func _offer_rise() -> void:
 		UiKit.center(UiKit.label("Đứng dậy với 300 máu, đánh tiếp tại đây" if sim.ward() == null else "Đứng dậy với 300 máu, %s hồi một nửa" % ("xe" if sim.mission.type == "cart" else "công trình"), 38))]
 	var buttons := []
 	if ad:
-		buttons.append(["Đứng dậy miễn phí" if Ads.free_pass() else "Xem quảng cáo: đứng dậy", _rise_by_ad, true])
+		buttons.append(["Đứng dậy", _rise_by_ad, true])
 	if have >= Meta.RISE_COST:
 		body.append(UiKit.center(UiKit.label("Bạn có %s Pha Lê" % UiKit.num(have), 36, UiKit.MUTED, true)))
 		buttons.append(["Đứng dậy: %d Pha Lê" % Meta.RISE_COST, _rise, not ad])
@@ -574,6 +576,8 @@ func _offer_rise() -> void:
 	hud.modal("ĐÁNH TIẾP?", UiKit.AMBER, body, buttons)
 	for b: Node in hud._modal.find_children("*", "Button", true, false):      # chu dai nhat van cach mep nut
 		(b as Button).add_theme_font_size_override("font_size", 42)
+		if (b as Button).text == "Đứng dậy":
+			Ads.mark(b)
 
 
 func _give_up() -> void:
@@ -709,7 +713,7 @@ func _result(won: bool) -> void:
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	bar.add_theme_constant_override("separation", 16)
 	if _bot == null and Ads.left("double") > 0 and pay > 0:      # ngay duoi nut chinh
-		var more := UiKit.button("Nhân đôi thưởng" if Ads.free_pass() else "Xem quảng cáo: nhân đôi thưởng", func() -> void: pass)
+		var more := Ads.mark(UiKit.button("Nhân đôi thưởng", func() -> void: pass))
 		more.name = "Double"
 		more.add_theme_font_size_override("font_size", 40)
 		more.custom_minimum_size = Vector2(0, 112)

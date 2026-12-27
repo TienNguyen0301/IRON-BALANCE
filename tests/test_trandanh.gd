@@ -236,7 +236,7 @@ func _flow() -> void:
 		if not t[2]: continue
 		ok(is_equal_approx(Engine.time_scale, 1.0), "bang hien thi thoi gian da ve nhu cu")
 		var had: int = Ads.left("rise")
-		ok(press(g, "Xem quảng cáo"), "co nut xem quang cao")
+		ok(press(g, "Đứng dậy"), "co nut xem quang cao")
 		await wait(2)
 		ok(g.sim.phase == Sim.Phase.PLAY and g.sim.life >= mini(300, g.sim.life_max) and Ads.left("rise") == had - 1 and g.hud._modal == null, "xem xong thi dung day %s" % [t])
 		ok(await till(func() -> bool: return g.view.me.down == 0.0), "An dung thang lai")
@@ -248,11 +248,11 @@ func _flow() -> void:
 	var g := await enter(7); die(g); await till(func() -> bool: return g.hud._modal != null); ok(g._paid, "het luot va thieu Pha Le thi vao thang ket qua")
 	fresh(); p.war.gems = 20; p.war.ads = {"day": Meta.today(), "seen": {"rise": 99}}
 	g = await enter(7); die(g); await till(func() -> bool: return g.hud._modal != null)
-	ok(g._asking and not press(g, "Xem"), "het luot thi khong hien nut quang cao")
+	ok(g._asking and not g.hud._modal.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == "Đứng dậy"), "het luot thi khong hien nut quang cao")
 	ok(press(g, "Đứng dậy: 15") and int(p.war.gems) == 5 and g.sim.phase == Sim.Phase.PLAY, "tra Pha Le thi dung day")
 	g._rise(); ok(int(p.war.gems) == 5, "bam lan nua khong mat them Pha Le")
 	fresh(); p.war.orders = [{"sku": "noads", "state": "given", "id": "x"}]
-	g = await enter(7); die(g); await till(func() -> bool: return g.hud._modal != null); ok(press(g, "Đứng dậy miễn phí"), "co goi bo quang cao thi dung day mien phi")
+	g = await enter(7); die(g); await till(func() -> bool: return g.hud._modal != null); ok(press(g, "Đứng dậy"), "co goi bo quang cao thi dung day mien phi")
 	# nut quay lai cua may
 	fresh(); Flail.current = 1; Flail.mode = ""; p.war.stars = {}; change_scene_to_file(FLAIL); await wait(6); g = current_scene
 	ok(g.story != null, "man 1 co truyen"); g.back(); await wait(3); ok(g.story == null and not g._paused, "dang truyen: nut lui bo qua truyen")

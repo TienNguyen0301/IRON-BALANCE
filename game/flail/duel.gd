@@ -402,7 +402,7 @@ func _result() -> void:
 		bar.queue_redraw()
 	count.call(float(_was))
 	if keeps:
-		var keep := UiKit.button("Giữ lại điểm" if Ads.free_pass() else "Xem quảng cáo giữ điểm", func() -> void: pass)
+		var keep := Ads.mark(UiKit.button("Giữ lại điểm", func() -> void: pass))
 		keep.name = "Keep"
 		keep.add_theme_font_size_override("font_size", 42)
 		keep.pressed.connect(func() -> void:

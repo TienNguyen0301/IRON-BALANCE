@@ -19,3 +19,6 @@ Row 4: (13) a television play button screen with a golden no-entry ring over it,
 ## stand.png (bục và khung chân dung ở Bảng xếp hạng)
 Kèm sáu huy hiệu hạng làm mẫu nét. Cắt bằng `python tools/cut_board.py`.
 Generate an image, landscape 1536x1024, in EXACTLY the same art style as the attached rank badges. Flat solid magenta background. TOP HALF: one wide winners podium seen from the front, three connected carved dark stone blocks with brass trim, center tallest, left medium, right lowest, same width, flat empty tops; gold, silver and bronze blank front plates with laurel. BOTTOM HALF: three round portrait frames with empty magenta inside: gold ring with crown and laurel, silver ring with wings, bronze ring with rivets. No text, no numbers, no people.
+
+## bg_win.png (nền lúc thắng)
+Kèm nền cũ, nhờ vẽ lại y cảnh đó, bỏ nhân vật lạ, thêm cờ xanh và nắng sớm. Lưu thành `assets/ui/bg_win.jpg`.

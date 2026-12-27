@@ -232,6 +232,8 @@ static func _flat(color: Color, radius: int, border := 0, edge := Color.BLACK) -
 
 ## Dong nhiem vu duoi thanh tren: viec phai lam va con bao nhieu.
 func duty() -> Array:
+	if war.over():
+		return []
 	if war.stage and String(war.mission.type) in ["march", "keys", "boss"]:
 		var n := war.goals.size()
 		if war.wave < n and not war.goals[war.wave].done:

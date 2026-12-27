@@ -168,3 +168,9 @@ Lối chơi thay thế cho phanh và cân: kéo bẫy lên 10 bệ hai bên đư
 - `game/siege/fx.gd` giữ kho 72 hình và các cụm hạt dựng sẵn; gọi `fx.play(tên, chỗ, cỡ, giây, {...})` và `fx.burst("dust"|"smoke"|"chips"|"wood", chỗ, cỡ)`. Không tạo vật mới giữa trận.
 - Hình lấy từ `concepts/v05/vfx`, cắt bằng `python tools/cut_vfx.py` vào `assets/textures/vfx/`.
 - Cấp 1–2 màu ngọc, từ cấp 3 thành lửa (nỏ, búa, vệt đá bay). Lính trúng đòn loé sáng qua tham số `hit` của `ib_painted.gdshader`, có nghỉ giữa hai lần để không nhấp nháy.
+
+## Sảnh và Xếp hạng (bản 3.0)
+
+Sảnh: nền là cảnh của vùng người chơi đang ở (`Campaign.REGIONS[r].bg`), đèn viền, vòng ký hiệu trên bục và bụi bay theo màu vùng. Kéo để xoay nhân vật, chạm để múa búa, thắng trận về thì ăn mừng một lần. Một nút chơi hai dòng; dải dưới: Cửa hàng, Nhân vật, Bản đồ, Xưởng, Chế độ. Không tên game, không khung quanh hình.
+
+Xếp hạng (`game/menu/arena.gd`): Đấu hạng gọn trong một màn, nút ở đáy; Bảng xếp hạng có bục ba người (`assets/ui/arena/stand.png`, `ring_1..3.png`, cắt bằng `tools/cut_board.py`), chân dung tròn bằng `game/menu/round.gdshader`, hàng của mình ghim ở đáy.

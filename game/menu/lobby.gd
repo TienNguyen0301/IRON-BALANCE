@@ -16,6 +16,7 @@ const PLAY := Vector2(700, 208)
 const DIM := [0.86, 1.0, 0.72, 1.08, 1.0, 0.92]      ## moi vung mot do sang: bang va dung nham von choi nen ha bot
 
 var m: Control
+var _kept: Texture2D
 var stage: Node3D                        ## san khau co nguoi dang dung
 var _port: SubViewport                   ## khung hinh chua san khau, giu lai giua hai lan ve sanh: dung lai ca nguoi thi khung mot nhip
 var _of := ""                            ## san khau dang giu la cua ai, mac gi, cam bua gi
@@ -84,6 +85,8 @@ func home() -> void:
 		var hand := UiKit.pointer(96)
 		hand.position = Vector2(PLAY.x * 0.5 - 48, -92) if fresh else Vector2(forge.size.x * 0.5 - 48, -96)
 		(play if fresh else forge).add_child(hand)
+	if fresh:
+		_focus(play.get_parent() as Control)
 	m.spots["bag"] = m._root.find_child("Nav_shop", true, false)
 	m.spots["core"] = forge
 	m.spots["hero"] = m._root.find_child("Nav_crew", true, false)
@@ -94,6 +97,7 @@ func home() -> void:
 ## Canh cua vung dang choi, toi dan o mep tren duoi, sang quanh nguoi; bui bay theo vung.
 func _backdrop(land: Dictionary, region: int, focus: Vector2, size: Vector2) -> ShaderMaterial:
 	var back := UiKit.picture(land.bg)
+	_kept = (back as TextureRect).texture      # giu lai de ve sanh khoi doc lai tu may
 	var ink := ShaderMaterial.new()
 	ink.shader = Backdrop
 	var tone: Color = land.tone
@@ -170,6 +174,30 @@ func _play(fresh: bool, next: int, land: Dictionary, r: Rect2) -> Button:
 		s.tween_interval(2.6)
 	_arrive(hold, Vector2(0, 70), 0.05)
 	return play
+
+
+## Nguoi moi: toi het sanh, chi nut choi sang. Chua danh tran nao thi cham cho khac chi lam nut nay len; danh roi thi cham la het toi.
+func _focus(hold: Control) -> void:
+	var dark := ColorRect.new()
+	dark.name = "Dark"
+	dark.color = Color(0.02, 0.02, 0.04, 0.80)
+	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	m._root.add_child(dark)
+	hold.move_to_front()
+	var tried: bool = not (Progress.war.get("seen", []) as Array).is_empty()
+	dark.gui_input.connect(func(e: InputEvent) -> void:
+		if not (e is InputEventMouseButton and e.pressed):
+			return
+		if tried:
+			dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			dark.create_tween().tween_property(dark, "modulate:a", 0.0, 0.2)
+		else:
+			Juice.pop(hold.get_node("Play")))
+	if DisplayServer.get_name() != "headless":
+		dark.modulate.a = 0.0
+		var t := dark.create_tween()
+		t.tween_interval(0.55)               # thay ca sanh mot nhip roi moi toi lai
+		t.tween_property(dark, "modulate:a", 1.0, 0.35)
 
 
 ## Dai lien o day man: nen sam, vien dong manh, vach chia mo, hinh khong khung.

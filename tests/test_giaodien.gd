@@ -144,8 +144,9 @@ func letters(from: Node, where: String) -> void:
 				if f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x > room + 1.0:
 					what = "dai hon o (%d > %d)" % [f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x, room]
 		var dad := c.get_parent() as Control
+		var slack := maxf(0.0, (c.size.x - f.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x) * 0.5) if c is Label and c.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER and c.get_line_count() == 1 else 0.0      # chu canh giua: tinh theo chu that, khong tinh khoang trong cua o
 		if what == "" and c is Label and dad and not dad is Container and dad.size.y > 0.0 and dad.size.x > 0.0 and dad != from:
-			if c.position.y + c.size.y > dad.size.y + 4.0 and c.position.y < dad.size.y or c.position.x < -4.0 or c.position.x + c.size.x > dad.size.x + 4.0:
+			if c.position.y + c.size.y > dad.size.y + 4.0 and c.position.y < dad.size.y or c.position.x + slack < -4.0 or c.position.x + c.size.x - slack > dad.size.x + 4.0:
 				what = "lo khoi o chua %s (%s trong %s)" % [dad.name, Rect2(c.position, c.size), dad.size]
 		if c is Label:
 			var lines: int = maxi(1, c.get_line_count())
@@ -206,6 +207,7 @@ func run() -> void:
 
 
 func _ways() -> void:
+	var Campaign: GDScript = load("res://game/flail/campaign.gd")
 	# nguoi moi: chi thay nut choi, khong bay uu dai va viec chua lam duoc
 	state("moi")
 	m._drop(true)
@@ -237,7 +239,7 @@ func _ways() -> void:
 	m.show_screen("modes")
 	var gold := 0
 	for id: String in ["daily", "hunt", "endless"]:
-		gold += int((see.call("Mode_" + id) as Button).get_theme_stylebox("normal") == (K.button("x", func() -> void: pass, true) as Button).get_theme_stylebox("normal"))
+		gold += int((see.call("Mode_" + id) as Button).get_theme_color("font_color") == K.INK)
 	ok(gold == 1, "trang che do chi mot nut vang, dang co %d" % gold)
 	P.war.stars = {"1": 3, "2": 1}
 	m.show_screen("home")

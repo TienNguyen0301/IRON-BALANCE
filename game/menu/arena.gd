@@ -72,10 +72,14 @@ func _beam() -> Control:
 
 
 func _follow(beam: Control, on: Control, tone: Color) -> void:
+	var a: WeakRef = weakref(beam)           # roi trang ngay trong khung do thi hai thu nay da mat
+	var b: WeakRef = weakref(on)
 	var seat := func() -> void:
-		if is_instance_valid(beam) and is_instance_valid(on):
-			beam.size = on.size
-			beam.global_position = on.get_global_transform() * (on.size * 0.5) - on.size * 0.5      # theo tam, vi `on` dang phong to dan
+		var x := a.get_ref() as Control
+		var y := b.get_ref() as Control
+		if x and y:
+			x.size = y.size
+			x.global_position = y.get_global_transform() * (y.size * 0.5) - y.size * 0.5      # theo tam, vi `on` dang phong to dan
 	Juice.rays.call_deferred(beam, tone)
 	on.resized.connect(seat, CONNECT_DEFERRED)
 	m.get_tree().process_frame.connect(seat, CONNECT_ONE_SHOT)

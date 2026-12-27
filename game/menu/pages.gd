@@ -181,7 +181,7 @@ func market() -> void:
 		mt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		mt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		mr.add_child(mt)
-		var again := small("Nhận" if Ads.free_pass() else "Xem quảng cáo", _gift_more, true)
+		var again := Ads.mark(small("Nhận", _gift_more, true))
 		again.name = "Gift_more"
 		again.custom_minimum_size.x = 290
 		again.size_flags_vertical = Control.SIZE_SHRINK_CENTER

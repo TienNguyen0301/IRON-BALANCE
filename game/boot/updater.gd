@@ -4,7 +4,7 @@ extends Node
 ## Tep nay KHONG tu cap nhat duoc (da chay truoc khi goi duoc gan): sua no thi phai xuat APK moi.
 ## Khong nhac toi lop nao cua game o day, neu khong lop do bi nap ban cu.
 
-const BUILD := 2                        ## so cua APK; goi cap nhat chi dung cho dung so nay
+const BUILD := 3                        ## so cua APK; goi cap nhat chi dung cho dung so nay
 const FEED := "https://raw.githubusercontent.com/TienNguyen0301/IRON-BALANCE/release/update.json"
 const DIR := "user://update/"
 const STATE := DIR + "state.json"
@@ -119,7 +119,6 @@ func _fetch(url: String, file := "", limit := 0.0, size := 0.0) -> PackedByteArr
 	var h := HTTPRequest.new()
 	h.timeout = limit
 	h.download_file = file
-	h.use_threads = true
 	add_child(h)
 	var box := {"done": false, "body": PackedByteArray()}
 	h.request_completed.connect(func(result: int, code: int, _head: PackedStringArray, body: PackedByteArray) -> void:

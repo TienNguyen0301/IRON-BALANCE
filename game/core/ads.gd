@@ -53,6 +53,13 @@ static func left(place: String) -> int:
 	return maxi(0, int(PLACES[place]) - int(_today().get(place, 0)))
 
 
+## Nut doi bang mot lan xem quang cao: hinh man phim dung truoc chu, chu chi noi thu duoc nhan. Da mua goi bo quang cao thi khong can hinh.
+static func mark(b: Button) -> Button:
+	if not free_pass():
+		UiKit.face(b, UiKit.sheet("sym_ad"), 62.0, 18, true)
+	return b
+
+
 ## Co goi "Bo quang cao" thi nhan thuong ngay, khong phai xem.
 static func free_pass() -> bool:
 	return Meta.w().orders.any(func(o: Dictionary) -> bool: return o.sku == "noads" and o.state == "given")

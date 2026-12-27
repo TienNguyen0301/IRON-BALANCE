@@ -200,9 +200,11 @@ func _free() -> Control:
 		if i < all - left:
 			l.modulate.a = 0.45
 		steps.add_child(l)
-	var b: Button = m.pages.small("Đã hết" if left == 0 else "Nhận" if Ads.free_pass() else "Xem quảng cáo", free_gems, left > 0)
+	var b: Button = m.pages.small("Đã hết" if left == 0 else "Nhận", free_gems, left > 0)
+	if left > 0:
+		Ads.mark(b)
 	b.custom_minimum_size = Vector2(330, 112)
-	b.add_theme_font_size_override("font_size", 30)
+	b.add_theme_font_size_override("font_size", 38)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.name = "Free_gems"
 	r.add_child(b)
@@ -732,11 +734,11 @@ func short(price: int) -> void:
 	Sfx.play("deny")
 	var v: VBoxContainer = m._popup()
 	v.add_child(UiKit.icon("relic/gem", 170))
-	v.add_child(UiKit.center(UiKit.label("Còn thiếu %d Pha Lê" % (price - Meta.gems()), 54, UiKit.AMBER, true)))
+	v.add_child(UiKit.center(UiKit.label("Còn thiếu %s Pha Lê" % UiKit.num(price - Meta.gems()), 54, UiKit.AMBER, true)))
 	v.add_child(UiKit.button("Làm nhiệm vụ", m.show_screen.bind("quests"), true))
 	var left := Ads.left("gems")
 	if left > 0:
-		var b := UiKit.button(("Nhận %d Pha Lê" if Ads.free_pass() else "Xem quảng cáo, nhận %d Pha Lê") % Shop.ad_gems(left), free_gems, false)
+		var b := Ads.mark(UiKit.button("Nhận %d Pha Lê" % Shop.ad_gems(left), free_gems, false))
 		b.add_theme_font_size_override("font_size", 40)
 		b.name = "Free_gems"
 		v.add_child(b)
