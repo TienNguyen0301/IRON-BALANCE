@@ -244,7 +244,9 @@ func volley(aim: Vector2) -> Array[Dictionary]:
 		var i := out.size()
 		var far := clampf(1.11 - 0.11 * e.weight, 0.68, 1.05)
 		var home := Vector2(0, PLATE)
-		var land := home + (aim - home) * far + Vector2.from_angle(i * 2.4) * Vector2(0.10, 0.24) * sqrt(i)
+		# ngam thang: ai o lan nao bay theo lan do, trung ca hai lan; ngam lech: don het vao mot lan
+		var focus := clampf((absf(aim.x) - 0.25) / 0.75, 0.0, 1.0)
+		var land := Vector2(lerpf(LANE * (e.lane * 2 - 1), aim.x, focus), PLATE + (aim.y - PLATE) * far) + Vector2.from_angle(i * 2.4) * Vector2(0.10, 0.24) * sqrt(i)
 		land = Vector2(clampf(land.x, -2.0, 2.0), clampf(land.y, 0.4, GATE - 0.4))
 		var fly := 0.5 + 0.045 * land.distance_to(home) + 0.025 * i
 		out.append({"enemy": e, "x": land.x, "s": land.y, "fly": fly, "t": fly})

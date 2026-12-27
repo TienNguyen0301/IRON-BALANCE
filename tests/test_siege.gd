@@ -135,6 +135,14 @@ func _throw() -> void:
 	ok(s.rolling.is_empty() and s.thrown.is_empty(), "nga xong thi dung day")
 	var stood := hit.s
 	settle(s); ok(hit.s > stood, "het choang thi di tiep")
+	# keo thang (nhu huong dan chi) phai trung ca hai lan, khong roi vao khe giua
+	s = field()
+	for i in 4: put(s, "foot", i % 2, Sim.PLATE)
+	var left := put(s, "foot", 0, 3.0); var right := put(s, "foot", 1, 3.0)
+	told = s.in_reach(s.volley(Vector2(0, 3.2)))
+	ok(left in told and right in told, "ngam thang thi trung ca hai lan")
+	for x: float in [-1.0, -0.6, -0.3, 0.3, 0.6, 1.0]:
+		ok(not s.in_reach(s.volley(Vector2(x, 3.2))).is_empty(), "ngam lech %.1f van trung it nhat mot lan" % x)
 	# dang bi nhot ma trung dan thi vang khoi long
 	s = field(); put(s, "armored", 0, Sim.PLATE); hit = put(s, "armored", 0, 3.5); s.held[hit.id] = 9.0; s.charge = 1.0
 	s.fling(Vector2(-1.2, 3.0)); settle(s); ok(not s.held.has(hit.id), "trung dan thi vang khoi long")

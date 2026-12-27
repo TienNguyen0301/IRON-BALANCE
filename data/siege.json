@@ -174,7 +174,7 @@
    "tough": 2.3,
    "grow": 0.3,
    "charge": 6,
-   "fling_goal": 10,
+   "fling_goal": 25,
    "traps": [
     "ballista",
     "hammer"
@@ -294,7 +294,7 @@
    "tough": 4.4,
    "grow": 0.34,
    "charge": 8,
-   "fling_goal": 22,
+   "fling_goal": 52,
    "traps": [
     "ballista",
     "hammer",
@@ -454,7 +454,7 @@
    "tough": 2.55,
    "grow": 0.32,
    "charge": 9,
-   "fling_goal": 28,
+   "fling_goal": 73,
    "traps": [
     "ballista",
     "hammer",

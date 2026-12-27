@@ -91,7 +91,7 @@ Lối chơi thay thế cho phanh và cân: kéo bẫy lên 10 bệ hai bên đư
 
 ### Ném lính
 
-- Luật nằm trong `siege_sim.gd`: `volley()` tính chỗ rơi của từng tên (nhẹ bay xa, nặng rơi gần), `fling(aim)` ném, `_land_thrown()` tính trúng, `_roll_back()` tính lăn ngược và xô ngã dây chuyền. Xe công thành và trùm quá nặng nên chỉ chịu đòn, không lăn.
+- Luật nằm trong `siege_sim.gd`: `volley()` tính chỗ rơi của từng tên (nhẹ bay xa, nặng rơi gần; ngắm thẳng thì trúng cả hai làn, ngắm lệch thì dồn vào một làn), `fling(aim)` ném, `_land_thrown()` tính trúng, `_roll_back()` tính lăn ngược và xô ngã dây chuyền. Xe công thành và trùm quá nặng nên chỉ chịu đòn, không lăn.
 - Đường ngắm (`aim_view.gd`) dùng chính `volley()` và có tính trước quãng lính đi trong lúc đạn bay, nên số "TRÚNG" gần đúng với kết quả.
 - Trùm có `guard` trong `data/siege.json` ra trận với khiên: bẫy chỉ ăn 1/4 sát thương tới khi ném đủ sức nặng vào nó. Còn khiên thì nó gọi thêm lính mỗi 7 giây, nên không bao giờ hết đạn.
 - Sao thứ ba tính theo số lính bị ném ngã (`fling_goal`). Bot `tap` (chỉ chạm, không ngắm) phải mất sao ở màn 2 và 3.
