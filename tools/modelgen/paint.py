@@ -21,9 +21,21 @@ SOFT = float(os.environ.get('SOFT', .8))             # muc tin tranh khi mau kha
 TILES = ["stone", "stone_light", "iron", "wood", "gold", "teal_glow", "ember_glow", "red", "rust", "leather", "skin", "hair", "teal", "linen", "dark", "ivory"]
 RGB = np.array([(82, 74, 76), (152, 137, 127), (92, 83, 82), (165, 95, 50), (198, 143, 56), (62, 200, 208), (248, 112, 40), (150, 60, 50), (182, 82, 46), (108, 66, 46),
                 (235, 160, 112), (92, 62, 52), (52, 130, 125), (212, 188, 152), (66, 59, 63), (235, 205, 160)], float) / 255
+# model dot v08 muon ten vat lieu nhung mau khac bang chung: ten model -> {so vat lieu: mau}
+PAL = {
+    "thiet": {13: (222, 200, 165), 9: (88, 60, 52), 14: (66, 52, 50), 8: (226, 104, 36), 7: (226, 118, 46), 4: (204, 148, 52), 11: (76, 50, 46), 2: (96, 76, 66), 10: (236, 160, 120)},
+    "loi": {12: (40, 82, 166), 11: (232, 222, 220), 13: (226, 206, 178), 15: (236, 218, 192), 3: (190, 128, 52), 10: (226, 150, 104), 9: (206, 166, 96), 4: (228, 178, 48)},
+    "da": {12: (74, 48, 100), 13: (182, 156, 208), 14: (58, 55, 76), 11: (52, 46, 56), 15: (240, 234, 235), 1: (190, 188, 190), 7: (126, 76, 166), 10: (240, 185, 150), 9: (66, 60, 68)},
+    "an_dongson": {10: (226, 150, 102), 4: (188, 134, 52), 12: (40, 126, 120), 13: (232, 212, 178), 11: (92, 60, 48), 9: (96, 60, 46), 15: (240, 235, 222)},
+    "linh_aodai": {13: (240, 220, 210), 7: (206, 96, 86), 15: (234, 218, 190), 8: (236, 150, 116), 4: (226, 176, 76), 11: (76, 55, 50), 10: (240, 186, 150), 12: (242, 146, 162), 9: (150, 70, 60)},
+    "dragon_head": {2: (66, 76, 74), 4: (200, 142, 62), 14: (82, 72, 72)},
+    "bronze_drum": {4: (176, 130, 68), 14: (82, 72, 72)},
+    "star_mace": {2: (52, 47, 68), 4: (200, 136, 66), 5: (140, 116, 236), 14: (82, 74, 80)},
+    "storm_anchor": {2: (60, 78, 88), 4: (222, 166, 56), 14: (60, 72, 80)},
+}
 # ten: (cot, hang, yaw, pitch, do lech tim kiem yaw, pitch)
 VIEWS = {"front": (0, 0, 0, 0), "side": (1, 0, 90, 0), "back": (2, 0, 180, 0), "top": (0, 1, 0, 90), "quarter": (2, 1, 35, 32)}
-FLIP = {"linh": ("side",), "armored_guard": ("back",), "fortress_beast": ("back",), "drawbridge": ("side",), "paired_balance_platform": ("back",)}      # goc nhin ve nguoc chieu trong sheet
+FLIP = {"linh": ("side",), "da": ("side",), "linh_aodai": ("side",), "armored_guard": ("back",), "fortress_beast": ("back",), "drawbridge": ("side",), "paired_balance_platform": ("back",)}      # goc nhin ve nguoc chieu trong sheet
 LANES = ("stone_lane", "chain_corridor", "furnace_lane")      # kich thuoc theo luoi lan cua game: khong nan khoi, chi gian anh cho khop
 NOSIDE = ("paired_balance_platform", "holding_cage")          # anh ben mau thuan voi anh tren / 3-4: giu chieu sau da dung tay
 SUB = {"furnace_lane": ("front", "back")}                     # hai o nay trong sheet la anh nhin tu tren: muon anh mat ben
@@ -50,6 +62,7 @@ def lab(c):
     return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
 
 
+BASE = RGB.copy()
 LAB = lab(RGB)
 
 
@@ -230,6 +243,10 @@ def feats(mask, img, bl=1.6):
 class Paint:
     def __init__(s, stage, name):
         d = np.load(os.path.join(stage, name + ".npz")); s.d = d; s.name, s.stage = name, stage
+        RGB[:] = BASE
+        for i, c in PAL.get(name, {}).items():
+            RGB[i] = np.array(c) / 255
+        LAB[:] = lab(RGB)
         s.meta = json.loads(str(d["meta"]))
         s.V, s.tri = d["v"].copy(), d["tri"]
         s.sheet = panels(glob.glob(os.path.join(ROOT, "concepts", "v0*", "models", "*", name + "_turnaround.png"))[0], name in SOLO)
