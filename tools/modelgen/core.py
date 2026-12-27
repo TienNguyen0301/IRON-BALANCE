@@ -383,6 +383,14 @@ class Model:
             s.order.append(name)
         s.cur = s.parts[name]
 
+    def tag(s, name):
+        """Ghi ten cho manh vua them (forge.py dung de in mat, bo khoi danh dau)."""
+        s.tags = getattr(s, "tags", {}); s.tags.setdefault(name, []).append(s.nprim)
+
+    def decal(s, art, side="front", at=(.5, .5), w=.6, turn=0, last=1):
+        """In hinh ve net `art` (faces.py) len manh vua them. at / w: tam va be rong theo khung cua manh do khi nhin tu `side`."""
+        s.decals = getattr(s, "decals", []); s.decals.append(dict(art=art, side=side, at=at, w=w, turn=turn, on=list(range(s.nprim - last + 1, s.nprim + 1))))
+
     def push(s, m):
         s.xf.append(s.xf[-1] @ m)
 

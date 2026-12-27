@@ -50,7 +50,7 @@ def save(m, cat, name, out):
     np.savez(os.path.join(out, name + ".npz"), v=c(V), tri=c(TRI), uv=c(UV), no=c(NO), mat=c(MAT), col=c(COL), part=c(PART),
              counts=[len(x) for x in V], pid=c([np.array(m.parts[n]["pid"]) for n in m.order]), fr=c([np.array(m.parts[n]["fr"], np.uint8) for n in m.order]),
              sm=c([_vsm(m.parts[n]) for n in m.order]), meta=json.dumps(dict(cat=cat, parts=m.order, pivots={n: tuple(m.parts[n]["pivot"]) for n in m.order},
-             parents={n: m.parts[n]["parent"] for n in m.order}, bones=bones)))
+             parents={n: m.parts[n]["parent"] for n in m.order}, bones=bones, tags=getattr(m, "tags", {}), decals=getattr(m, "decals", []))))
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, name + ".blend"))
     print(f"STAGE1 {name} tris={sum(len(t) for t in TRI)}", flush=True)
