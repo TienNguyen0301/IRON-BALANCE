@@ -18,8 +18,13 @@ func _ready() -> void:
 		add_child(p)
 		_players.append(p)
 	_music = AudioStreamPlayer.new()
-	_music.volume_db = -13.0
+	_music.volume_db = -9.0
 	add_child(_music)
+	# nhieu tieng to roi cung luc thi ep xuong, khong de vo tieng
+	if AudioServer.get_bus_effect_count(0) == 0:
+		var limit := AudioEffectHardLimiter.new()
+		limit.ceiling_db = -0.8
+		AudioServer.add_bus_effect(0, limit)
 
 
 ## Doi nhac nen: menu / battle / boss. Goi lai cung ten thi nhac cu chay tiep.

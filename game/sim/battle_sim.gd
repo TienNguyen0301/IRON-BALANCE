@@ -29,8 +29,8 @@ const TENSION_UP := 0.25
 const TENSION_DOWN := 0.20
 const QUICK_REPAIR := 2.5
 const SLOW_REPAIR := 10.0
-const PREP_TIME := 5.0
-const BREAK_TIME := 3.5
+const PREP_TIME := 3.5
+const BREAK_TIME := 2.5
 const LINK_WINDOW := 3.0          ## danh noi tiep bay khac trong khoang nay thi duoc cong luc
 const LINK_BONUS := 1.3
 const BOSS_KNOCK := 5.5
@@ -565,6 +565,19 @@ func _boss_phase(e: Enemy) -> void:
 	for i in call.size():
 		_queue.append([_wave_time + 0.6 + 0.8 * i, call[i], 1 - e.lane])
 	_queue.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+
+
+## Chua co gi de lam: dich con xa san dau tien va khong bay nao dang nap hay dang cho danh.
+func quiet() -> bool:
+	if phase != Phase.WAVE:
+		return false
+	for m in machines:
+		if m.trap in [Trap.CHARGING, Trap.READY, Trap.FIRING]:
+			return false
+	for e in enemies:
+		if e.s > machines[0].platform - PLATFORM_HALF - 1.0:
+			return false
+	return true
 
 
 func _update_phase() -> void:

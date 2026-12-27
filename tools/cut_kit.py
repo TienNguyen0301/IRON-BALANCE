@@ -39,8 +39,21 @@ def alpha(a, holes):
 CHANNELS = {"bar_gate": [(400, 110)], "bar_boss": [(400, 115)], "bar_balance": [(300, 72), (1000, 72)], "bar_chain": [(600, 40)]}
 
 
+# khung chi de trang tri: vien xanh tat den (mau xanh ngoc danh rieng cho "san sang"), kim loai toi va it tuong phan hon
+CALM = {"console": .62, "topbar": .55, "bar_gate": .68, "bar_boss": .72, "bar_balance": .72, "bar_chain": .68, "btn_idle": .74, "btn_off": .8, "btn_charge": .8, "btn_amber": 1., "btn_red": 1., "slot": .85, "pip_off": .8}
+
+
+def calm(a, k):
+    c = a[..., :3].astype(float); teal = np.clip((np.minimum(c[..., 1], c[..., 2]) - c[..., 0] - 18) / 40, 0, 1); teal = nd.gaussian_filter(teal, 1.2)[..., None]
+    grey = c.mean(2, keepdims=True); c = c * (1 - teal) + (grey * .30 + np.array([30., 34, 38])) * teal
+    base = np.array([44., 40, 43]); c = base + (c - base) * k            # keo ve mau sat nen
+    a[..., :3] = np.clip(c, 0, 255).astype("uint8"); return a
+
+
 def finish(name, r):
     a = np.asarray(r).copy()
+    if name in CALM:
+        a = calm(a, CALM[name])
     if name in CHANNELS:
         c = a[..., :3].astype(int); dark = (c.max(2) < 66) & (c.max(2) - c.min(2) < 26) & (a[..., 3] > 200)
         lab, _ = nd.label(nd.binary_opening(dark, iterations=2)); hole = np.isin(lab, [lab[y, x] for x, y in CHANNELS[name] if lab[y, x]])

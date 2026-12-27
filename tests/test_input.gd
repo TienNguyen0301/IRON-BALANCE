@@ -99,6 +99,10 @@ func _run() -> void:
 	touch(hammer, true); await frames(8); touch(hammer, false)
 	ok(sim.fires == 2, "cham nut bua thi danh")
 
+	await create_timer(0.5).timeout          # cho bua roi xong, dang hoi
+	battle.hud._denied = 0.0; touch(hammer, true); await frames(6); touch(hammer, false)
+	ok(sim.fires == 2 and battle.hud._denied > 0.0, "bam som khong danh nhung nut lac bao ngay")
+
 	touch(brake, true); await frames()
 	battle.pause(); await frames()
 	var t := sim.tick

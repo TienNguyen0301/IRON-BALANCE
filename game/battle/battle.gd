@@ -1,6 +1,7 @@
 extends Node3D
 ## Noi thao tac cua nguoi choi, mo phong va hinh anh. Moi luat nam trong BattleSim.
 
+const QUIET_PACE := 2.2                 ## dich con o xa va khong may nao dang nap thi cho qua nhanh
 const SWIPE := 90.0                     ## quang vuot xuong toi thieu, theo diem giao dien
 const TAP := 0.25                        ## cham nhanh hon muc nay = khoa / mo phanh (khi co nhieu cum)
 const MENU := "res://game/menu/menu.tscn"
@@ -11,6 +12,7 @@ var view: BattleView
 var hud: BattleHud
 var _acc := 0.0
 var _hit_stop := 0.0
+var _pace := 1.0                         ## toc do troi thoi gian, nhanh hon khi san con trong
 var _paused := false
 var _resume := 0.0
 var _ended := false
@@ -114,6 +116,8 @@ func _process(delta: float) -> void:
 	if _hit_stop > 0.0:
 		_hit_stop -= delta
 	elif running:
+		_pace = move_toward(_pace, QUIET_PACE if sim.quiet() else 1.0, delta * 4.0)
+		delta *= _pace
 		_acc += delta
 		while _acc >= BattleSim.DT and _step.is_empty() and not _ended and _hit_stop <= 0.0:
 			_acc -= BattleSim.DT
@@ -144,6 +148,8 @@ func _on_event(ev: Dictionary) -> void:
 		"wave_start":
 			Sfx.play("wave", 1.0, -4.0)
 			hud.banner("ĐỢT %d" % (ev.wave + 1) if ev.wave + 1 < sim.wave_count() else "ĐỢT CUỐI")
+		"not_ready":
+			_deny(ev.machine)
 		"strike":
 			if not ev.hit.is_empty():
 				_hit_stop = 0.06 + 0.015 * mini(ev.dead.size(), 5)
@@ -152,6 +158,13 @@ func _on_event(ev: Dictionary) -> void:
 			_buzz(70)
 		"won", "lost":
 			_finish()
+
+
+## Bam khi chua danh duoc: bao ngay bang tieng, rung va lac nut de khong tuong nut hong.
+func _deny(i: int) -> void:
+	Sfx.play("deny")
+	hud.deny(i)
+	_buzz(20)
 
 
 func _buzz(ms: int) -> void:
@@ -211,6 +224,8 @@ func fire(i := selected) -> void:
 			return
 		_close_step()
 	if sim.machines[i].broken:
+		if sim.machines[i].repairing or sim.quick_repairs < 1:
+			_deny(i)
 		sim.repair(i)
 	else:
 		sim.fire(i)

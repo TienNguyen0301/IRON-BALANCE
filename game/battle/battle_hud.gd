@@ -32,6 +32,8 @@ var _time := 0.0
 var _gate_shown := 1.0
 var _gauge_y := 0.0
 var _boss_shown := 1.0
+var _denied := 0.0                      ## con lac nut bao "chua danh duoc"
+var _denied_at := 0
 
 
 func setup(s: BattleSim) -> void:
@@ -114,12 +116,22 @@ func layout() -> void:
 
 func update(delta: float) -> void:
 	_time += delta
+	_denied = maxf(0.0, _denied - delta)
 	_gate_shown = lerpf(_gate_shown, sim.gate_hp / sim.gate_max, 1.0 - exp(-8.0 * delta))
 	_skip.visible = (sim.phase == BattleSim.Phase.PREP or sim.phase == BattleSim.Phase.BREAK) and _modal == null and not _card.visible
 	if _skip.visible:
 		_skip.text = "Gọi địch ngay  %d" % ceili(sim.timer)
 	_flip.disabled = m.flip > 0.0 or m.broken or m.trap in [BattleSim.Trap.READY, BattleSim.Trap.FIRING]
 	_canvas.queue_redraw()
+
+
+func deny(i: int) -> void:
+	_denied = 0.35
+	_denied_at = i
+
+
+func _wobble(i: int) -> Vector2:
+	return Vector2(sin(_denied * 55.0) * 34.0 * _denied, 0.0) if _denied > 0.0 and i == _denied_at else Vector2.ZERO
 
 
 func select(i: int) -> void:
@@ -233,7 +245,7 @@ func show_cards(ids: Array[String]) -> void:
 		b.button_down.connect(func() -> void: b.modulate = Color(0.8, 0.8, 0.8))
 		b.button_up.connect(func() -> void: b.modulate = Color.WHITE)
 		row.add_child(b)
-		var head := UiKit.center(UiKit.label(d.name, 31, UiKit.BONE, true))
+		var head := UiKit.center(UiKit.label(d.name, 32, UiKit.BONE, true))
 		head.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		head.position = Vector2(48, 82)
 		head.size = Vector2(240, 92)
@@ -303,6 +315,7 @@ func _draw_top() -> void:
 	var bar := UiKit.bar(_canvas, "bar_gate", Rect2(12, top + 4, w - 172, 113), _gate_shown, "red" if low else "amber")
 	var mark := bar.position.x + bar.size.x * 0.7
 	_canvas.draw_line(Vector2(mark, bar.position.y), Vector2(mark, bar.end.y), Color(UiKit.INK, 0.8), 4)
+	_canvas.draw_style_box(UiKit.box(Color(UiKit.INK, 0.78), 14), Rect2(bar.position.x + 8, bar.position.y + 3, 212, bar.size.y - 6))
 	_text(Vector2(bar.position.x + 24, bar.end.y - 9), "%d / %d" % [ceili(sim.gate_hp), sim.gate_max], 34, UiKit.BONE, -1.0, HORIZONTAL_ALIGNMENT_LEFT, 12)
 	_picture("mark_star", Vector2(mark, bar.end.y + 6), 46, Color.WHITE if r >= 0.7 else Color(0.35, 0.33, 0.35))
 	_text(Vector2(150, top + 156), "ĐỢT %d/%d" % [sim.wave + 1, sim.wave_count()], 36, UiKit.BONE)
@@ -325,21 +338,22 @@ func _draw_tabs() -> void:
 	for i in tab_rects.size():
 		var k := sim.machines[i]
 		var r := tab_rects[i]
+		r.position += _wobble(i)
 		var on := i == selected
 		var ready_now := k.trap == BattleSim.Trap.READY
 		var alarm := k.warned > 0.0 or k.broken or k.overloaded
 		var frame := "tab_alarm" if alarm and fmod(_time, 0.4) < 0.26 else "tab_on" if on else "tab_ready" if ready_now else "tab"
 		_canvas.draw_style_box(UiKit.kit(frame, 0.0, Color.WHITE if on or ready_now or alarm else Color(0.72, 0.72, 0.75)), r)
 		_text(r.position + Vector2(34, 72), "ABC"[i], 52, UiKit.AMBER if on else UiKit.MUTED)
-		_picture("trap_" + k.kind, r.position + Vector2(112, 53), 74, Color.WHITE if on or ready_now else Color(0.75, 0.75, 0.78))
+		_picture("repair" if k.broken else "trap_" + k.kind, r.position + Vector2(112, 53), 74, Color.WHITE if on or ready_now or k.broken else Color(0.75, 0.75, 0.78))
 		var state: String = sim.spec(k).short
 		if k.broken:
-			state = "ĐỨT XÍCH"
+			state = "ĐỨT!"
 		elif k.warned > 0.0:
 			state = "ĐỠ: %d" % ceili(k.warned)
 		elif ready_now:
-			state = "SẴN SÀNG"
-		_text(r.position + Vector2(156, 52), state, 28, UiKit.RED if alarm else UiKit.TEAL if ready_now else UiKit.BONE, r.size.x - 180)
+			state = "CHỐT"
+		_text(r.position + Vector2(156, 52), state, 34, UiKit.BONE if alarm else UiKit.TEAL if ready_now else UiKit.BONE, r.size.x - 180)
 		var bar := Rect2(r.position + Vector2(156, 64), Vector2(r.size.x - 196, 18))
 		_canvas.draw_style_box(UiKit.box(Color(0.09, 0.075, 0.08), 9), bar)
 		var amount := 1.0 if ready_now else minf(sim.lift(k) / sim.ready_at(k), 1.0)
@@ -381,7 +395,7 @@ func _draw_tension() -> void:
 	_text(Vector2(26, y + 36), "XÍCH", 32, UiKit.MUTED, 120, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(Vector2(panel_rect.size.x - 146, y + 36), "ĐỨT" if m.broken else "%s/%s" % [String.num(total, 1).trim_suffix(".0"), String.num(sim.load_limit, 1).trim_suffix(".0")], 32, UiKit.RED if hot or m.broken else UiKit.MUTED, 120, HORIZONTAL_ALIGNMENT_CENTER)
 	if m.overloaded and fmod(_time, 0.4) < 0.26:
-		_text(Vector2(bar.position.x, bar.end.y - 2), "QUÁ TẢI", 28, UiKit.BONE, bar.size.x, HORIZONTAL_ALIGNMENT_CENTER, 12)
+		_text(Vector2(bar.position.x, bar.end.y - 2), "QUÁ TẢI", 32, UiKit.BONE, bar.size.x, HORIZONTAL_ALIGNMENT_CENTER, 12)
 
 
 func _pulse(rect: Rect2) -> void:
@@ -451,6 +465,10 @@ func _draw_fire() -> void:
 				text = "NẠP %d%%" % roundi(amount * 100.0)
 				frame = "btn_charge"
 				tint = Color(0.85, 0.85, 0.88)
-	_draw_button(fire_rect, frame, pic, text, amount, tint, ink, 40)
+	var r := fire_rect
+	r.position += _wobble(selected)
+	_draw_button(r, frame, pic, text, amount, tint, ink, 40)
+	if _denied > 0.0 and selected == _denied_at:
+		_canvas.draw_style_box(UiKit.box(Color(UiKit.RED, 0.10), 26, 8, Color(UiKit.RED, _denied / 0.35)), r.grow(-4.0))
 	if hint == "fire":
 		_pulse(fire_rect)

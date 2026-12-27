@@ -60,6 +60,7 @@ var _doors: Array[Node3D] = []
 var _dust: Array[CPUParticles3D] = []
 var _dust_next := 0
 var _shake := 0.0
+var _last_drop := 0
 var _cam_home: Vector3
 var _env: Environment
 
@@ -427,7 +428,7 @@ func popup(text: String, at: Vector3, color: Color, size := 150) -> void:
 	add_child(l)
 	var t := create_tween()
 	t.tween_property(l, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.parallel().tween_property(l, "position:y", at.y + 1.3, 1.1)
+	t.parallel().tween_property(l, "position:y", at.y + 1.0, 0.75)
 	t.tween_property(l, "modulate:a", 0.0, 0.25)
 	t.parallel().tween_property(l, "outline_modulate:a", 0.0, 0.25)
 	t.tween_callback(l.queue_free)
@@ -487,7 +488,13 @@ func on_event(ev: Dictionary) -> void:
 				Sfx.play("roar", 1.0, 0.0)
 				shake(0.12)
 		"step_on":
-			Sfx.play("drop", 0.8 if ev.enemy.weight >= 3.0 else 1.2, -10.0)
+			# tieng nhieu nhat tran: nho, moi lan mot cao do, dam dong thi gian ra
+			var now := Time.get_ticks_msec()
+			if ev.enemy.weight >= 3.0:
+				Sfx.play("drop", randf_range(0.7, 0.8), -9.0)
+			elif now - _last_drop > 450:
+				Sfx.play("drop", randf_range(1.0, 1.35), -15.0)
+				_last_drop = now
 		"gate_hit":
 			var v: EnemyView = _views[ev.enemy.id]
 			_views.erase(ev.enemy.id)
@@ -578,10 +585,10 @@ func _strike(ev: Dictionary) -> void:
 	if n < ev.hit.size():
 		Sfx.play("hurt")
 	if ev.linked:
-		popup("LIÊN HOÀN +30%", ground + Vector3(0, 3.1, 0), TEAL, 120)
+		popup("LIÊN HOÀN +30%", ground + Vector3(0, 3.9, 0), TEAL, 90)
 	if n >= 2:
-		popup("COMBO ×%d" % n, ground + Vector3(0, 2.0, 0), AMBER, 150 + 18 * mini(n, 6))
-		flash("star", ground + Vector3(0, 2.0, 0), 4.0, 0.6)
+		popup("COMBO ×%d" % n, ground + Vector3(0, 2.9, 0), AMBER, roundi((84 + 9 * mini(n, 6)) * [1.0, 1.15, 1.4][sim.machines.size() - 1]))
+		flash("star", ground + Vector3(0, 2.9, 0), 3.0, 0.45)
 	elif n == 0:
 		popup("HẤT LÙI" if m.kind == "bridge" else "CHƯA GỤC", ground + Vector3(0, 1.8, 0), AMBER, 110)
 
@@ -593,8 +600,8 @@ func _bolt(m: BattleSim.Machine, hit: Array) -> void:
 	var b := MeshInstance3D.new()
 	var c := CylinderMesh.new()
 	c.top_radius = 0.0
-	c.bottom_radius = 0.09
-	c.height = 2.4
+	c.bottom_radius = 0.2
+	c.height = 2.8
 	c.radial_segments = 6
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = TEAL
@@ -604,6 +611,26 @@ func _bolt(m: BattleSim.Machine, hit: Array) -> void:
 	add_child(b)
 	b.look_at_from_position(from, to)
 	b.rotate_object_local(Vector3.RIGHT, -PI / 2)
+	# vet sang doc duong bay, o lai mot chut de kip nhin
+	var trail := MeshInstance3D.new()
+	var tube := CylinderMesh.new()
+	tube.top_radius = 0.2
+	tube.bottom_radius = 0.05
+	tube.height = from.distance_to(to)
+	tube.radial_segments = 6
+	var glow := mat.duplicate() as StandardMaterial3D
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	glow.albedo_color.a = 0.75
+	tube.material = glow
+	trail.mesh = tube
+	add_child(trail)
+	trail.look_at_from_position((from + to) * 0.5, to)
+	trail.rotate_object_local(Vector3.RIGHT, -PI / 2)
+	flash("ring_teal", from, 2.4, 0.25)
+	var fade := create_tween()
+	fade.tween_property(glow, "albedo_color:a", 0.0, 0.4).set_ease(Tween.EASE_IN)
+	fade.tween_callback(trail.queue_free)
 	var t := create_tween()
 	t.tween_property(b, "position", to, 0.14)
 	t.tween_interval(0.12)

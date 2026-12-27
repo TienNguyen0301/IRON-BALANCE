@@ -42,7 +42,7 @@ func start(lines: Array, chapter: int) -> void:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 14)
 	box.add_child(v)
-	_name = UiKit.center(UiKit.label("", 29, UiKit.INK, true))      # nam trong bang dong cua khung
+	_name = UiKit.center(UiKit.label("", 30, UiKit.INK, true))      # nam trong bang dong cua khung
 	_name.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	root.add_child(_name)

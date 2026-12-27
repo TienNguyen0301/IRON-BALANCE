@@ -158,9 +158,11 @@ static func image_button(pic: String, text: String, action: Callable) -> Button:
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	b.add_theme_font_override("font", bold())
-	b.add_theme_font_size_override("font_size", 25)
-	b.add_theme_color_override("font_color", BONE)
-	_states(b, "slot", 0.62, 24.0)
+	b.add_theme_font_size_override("font_size", 32)
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(state, BONE)
+	b.add_theme_color_override("font_disabled_color", MUTED)
+	_states(b, "slot", 0.62, 16.0)
 	b.pressed.connect(func() -> void:
 		Sfx.play("tap")
 		action.call())

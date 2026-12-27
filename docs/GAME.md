@@ -35,7 +35,7 @@ bash tools/godot.sh --path .
 | `tools/make_levels.gd` | Sinh màn 6–30 và cho người chơi giả lập thử độ khó. **Ghi đè** file màn nên đừng chạy lại sau khi sửa tay |
 | `game/core/ui_kit.gd`, `game/core/kit_box.gd` | Bộ khung, nút, thanh đo dùng chung. Bảng `KIT` ghi chỗ cắt của từng khung: đoạn giữ nguyên và đoạn kéo giãn xen kẽ |
 | `tools/cut_kit.py`, `tools/cut_ui.py` | Cắt [UI kit v0.4](../concepts/v04/MANIFEST.md), ảnh nền, thẻ và chân dung từ `concepts/` vào `assets/ui/` |
-| `tools/make_sfx.py` | Tổng hợp tiếng và nhạc |
+| `tools/make_sfx.py` | Tổng hợp tiếng và nhạc. Tiếng trầm phải kèm phần 400–2500 Hz vì loa điện thoại không phát được dưới khoảng 350 Hz |
 
 Tiến trình lưu ở `user://progress.json` (kèm một bản `.bak`).
 
@@ -62,3 +62,10 @@ bash tools/godot.sh --path . res://game/battle/battle.tscn -- --level=20 --bot=g
 - Độ khó mới đo bằng người chơi giả lập, chưa có người thật chơi thử.
 - Lồng nhốt và máy bắn đá đã có model nhưng chưa thành bẫy (tài liệu thiết kế xếp vào phần mở rộng).
 - Người Giữ Thành, Chỉ Huy và dân làng chỉ xuất hiện dạng tranh trong cảnh truyện, chưa có model 3D.
+
+## Quy ước giao diện và cảm giác chơi
+
+- Màu xanh ngọc chỉ dùng cho "sẵn sàng" và nút bấm được. Khung trang trí được làm dịu trong `tools/cut_kit.py` (bảng `CALM`).
+- Chữ từ cỡ 32 trở lên (khoảng 12sp), tương phản ít nhất 4,5. Riêng tên người nói trong cảnh truyện là 30.
+- Bấm khi bẫy chưa đánh được thì phải có tiếng, rung và nút lắc (`_deny` trong `battle.gd`).
+- Khi địch còn xa và không bẫy nào đang nạp, thời gian trôi nhanh hơn (`QUIET_PACE` và `BattleSim.quiet()`), không đổi kết quả mô phỏng.

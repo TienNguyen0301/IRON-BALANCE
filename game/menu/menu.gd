@@ -109,7 +109,7 @@ func _header(title: String, to: String) -> void:
 		in_pill.add_theme_constant_override("separation", 4)
 		pill.add_child(in_pill)
 		in_pill.add_child(UiKit.icon(p[0], 44))
-		var n := UiKit.label(p[1], 30, UiKit.BONE, true)
+		var n := UiKit.label(p[1], 32, UiKit.BONE, true)
 		n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		n.size_flags_vertical = SIZE_FILL
 		in_pill.add_child(n)
@@ -311,9 +311,11 @@ func _open_level(n: int) -> void:
 		for it: Array in r[1]:
 			var c := VBoxContainer.new()
 			c.add_theme_constant_override("separation", 2)
-			c.add_child(UiKit.slot(it[0], 150))
-			var t := UiKit.center(UiKit.label(it[1], 25))
-			t.custom_minimum_size.x = 150
+			var pic := UiKit.slot(it[0], 150)
+			pic.size_flags_horizontal = SIZE_SHRINK_CENTER
+			c.add_child(pic)
+			var t := UiKit.center(UiKit.label(it[1], 32))
+			t.custom_minimum_size.x = 176
 			c.add_child(t)
 			row.add_child(c)
 		v.add_child(row)
@@ -355,7 +357,7 @@ func _workshop() -> void:
 		var pic := UiKit.slot("trap_" + p[0] if open else "sym_lock", 148, not open)
 		pic.size_flags_horizontal = SIZE_SHRINK_CENTER
 		c.add_child(pic)
-		var t := UiKit.center(UiKit.label(BattleSim.TRAPS[p[0]].name if open else "Qua màn %d" % p[1], 30, UiKit.BONE if open else UiKit.MUTED))
+		var t := UiKit.center(UiKit.label(BattleSim.TRAPS[p[0]].name if open else "Qua màn %d" % p[1], 32, UiKit.BONE if open else UiKit.MUTED))
 		t.custom_minimum_size = Vector2(200, 84)
 		c.add_child(t)
 		row.add_child(c)
@@ -376,7 +378,7 @@ func _upgrade_row(id: String) -> Control:
 	v.size_flags_vertical = SIZE_SHRINK_CENTER
 	row.add_child(v)
 	v.add_child(UiKit.label(d.name, 40, UiKit.BONE, true))
-	var t := UiKit.label(d.text, 28, UiKit.MUTED)
+	var t := UiKit.label(d.text, 32, UiKit.MUTED)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(t)
 	var pips := Control.new()
