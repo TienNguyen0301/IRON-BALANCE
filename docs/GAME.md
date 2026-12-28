@@ -43,6 +43,8 @@ Tiến trình của cả hai lối chơi nằm chung một tệp, xem [Bản lư
 
 ## Kiểm tra
 
+Mọi nhóm kiểm tra của game chính: `bash tests/all.sh`. Các lệnh dưới đây là của lối chơi cũ.
+
 ```
 bash tools/godot.sh --headless --path . -s tests/test_sim.gd -- --skip=levels
 bash tools/godot.sh --headless --path . -s tests/test_sim.gd -- --only=levels --levels=1-10 --verbose
@@ -147,7 +149,7 @@ Hai lối chơi cũ (phanh và cân, Thủ Thành) còn trong mã nguồn nhưng
 ### Thử độ bền
 
 - `tests/test_ondinh.gd`: bản lưu, đồng hồ, âm thanh, mức đồ họa. Bỏ `--headless` thì mới thử phần âm thanh.
-- `build/scratch/team/ondinh/monkey.gd`: tự bấm ngẫu nhiên mọi nút ở sảnh và trong trận, bắt lỗi mã, chỗ kẹt, tiền âm. `leak.gd` cạnh đó vào ra trận nhiều vòng để soi rò rỉ.
+- `tests/tools/monkey.gd`: tự bấm ngẫu nhiên mọi nút ở sảnh và trong trận, bắt lỗi mã, chỗ kẹt, tiền âm. `leak.gd` cạnh đó vào ra trận nhiều vòng để soi rò rỉ.
 
 ## Thủ Thành (cũ, không mở được trong game)
 
