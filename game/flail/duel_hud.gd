@@ -112,6 +112,15 @@ func update(delta: float) -> void:
 	_beat = fmod(_beat + delta * 1.6, 1.0) if part > 0.0 and part < 0.25 and not duel.done else 0.0
 
 
+## Het tran thi cat nut no.
+func _has_dial() -> bool:
+	return duel != null and not duel.done
+
+
+func _low_life(_size: Vector2) -> void:
+	pass                                 # vien do ve rieng trong _draw_all
+
+
 ## Dau hang co thanh tren rieng, ve trong _draw_all.
 func _still() -> void:
 	pass

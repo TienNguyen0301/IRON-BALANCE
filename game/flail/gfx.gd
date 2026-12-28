@@ -16,6 +16,7 @@ static var level := -1
 static var _at := -REST
 static var _eye: Watch                   ## dang co ong canh nay thi chi minh no duoc ha, hai noi cung ha la tut hai nac mot luc
 static var _held := false                ## da ha thu ma khong nhanh hon: nghen o cho khac, dung ha nua
+static var _mean := 0.0                  ## khung trung binh truoc lan ha gan nhat, de tran sau so xem ha co duoc gi khong
 
 
 static func current() -> Array:
@@ -24,6 +25,9 @@ static func current() -> Array:
 		_held = false
 		var best := 1 if OS.has_feature("mobile") else 0
 		level = best
+		var room := int(OS.get_memory_info().get("physical", -1))
+		if best == 1 and room > 0 and room < 4200000000:
+			level = 2                    # may it bo nho thuong yeu: khoi dau nhe luon, khong bat tran dau chay cham de do
 		if FileAccess.file_exists(FILE):
 			var was := FileAccess.get_file_as_string(FILE).split(".")
 			level = clampi(int(was[0]), best, LEVELS.size() - 1)
@@ -50,14 +54,21 @@ static func apply(view: Viewport, sun: DirectionalLight3D) -> void:
 	view.scaling_3d_scale = k
 	view.texture_mipmap_bias = clampf(log(k) / log(2.0) - 0.3, -1.0, 0.0)      # ve nho roi phong len van lay hinh ro nhu ve du
 	view.msaa_3d = o[4]
-	view.mesh_lod_threshold = o[1]
+	light(view, sun)
 	if sun:
-		sun.shadow_enabled = o[3]
 		if not sun.has_node("Watch") and DisplayServer.get_name() != "headless":
 			var w := Watch.new()
 			w.name = "Watch"
 			w.sun = sun
 			sun.add_child(w)
+
+
+## Phan doi duoc ngay giua tran. Do net va khu rang cua thi khong: doi luc dang hien la lop nut va thanh mau bi ve sai mau
+## hay mat han mot thoang (thay ro tren Android), nen hai thu do doi canh sau dung luc cua con che man hinh.
+static func light(view: Viewport, sun: DirectionalLight3D) -> void:
+	view.mesh_lod_threshold = current()[1]
+	if sun:
+		sun.shadow_enabled = current()[3]
 
 
 ## Ha mot nac; tra ve false khi da thap nhat, hoac vua ha xong va chua kip thay tac dung.
@@ -95,7 +106,6 @@ class Watch extends Node:
 	var time := 0.0
 	var all := 0
 	var slow := 0
-	var was := 0.0                       ## khung trung binh truoc lan ha gan nhat
 
 	func _ready() -> void:
 		(load("res://game/flail/gfx.gd") as GDScript)._eye = self
@@ -126,12 +136,14 @@ class Watch extends Node:
 		var G := load("res://game/flail/gfx.gd") as GDScript
 		if share < SHARE:
 			return
-		if was > 0.0 and mean > was * 0.94:      # lan truoc ha ma khong nhanh hon: nghen o cho khac, tra lai cho dep roi thoi
+		if G._mean > 0.0 and mean > G._mean * 0.94:      # lan truoc ha ma khong nhanh hon: nghen o cho khac, tra lai cho dep roi thoi
 			G.level -= 1
 			G._held = true
+			G._mean = 0.0
 			G._write()
-			G.apply(get_viewport(), sun)
-			set_process(false)
 		elif G._drop():
-			was = mean
-			G.apply(get_viewport(), sun)
+			G._mean = mean
+		else:
+			return
+		G.light(get_viewport(), sun)
+		set_process(false)               # moi tran nhieu nhat mot nac: phan lon thay doi phai doi tran sau moi co tac dung

@@ -96,7 +96,7 @@ func home() -> void:
 
 ## Canh cua vung dang choi, toi dan o mep tren duoi, sang quanh nguoi; bui bay theo vung.
 func _backdrop(land: Dictionary, region: int, focus: Vector2, size: Vector2) -> ShaderMaterial:
-	var back := UiKit.picture(land.bg)
+	var back := UiKit.picture(land.bg, 0.0, true)
 	_kept = (back as TextureRect).texture      # giu lai de ve sanh khoi doc lai tu may
 	var ink := ShaderMaterial.new()
 	ink.shader = Backdrop

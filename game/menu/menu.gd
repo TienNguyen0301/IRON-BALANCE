@@ -18,7 +18,15 @@ const Fly := preload("res://game/menu/fly.gd")
 const Juice := preload("res://game/core/juice.gd")
 const Ads := preload("res://game/core/ads.gd")
 const Gfx := preload("res://game/flail/gfx.gd")
-const TURN := 0.17                       ## giay doi trang
+## Hinh cua cac trang hay mo nhat, nap san luc dang dung o sanh.
+const WARM := ["kit/sym_back", "kit/topbar", "kit/window", "kit/sym_close", "icon_star", "icon_star_empty", "kit/node_done", "kit/node_next", "kit/node_locked", "kit/node_boss", "kit/mark_arrow",
+	"shop/core", "relic/keg", "up/cards", "relic/potion", "kit/arm_hammer", "kit/arm_mace", "kit/arm_furnace", "kit/arm_star", "kit/arm_drum", "kit/arm_anchor", "kit/arm_dragon", "kit/pip_on", "kit/pip_off",
+	"up/power", "up/spin", "up/run", "up/life", "up/fury", "skill/long_chain", "hero/linh", "hero/thiet", "hero/loi", "hero/da", "kit/sym_lock", "arena/fury_an", "relic/badge", "arena/daily", "shop/hard", "arena/endless",
+	"shop/trip_2", "shop/card", "shop/ticket", "shop/noads", "hero/an_dawn", "hero/an_royal", "arena/xp", "arena/rank_0", "arena/rank_1", "arena/rank_2", "arena/rank_3", "arena/rank_4", "arena/rank_5",
+	"shop/gem_1", "shop/gem_2", "shop/gem_3", "shop/gem_4", "shop/gem_5", "shop/gem_6", "kit/sym_ad", "skill/hot_heart", "skill/bronze_skin", "skill/gale", "skill/mend", "skill/twin", "skill/whirl",
+	"hero/dongson", "hero/an_forest", "hero/an_frost", "hero/an_night", "hero/an_ember", "relic/boots", "relic/flint", "relic/stone", "relic/feather", "relic/magnet", "relic/cold", "relic/spring", "relic/dust",
+	"relic/lava", "relic/oil", "relic/fang", "arena/stand", "arena/ring_1", "arena/ring_2", "arena/ring_3", "relic/trail_fire", "relic/trail_frost", "relic/trail_storm", "relic/trail_gold"]
+const Flow := preload("res://game/menu/flow.gd")
 const SPOTS := [Vector2(0.50, 0.83), Vector2(0.52, 0.66), Vector2(0.47, 0.51), Vector2(0.53, 0.37), Vector2(0.47, 0.235), Vector2(0.52, 0.10)]
 
 var screen := ""
@@ -30,6 +38,7 @@ var arena := Arena.new(self)
 var lobby := Lobby.new(self)
 var profile := Profile.new(self)
 var fly := Fly.new()
+var flow := Flow.new(self)
 var spots := {}                          ## vat pham -> o se bay vao, tung man hinh tu dien
 var pending := {}                        ## dang bay, chua cong vao so tren thanh
 var _coins := {}                         ## "iron", "gems" -> chu so tren thanh
@@ -42,6 +51,8 @@ var _going := false                      ## da bam vao tran, dang doi canh
 var _key := ""                           ## trang va the dang mo
 var _list: ScrollContainer
 var _keep := 0                           ## cho cuon can tra lai
+var _seen_region := 0                    ## vung va the cua trang dang mo, de trang sau biet truot sang ben nao
+var _seen_side := 0
 var _shown := {}                         ## so tien dang hien, chay dan toi so that
 var _runs := {}
 var _word: Control                       ## loi nhan ngan o day man
@@ -52,6 +63,9 @@ func _ready() -> void:
 	_region = Campaign.region(maxi(1, (load("res://game/flail/flail.gd") as GDScript).current))
 	_hard = (load("res://game/flail/flail.gd") as GDScript).hard
 	add_child(fly)
+	get_tree().create_timer(0.8).timeout.connect(func() -> void:
+		if not _going:
+			UiKit.warm(WARM))
 	var late := Shop.resume()
 	show_screen(Progress.open_screen)
 	if not Meta.carry.is_empty():        # vua danh xong: do kiem duoc bay vao thanh
@@ -70,6 +84,10 @@ func _ready() -> void:
 		v.add_child(UiKit.center(UiKit.label("Bản này cần tải và cài lại. Cài đè lên bản đang có, tiến trình vẫn giữ nguyên.", 42)))
 		v.add_child(UiKit.button("Tải về", func() -> void: OS.shell_open(Updater.apk_url), true))
 		v.add_child(UiKit.button("Để sau", _close_pop, false))
+
+
+func _exit_tree() -> void:
+	UiKit.forget()
 
 
 func _notification(what: int) -> void:
@@ -115,12 +133,16 @@ func show_screen(id: String) -> void:
 	same = key == _key
 	_keep = _list.scroll_vertical if same and is_instance_valid(_list) else 0
 	_key = key
-	_list = null
 	var old := _root
-	var moved := id != screen and old != null and DisplayServer.get_name() != "headless"
-	var way := -1.0 if id == "home" or screen == "chapter" and id == "map" else 1.0
-	if old and not moved:
-		_bury(old)
+	var was := screen
+	var live := old != null and not Flow.still()
+	flow.tabbed = live and not same and Flow.kin(id, was)
+	var tabs := Flow.marks(old)
+	var region := _seen_region
+	var side := signf(_side(id) - _seen_side)
+	_list = null
+	_seen_region = _region
+	_seen_side = _side(id)
 	screen = id
 	spots.clear()
 	_coins.clear()
@@ -128,8 +150,6 @@ func show_screen(id: String) -> void:
 	_root = Control.new()
 	_root.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(_root)
-	if moved:
-		_turn(old, _root, way)
 	move_child(fly, -1)
 	match id:
 		"home": _home()
@@ -147,21 +167,31 @@ func show_screen(id: String) -> void:
 		"modes": arena.modes()
 		"arena": arena.duel()
 		"board": arena.board()
+	Flow.glide(_root, tabs)
+	if not live or same:
+		if old:
+			_bury(old)
+		return
+	if id in ["map", "chapter"]:
+		var size := get_viewport_rect().size
+		var top := UiKit.safe_top(self) + 158.0
+		flow.zoom = Vector2(size.x * SPOTS[_region].x, top + (size.y - top) * SPOTS[_region].y)
+	if not flow.tabbed:
+		flow.turn(old, was, _root)
+	elif id == "chapter" and region != _region:
+		flow.flip(old, _root, signf(_region - region))
+	else:
+		flow.swap(old, _root, side if side != 0.0 else 1.0)
 
 
-## Trang moi truot vao de len trang cu. Trang cu dung hinh va khong nhan cham nua.
-func _turn(old: Control, now: Control, way: float) -> void:
-	old.mouse_behavior_recursive = MOUSE_BEHAVIOR_DISABLED
-	for n in old.find_children("*", "SubViewport", true, false):
-		(n as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
-	var gone := old.create_tween()
-	gone.tween_interval(TURN + 0.02)
-	gone.tween_callback(_bury.bind(old))
-	now.modulate.a = 0.0
-	now.position.x = 110.0 * way if screen != "home" else 0.0      # sanh co cach vao rieng: tung phan truot vao cho
-	var t := now.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	t.tween_property(now, "modulate:a", 1.0, TURN * 0.8)
-	t.tween_property(now, "position:x", 0.0, TURN)
+## Thu tu cua the dang mo trong hang the, de biet truot sang ben nao.
+func _side(id: String) -> int:
+	match id:
+		"crew": return ["info", "skills", "wear"].find(vault.page)
+		"quests": return int(pages.feats)
+		"chapter": return int(_hard)
+		"board": return 10 + ["cups", "endless", "stars"].find(arena.table)
+	return Flow.ORDER.find(id)
 
 
 func _bury(old: Control) -> void:
@@ -169,16 +199,12 @@ func _bury(old: Control) -> void:
 	old.queue_free()
 
 
-## Cac muc trong danh sach hien len lan luot khi vua vao trang.
+## Cac muc trong danh sach noi len lan luot khi vua vao trang; doi the thi ca danh sach truot mot luot nen thoi.
 func _enter(n: Node) -> void:
 	var c := n as Control
-	if same or c == null or DisplayServer.get_name() == "headless" or c.get_index() > 8:
+	if same or flow.tabbed or c == null or Flow.still() or c.get_index() > 7:
 		return
-	var full := c.modulate.a
-	c.modulate.a = 0.0
-	var t := c.create_tween()
-	t.tween_interval(0.04 + c.get_index() * 0.022)
-	t.tween_property(c, "modulate:a", full, 0.12)
+	Flow.rise(c, c.get_index())
 
 
 ## Loi nhan ngan o day man, tu mat. Dung khi bam vao thu con khoa hoac thieu tien.
@@ -251,6 +277,7 @@ func _header(title: String, to: String) -> void:
 	back_plate.color = Color(UiKit.INK, 0.93)
 	back_plate.set_anchors_preset(PRESET_TOP_WIDE)
 	back_plate.offset_bottom = top + 158
+	back_plate.set_meta("bar", true)
 	_root.add_child(back_plate)
 	var trim := UiKit.panel("topbar")
 	trim.set_anchors_preset(PRESET_TOP_WIDE)
@@ -258,12 +285,15 @@ func _header(title: String, to: String) -> void:
 	trim.offset_right = 6
 	trim.offset_top = top + 146
 	trim.offset_bottom = top + 184
+	trim.set_meta("bar", true)
 	_root.add_child(trim)
 	var b := UiKit.round_button("back", show_screen.bind(to))
 	b.position = Vector2(20, top + 18)
+	b.set_meta("bar", true)
 	_root.add_child(b)
 	var l := UiKit.label(title, 42, UiKit.BONE, true)
 	l.position = Vector2(152, top + 48)
+	l.set_meta("bar", true)
 	_root.add_child(l)
 	_seat(_purse(), 20.0, top + 39)
 
@@ -271,6 +301,7 @@ func _header(title: String, to: String) -> void:
 ## Dat hang tien sat le phai; so dai ra thi hang no sang trai.
 func _seat(row: HBoxContainer, right: float, y: float) -> void:
 	var wide := get_viewport_rect().size.x
+	row.set_meta("bar", true)
 	_root.add_child(row)
 	row.position = Vector2(wide - right - row.get_combined_minimum_size().x, y)
 	row.resized.connect(func() -> void: row.position.x = wide - right - row.size.x)
@@ -355,6 +386,7 @@ func _launch(what: Dictionary, from: Dictionary) -> void:
 
 func _popup() -> VBoxContainer:
 	var fresh := _pop == null
+	var tabs := Flow.marks(_pop)
 	_hush()
 	_drop(true)
 	var shade := ColorRect.new()
@@ -394,6 +426,8 @@ func _popup() -> VBoxContainer:
 			look.k = k
 			fit.call(), 0.86, 1.0, 0.20).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_corner.call_deferred(box, v)
+	if not tabs.is_empty():
+		Flow.glide.call_deferred(v, tabs)
 	return v
 
 
@@ -566,6 +600,18 @@ func _scroll(fixed: Control = null) -> VBoxContainer:
 	return list
 
 
+## Danh sach dai: dung ngay `first` hang dau cho kin man, phan khuat ben duoi moi khung them vai hang de luc mo khong khung.
+func _feed(v: Container, rows: Array[Callable], first := 12) -> void:
+	var at := 0
+	for make in rows:
+		if at >= first and at % 3 == 0 and not same and not Flow.still():
+			await get_tree().process_frame
+			if not is_instance_valid(v) or not v.is_inside_tree():
+				return
+		v.add_child(make.call())
+		at += 1
+
+
 ## Nut trong trang cuon phai cho ngon tay keo xuyen qua, neu khong dat tay len nut la khong cuon duoc.
 func _let_through(n: Node) -> void:
 	if not is_instance_valid(n):
@@ -669,10 +715,15 @@ func _chapter_screen() -> void:
 	_root.add_child(path)
 	_hard = _hard and Campaign.hard_open(_region)
 	_header("%d · %s" % [_region + 1, d.name], "map")
-	var note := UiKit.outline(UiKit.center(UiKit.label("%s   ·   %d / 15 sao" % [d.text, Meta.region_stars(_region, _hard)], 34, UiKit.BONE, true)))
+	var note := UiKit.center(UiKit.label("%s   ·   %d / 15 sao" % [d.text, Meta.region_stars(_region, _hard)], 34, UiKit.BONE, true))
+	var strip := UiKit.box(Color(UiKit.INK, 0.80), 0)      # dai toi lien voi thanh tren: chu khong chim vao tranh
+	strip.content_margin_top = 14
+	strip.content_margin_bottom = 12
+	note.add_theme_stylebox_override("normal", strip)
 	note.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
-	note.offset_top = UiKit.safe_top(self) + 200
+	note.offset_top = UiKit.safe_top(self) + 170
 	_root.add_child(note)
+	_root.move_child(note, path.get_index() + 1)
 	if Campaign.hard_open(_region):
 		for o: Array in [["Thường", false], ["Khó", true]]:
 			var b := UiKit.tab(o[0], func() -> void:
@@ -805,7 +856,7 @@ func _open_endless() -> void:
 	_hard = false
 	var v := _popup()
 	v.add_child(UiKit.center(UiKit.label("VÔ TẬN", 66, UiKit.AMBER, true)))
-	v.add_child(UiKit.center(UiKit.label("Cứ 5 đợt có một trùm, hạ trùm thì sang vùng mới\nKỷ lục: đợt %d" % int(Progress.war.best), 40)))
+	v.add_child(UiKit.center(UiKit.label("Mỗi 5 đợt có một trùm\nHạ trùm là sang vùng mới\nKỷ lục: đợt %d" % int(Progress.war.best), 40)))
 	_equip(v)
 	v.add_child(_go(0))
 
@@ -859,7 +910,7 @@ func _pack() -> Control:
 
 # --- xuong
 func _workshop() -> void:
-	_root.add_child(UiKit.picture("bg_workshop", 0.25))
+	_root.add_child(UiKit.picture("bg_workshop", 0.45))
 	_header("Xưởng", "home")
 	var v := _scroll(pages.tabs([["workshop", "Búa"], ["relics", "Di vật"]], "workshop"))
 	var arms: PanelContainer = pages.plate(UiKit.AMBER, 0.5)

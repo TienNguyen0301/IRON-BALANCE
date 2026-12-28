@@ -1,6 +1,8 @@
 class_name UiKit
 ## Mau, chu va nut dung chung cho moi man hinh.
 
+const Late := preload("res://game/core/late_picture.gd")
+
 const INK := Color(0.105, 0.09, 0.10)
 const IRON := Color(0.19, 0.17, 0.185)
 const IRON_LIGHT := Color(0.29, 0.26, 0.275)
@@ -42,6 +44,7 @@ static var _font: Font
 static var _bold: Font
 static var _title: Font
 static var _tex := {}                    ## giu tham chieu, neu khong tranh bi giai phong truoc khi ve
+static var _warming := false
 
 
 # --- phong chu: ca game lay o day
@@ -133,6 +136,36 @@ static func tex(id: String) -> Texture2D:
 	return _tex[id]
 
 
+## Nap san bieu tuong o luong phu luc nguoi choi dang dung o sanh, de lan dau mo trang khong khung.
+static func warm(list: Array) -> void:
+	if DisplayServer.get_name() == "headless" or _warming:
+		return
+	_warming = true
+	var tree := Engine.get_main_loop() as SceneTree
+	for id: String in list:
+		if not _warming:
+			break
+		var path := "res://assets/ui/%s.png" % id
+		if _tex.has(id) or ResourceLoader.load_threaded_request(path) != OK:
+			continue
+		while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await tree.process_frame
+		var t := ResourceLoader.load_threaded_get(path) as Texture2D
+		if t and not _tex.has(id) and _warming:
+			_tex[id] = t
+		await tree.process_frame
+	_warming = false
+
+
+## Roi sanh vao tran: tra bo nho cua hinh chi menu dung. Tran can hinh nao thi tu nap lai sau cua che.
+static func forget() -> void:
+	_warming = false
+	Late.forget()
+	for id: String in _tex.keys():
+		if id.begins_with("hero/") or id.begins_with("relic/") or id.begins_with("shop/") or id.begins_with("skill/") or id.begins_with("up/") or id.begins_with("arena/") or id.begins_with("kit/arm_") or id.begins_with("kit/foe_"):
+			_tex.erase(id)
+
+
 ## Khung ve tay keo gian theo chin o; `edge` la be day goc trong tranh, `pad` la le noi dung.
 static func art(id: String, edge: int, pad := 34, tint := Color.WHITE) -> StyleBoxTexture:
 	var s := StyleBoxTexture.new()
@@ -222,9 +255,11 @@ static func tab(text: String, action: Callable, on: bool) -> Button:
 		s.content_margin_right = 12
 		b.add_theme_stylebox_override(state, s)
 	springy(b)
+	b.set_meta("tab", on)
 	b.pressed.connect(func() -> void:
 		Sfx.play("tap")
-		action.call())
+		if not on:                       # bam vao the dang mo thi khong dung lai trang
+			action.call())
 	return b
 
 
@@ -406,14 +441,26 @@ static func pointer(size := 78.0) -> TextureRect:
 	return p
 
 
-static func picture(id: String, dim := 0.0) -> Control:
-	var r := TextureRect.new()
-	r.texture = tex(id)
+## `now`: nap ngay tai cho (sanh, luc mo game), khong thi nap o luong phu.
+static func picture(id: String, dim := 0.0, now := false) -> Control:
+	var r := Late.new()
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	r.set_anchors_preset(Control.PRESET_FULL_RECT)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.self_modulate = Color.WHITE.darkened(dim)
+	r.set_meta("back", true)
+	if now or not id.begins_with("bg_"):
+		r.texture = tex(id)
+		r.set_process(false)
+	elif r.want("res://assets/ui/%s.jpg" % id):      # chua nap xong: to nen toi truoc, tranh hien dan len
+		var base := ColorRect.new()
+		base.color = Color(0.10, 0.085, 0.095)
+		base.set_anchors_preset(Control.PRESET_FULL_RECT)
+		base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		base.set_meta("back", true)
+		base.add_child(r)
+		return base
 	return r
 
 

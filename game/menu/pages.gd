@@ -91,7 +91,9 @@ func meter(value: float, tone := UiKit.TEAL, height := 26.0) -> Control:
 func reward(what: Dictionary, head := "NHẬN ĐƯỢC") -> void:
 	Sfx.play("reward")
 	var v: VBoxContainer = m._popup()
-	v.add_child(UiKit.center(UiKit.label(head, 60, UiKit.AMBER, true)))
+	var top := UiKit.outline(UiKit.center(UiKit.label(head, 60, UiKit.AMBER, true)), 12)
+	top.z_index = 1
+	v.add_child(top)
 	var late := 0.08
 	var r := HFlowContainer.new()
 	r.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -104,6 +106,8 @@ func reward(what: Dictionary, head := "NHẬN ĐƯỢC") -> void:
 		from[k] = pic
 		var t := UiKit.center(UiKit.label(Meta.label(k, what[k]), 34, UiKit.BONE, true))
 		t.custom_minimum_size.x = 230
+		t.z_index = 1                    # chu luon nam tren tia sang va Pha Le bay ra
+		UiKit.outline(t, 10)
 		c.add_child(t)
 		r.add_child(c)
 	v.add_child(r)
@@ -115,7 +119,7 @@ func reward(what: Dictionary, head := "NHẬN ĐƯỢC") -> void:
 	m._pop.set_meta("gift", what)
 	m._pop.set_meta("from", from)
 	m._hold(what)
-	_cheer.call_deferred(from.values()[0] if not from.is_empty() else null, "gems" if what.has("gems") else "gold")
+	_cheer.call_deferred(from.get("gems", from.values()[0]) if not from.is_empty() else null, "gems" if what.has("gems") else "gold")
 
 
 func _cheer(pic: Control, kind: String) -> void:
@@ -375,15 +379,19 @@ func road() -> void:
 	while from < last and from <= at[0] and Meta.got("r%d" % from) and (from > Meta.GOLD.size() or Meta.got("g%d" % from) or not Meta.gold_open(from)):
 		from += 1
 	from = maxi(1, mini(from - 3, last - STRIP + 1))
+	var rows: Array[Callable] = []
+	var aim := -1
 	for i in range(from, mini(last, from + STRIP - 1) + 1):
-		var r := _step(i, at[0])
-		v.add_child(r)
-		if focus == null and (not Meta.got("r%d" % i) or Meta.gold_open(i)):
-			focus = r
+		rows.append(_step.bind(i, at[0]))
+		if aim < 0 and (not Meta.got("r%d" % i) or Meta.gold_open(i)):
+			aim = i - from
+	m._feed(v, rows, maxi(9, aim + 7))
+	if aim >= 0:
+		focus = v.get_child(aim)
 	if focus and not m.same:
 		for k in 2:
 			await m.get_tree().process_frame
-		if is_instance_valid(focus):
+		if is_instance_valid(focus) and focus.is_inside_tree() and is_instance_valid(m._list) and m.screen == "road":
 			(m._list as ScrollContainer).scroll_vertical = int(maxf(0.0, focus.position.y - 160.0))
 
 

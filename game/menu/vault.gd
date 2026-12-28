@@ -10,6 +10,7 @@ const Ads := preload("res://game/core/ads.gd")
 const Juice := preload("res://game/core/juice.gd")
 
 var m: Control
+var _port: SubViewport                   ## khung nguoi 3D o trang Nhan vat
 var look_hero := ""                      ## dang xem ai o trang Nhan vat
 var look_outfit := "-"
 var _busy := false                       ## dang xu ly mot lan mua hay mot quang cao, bam nua thi bo qua
@@ -28,7 +29,7 @@ func _wrap(text: String, size: int, tone := UiKit.MUTED, strong := false) -> Lab
 
 # --- cua hang: mot cho duy nhat cho moi thu mua ban, ba the
 func counter(tab: String, pic: String) -> VBoxContainer:
-	m._root.add_child(UiKit.picture(pic, 0.35))
+	m._root.add_child(UiKit.picture(pic, 0.55))
 	m._header("Cửa hàng", "home")
 	var v: VBoxContainer = m._scroll(m.pages.tabs([["offers", "Ưu đãi"], ["treasury", "Nạp"], ["market", "Chợ"]], tab))
 	if tab == "market":                  # pages.market() bay tiep phan con lai, xong thi muc doi Sat ve cho ngay duoi hang trong ngay
@@ -512,18 +513,30 @@ func crew() -> void:
 	hand.set_anchors_preset(Control.PRESET_FULL_RECT)
 	top.add_child(frame)
 	if DisplayServer.get_name() != "headless":
-		var port := SubViewport.new()
-		port.own_world_3d = true
-		port.transparent_bg = true
-		port.msaa_3d = Viewport.MSAA_2X
-		frame.add_child(port)
-		var s := Stage.new()
-		s.try_hero = look_hero
-		s.try_outfit = look_outfit
-		s.near = true
-		s.ready.connect(func() -> void: s.camera.h_offset -= 0.22)      # nguoi dung lech phai, chua cho cho ten ben trai
-		port.add_child(s)
-		seen[0] = s
+		var who := "%s %s" % [look_hero, look_outfit]
+		if is_instance_valid(_port) and _port.get_meta("who") == who:      # doi the thi mang nguyen nguoi dang dung sang, khoi dung lai va khoi chop
+			_port.get_parent().remove_child(_port)
+			frame.add_child(_port)
+			seen[0] = _port.get_child(0)
+		else:
+			var port := SubViewport.new()
+			port.own_world_3d = true
+			port.transparent_bg = true
+			port.msaa_3d = Viewport.MSAA_2X
+			port.set_meta("who", who)
+			frame.add_child(port)
+			var s := Stage.new()
+			s.try_hero = look_hero
+			s.try_outfit = look_outfit
+			s.near = true
+			s.ready.connect(func() -> void: s.camera.h_offset -= 0.22)      # nguoi dung lech phai, chua cho cho ten ben trai
+			port.add_child(s)
+			seen[0] = s
+			_port = port
+			if not m.flow.tabbed and m.same:      # vua chon nguoi khac: buoc ra chu khong hien bup mot cai
+				m.Flow.ride(frame, Vector2(0, 46), 0.26)
+				frame.modulate.a = 0.0
+				frame.create_tween().tween_property(frame, "modulate:a", 1.0, 0.14)
 	var cover := Control.new()           # lop hung ngon tay nam tren khung nguoi
 	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cover.custom_minimum_size.y = 0

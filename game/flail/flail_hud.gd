@@ -25,6 +25,8 @@ var _seen := []
 static var _flats := {}
 var _ring := {}
 var _step := 0.0
+var _dial: ColorRect                     ## vong tron cua nut no, hay vong huong dan luc moi choi
+var _rim: ColorRect                      ## vien do luc thap mau
 var marks: Array = []                    ## thanh mau cua lo, xe, trai: [cho tren man hinh, ti le, phe ta?]
 
 
@@ -33,6 +35,9 @@ func open(w: Sim, shell: BattleSim) -> void:
 	setup(shell)
 	_skip.visible = false
 	_flip.visible = false
+	_rim = _plate(preload("res://game/flail/rim.gdshader"))
+	_rim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_dial = _plate(preload("res://game/flail/dial.gdshader"))
 	layout()
 
 
@@ -60,24 +65,40 @@ func bump() -> void:
 	_pop = 1.0
 
 
-## Vien man hinh loe mau, dam o mep va tan dan vao trong.
-func _rim_glow(size: Vector2, tone: Color, deep: float) -> void:
-	var none := Color(tone, 0.0)
-	var a := [Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]
-	var b := [Vector2(deep, deep), Vector2(size.x - deep, deep), size - Vector2(deep, deep), Vector2(deep, size.y - deep)]
-	for i in 4:
-		var j := (i + 1) % 4
-		_canvas.draw_polygon(PackedVector2Array([a[i], a[j], b[j], b[i]]), PackedColorArray([tone, tone, none, none]))
-
-
 ## Mau thap thi vien do dap nhu tim; vua trung don thi loe manh hon.
 func _low_life(size: Vector2) -> void:
 	var low := 0.0
 	if war.life > 0 and float(war.life) / war.life_max <= LOW:
 		low = 0.46 + 0.16 * sin(_time * 5.0)
 	var k := maxf(low, _lost_glow * 0.62)
+	_rim.visible = k > 0.0
 	if k > 0.0:
-		_rim_glow(size, Color(0.74, 0.0, 0.04, k), 160.0)
+		_ink(_rim, {"tone": Color(0.74, 0.0, 0.04, k), "size": size})
+
+
+## Tam ve bang shader, nam ngay duoi `_canvas`.
+func _plate(shader: Shader) -> ColorRect:
+	var c := ColorRect.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.visible = false
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	c.material = m
+	_canvas.get_parent().add_child(c)
+	_canvas.get_parent().move_child(c, _canvas.get_index())
+	return c
+
+
+func _ink(on: ColorRect, what: Dictionary) -> void:
+	var m := on.material as ShaderMaterial
+	for k: String in what:
+		m.set_shader_parameter(k, what[k])
+
+
+func _seat(c: Vector2, side: float) -> void:
+	_dial.size = Vector2.ONE * side
+	_dial.position = c - _dial.size * 0.5
+	_ink(_dial, {"side": side})
 
 
 ## Vat pham bay tu cho roi vao o cua no: Sat, tim, hay dom lua vao nut no.
@@ -125,6 +146,8 @@ func update(delta: float) -> void:
 	_full = _full + delta if war.fury >= 1.0 else 0.0
 	note_left -= delta
 	_still()
+	_low_life(_canvas.size)
+	_turn_dial()
 	_canvas.queue_redraw()
 
 
@@ -149,7 +172,6 @@ func _still() -> void:
 
 func _draw_all() -> void:
 	var size := _canvas.size
-	_low_life(size)
 	var top := UiKit.safe_top(self)
 	for m: Array in marks:
 		var r := Rect2(m[0] - Vector2(80, 13), Vector2(160, 26))
@@ -276,21 +298,38 @@ func _draw_duty(top: float) -> void:
 	_text(r.position + Vector2(0, 50), d[1], 38, UiKit.RED if d[3] else UiKit.AMBER, r.size.x - 22, HORIZONTAL_ALIGNMENT_RIGHT, 10)
 
 
+## Vong tron nam duoi lop chu: luc moi choi la vong chi cach quay, sau do la nut no.
+func _turn_dial() -> void:
+	_dial.visible = _has_dial()
+	if not _dial.visible:
+		return
+	var none := Color(0, 0, 0, 0)
+	if guide > 0.0:
+		_seat(Vector2(_canvas.size.x * 0.5, _canvas.size.y * 0.80), 360.0)
+		_ink(_dial, {"r": 120.0, "thick": 18.0, "back_r": 0.0, "core_r": 0.0, "back": none, "core": none, "track": Color(UiKit.INK, 0.6), "arc": UiKit.AMBER,
+			"turn": fmod((_time * 5.0 - 2.4) / TAU + 0.25, 1.0), "len": 2.4 / TAU, "more_len": 0.0, "more": none, "knob": UiKit.BONE, "knob_rim": UiKit.INK})
+		return
+	var full := war.fury >= 1.0
+	var r := 104.0 * (1.0 + (0.05 * sin(_full * 9.0) if full else 0.0))
+	var see := 1.0 - 0.72 * shy
+	var tone: Color = Crew.HEROES[war.kit.get("hero", "an")].tone
+	_seat(slam_at + Vector2(sin(_nudge * 30.0) * 10.0 * _nudge, 0), 300.0)
+	_ink(_dial, {"r": r + 2.0, "thick": 14.0, "back_r": r + 14.0, "back": Color(UiKit.INK, 0.9 * see), "core_r": r - 8.0, "core": Color(tone.darkened(0.45), see) if full else Color(0.20, 0.175, 0.19, see),
+		"track": Color(0.35, 0.31, 0.31, see), "arc": tone if full else tone.darkened(0.2), "turn": 0.0, "len": minf(1.0, war.fury) if war.fury > 0.01 else 0.0,
+		"more": Color(1.0, 0.95, 0.78) if war.fury > 1.0 else none, "more_len": war.fury - 1.0, "knob": none, "knob_rim": none})
+
+
+func _has_dial() -> bool:
+	return true
+
+
 ## Nut no: hinh va ten theo nhan vat. Vong thu nhat day la dung duoc, vong thu hai day thi don manh gap ruoi.
 func _draw_slam() -> void:
 	var full := war.fury >= 1.0
 	var r := 104.0 * (1.0 + (0.05 * sin(_full * 9.0) if full else 0.0))
 	var c := slam_at + Vector2(sin(_nudge * 30.0) * 10.0 * _nudge, 0)
 	var see := 1.0 - 0.72 * shy
-	_canvas.draw_circle(c, r + 14.0, Color(UiKit.INK, 0.9 * see))
 	var who: Dictionary = Crew.HEROES[war.kit.get("hero", "an")]
-	var tone: Color = who.tone
-	_canvas.draw_circle(c, r - 8.0, Color(tone.darkened(0.45), see) if full else Color(0.20, 0.175, 0.19, see))
-	_canvas.draw_arc(c, r + 2.0, -PI / 2, -PI / 2 + TAU, 64, Color(0.35, 0.31, 0.31, see), 14.0, true)
-	if war.fury > 0.01:
-		_canvas.draw_arc(c, r + 2.0, -PI / 2, -PI / 2 + TAU * minf(1.0, war.fury), 64, tone if full else tone.darkened(0.2), 14.0, true)
-	if war.fury > 1.0:
-		_canvas.draw_arc(c, r + 20.0, -PI / 2, -PI / 2 + TAU * (war.fury - 1.0), 64, Color(1.0, 0.95, 0.78), 9.0, true)
 	var art := UiKit.tex("arena/fury_" + String(war.kit.get("hero", "an")))
 	var side := 178.0 * (1.0 + (0.04 * sin(_full * 9.0) if full else 0.0))
 	_canvas.draw_texture_rect(art, Rect2(c - Vector2(side * 0.5, side * 0.5 + 12.0), Vector2.ONE * side), false, Color(1, 1, 1, see) if full else Color(0.50, 0.48, 0.52, see))
@@ -321,11 +360,5 @@ func _draw_life(r: Rect2) -> void:
 ## Ngon tay ve vong tron: nhin la biet phai lam gi.
 func _draw_guide(size: Vector2) -> void:
 	var c := Vector2(size.x * 0.5, size.y * 0.80)
-	var a := _time * 5.0
-	_canvas.draw_arc(c, 120.0, 0.0, TAU, 48, Color(UiKit.INK, 0.6), 22.0, true)
-	_canvas.draw_arc(c, 120.0, a - 2.4, a, 32, UiKit.AMBER, 12.0, true)
-	var tip := c + Vector2.from_angle(a) * 120.0
-	_canvas.draw_circle(tip, 48.0, UiKit.INK)
-	_canvas.draw_circle(tip, 39.0, UiKit.BONE)
 	_text(Vector2(0, c.y - 190), "XOAY NGÓN TAY ĐỂ QUAY BÚA", 48, UiKit.BONE, size.x, HORIZONTAL_ALIGNMENT_CENTER, 20)
 	_text(Vector2(0, c.y + 222), "Chạm chỗ nào cũng được", 36, UiKit.AMBER, size.x, HORIZONTAL_ALIGNMENT_CENTER, 14)

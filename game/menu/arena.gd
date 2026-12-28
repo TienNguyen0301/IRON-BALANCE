@@ -35,6 +35,7 @@ func duel() -> void:
 	m._space(v)
 	var badge := UiKit.icon("arena/rank_%d" % r, 470 if tall else 360)
 	badge.name = "Badge"
+	badge.set_meta("own", true)              # tu bat ra
 	v.add_child(badge)
 	_follow(beam, badge, tone)
 	Juice.pop.call_deferred(badge)
@@ -214,12 +215,14 @@ func board() -> void:
 		foot.add_child(_rank_row(mine, unit, true))
 		m._list.get_parent().add_child(foot)
 	var far: bool = mine.place > 33      # o xa thi cho xem them may nguoi ngay tren va ngay duoi minh
+	var rows: Array[Callable] = []
 	for p: Dictionary in list.slice(3, 30 if far else 50):
-		v.add_child(_rank_row(p, unit))
+		rows.append(_rank_row.bind(p, unit))
 	if far:
-		v.add_child(UiKit.center(UiKit.label("· · ·", 50, UiKit.MUTED, true)))
+		rows.append(func() -> Control: return UiKit.center(UiKit.label("· · ·", 50, UiKit.MUTED, true)))
 		for p: Dictionary in list.slice(maxi(30, mine.place - 4), mini(100, mine.place + 3)):
-			v.add_child(_rank_row(p, unit))
+			rows.append(_rank_row.bind(p, unit))
+	m._feed(v, rows)
 
 
 ## Ba bang: chu tran, bang dang xem co gach vang duoi chan.
@@ -250,6 +253,7 @@ func _tables() -> Control:
 func _podium(list: Array, unit: String, beam: Control) -> Control:
 	var hold := Control.new()
 	hold.name = "Podium"
+	hold.set_meta("slide", true)
 	hold.custom_minimum_size = Vector2(STAND.x, 650)
 	hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var block := UiKit.icon("arena/stand", 100)
@@ -345,6 +349,7 @@ func modes() -> void:
 	m._root.add_child(UiKit.picture("bg_region_lava", 0.45))
 	m._header("Chế độ chơi", "home")
 	var v: VBoxContainer = m._scroll()
+	_room = clampf((m.get_viewport_rect().size.y - UiKit.safe_top(m) - 206.0 - 56.0 - 36.0) / 3.0, 0.0, 640.0)      # ba the chia deu man hinh
 	# thu thach ngay
 	var t := Modes.daily()
 	var twist: Array = Modes.TWISTS[t[0]]
@@ -370,6 +375,9 @@ func modes() -> void:
 		"Cứ 5 đợt có một trùm, hạ xong sang vùng mới", "", {}, open, "Qua màn %d để mở" % Campaign.ENDLESS_FROM, m._open_endless, "", pick == "endless"))
 
 
+var _room := 0.0
+
+
 func _mode(id: String, pic: String, head: String, tone: Color, line: String, text: String, extra: String, pay: Dictionary, open: bool, lock: String, action: Callable, per := "", gold := true) -> Control:
 	var p: PanelContainer = m.pages.plate(tone if open else UiKit.MUTED, 0.9)
 	var v := VBoxContainer.new()
@@ -377,18 +385,21 @@ func _mode(id: String, pic: String, head: String, tone: Color, line: String, tex
 	p.add_child(v)
 	var r: HBoxContainer = m.pages.row()
 	v.add_child(r)
-	var face := UiKit.icon(pic, 200)
+	p.custom_minimum_size.y = _room
+	r.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var face := UiKit.icon(pic, clampf(_room * 0.46, 200.0, 290.0))
 	face.modulate = Color.WHITE if open else Color(0.4, 0.4, 0.45)
 	r.add_child(face)
 	var t := VBoxContainer.new()
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.add_child(t)
-	t.add_child(m.vault._wrap(head, 52, tone if open else UiKit.MUTED, true))
+	t.add_theme_constant_override("separation", 8)
+	t.add_child(m.vault._wrap(head, 60, tone if open else UiKit.MUTED, true))
 	t.add_child(m.vault._wrap(line, 38, UiKit.BONE, true))
 	for s: String in [text, extra]:
 		if s != "":
-			t.add_child(m.vault._wrap(s, 32, UiKit.MUTED if s == text else UiKit.TEAL))
+			t.add_child(m.vault._wrap(s, 36, UiKit.MUTED if s == text else UiKit.TEAL))
 	if open and not pay.is_empty():
 		var g: HBoxContainer = m.pages.row()
 		g.add_child(UiKit.label("Thưởng %s" % per if per != "" else "Thưởng", 32, UiKit.MUTED))

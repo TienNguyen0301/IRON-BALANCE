@@ -104,6 +104,9 @@ Nhân vật chạy theo ngón tay và kéo theo quả búa trên xích. Xoay ng�
 - **Vô tận:** mở sau màn 5, mỗi 5 đợt một trùm rồi sang vùng khác, lưu kỷ lục.
 - **Chỉ số:** sáu số thật ở `STATS` trong `crew.gd`: máu, sức đập, tốc quay, tốc chạy, tầm xích, tốc nộ. Mỗi nhân vật có số khởi đầu riêng; xưởng, loại búa, rèn và kỹ năng cộng trừ thẳng vào đó, màn hình hiện đúng số dùng trong trận.
 - **Độ mượt:** `gfx.gd` tự hạ mức hình khi máy chậm; lính đứng canh ở xa được dựng hình dần mỗi khung vài tên.
+  Giữa trận chỉ được bớt bóng đổ và chi tiết xa; đổi độ phân giải hay khử răng cưa lúc đang đánh làm thanh trên và nút Nộ mất hình vài khung.
+- **Chuyển động ngoài sảnh:** mở trang, đổi tab, bản đồ vào vùng đều đi qua `game/menu/flow.gd`; ảnh nền lớn nạp ở luồng phụ bằng `game/core/late_picture.gd`.
+- **Vòng tròn trong trận:** nút Nộ và vòng hướng dẫn vẽ bằng `dial.gdshader`, viền đỏ lúc thấp máu bằng `rim.gdshader`; tránh `draw_arc` mỗi khung.
 - **Hồ sơ người chơi:** `game/flail/me.gd` giữ tên, ảnh, khung; ô ở góc trái sảnh và bảng thông tin ở `game/menu/profile.gd`.
 - **Tay cầm búa:** model không có xương ngón. Sau khi xuất model người chơi từ Blender phải chạy `python tools/close_fist.py` để nắn bàn tay thành nắm tay, rồi chép số nó in ra vào `FISTS` trong `game/flail/wielder.gd`.
 - **Nền sảnh:** `python tools/make_lobby_bg.py`.
