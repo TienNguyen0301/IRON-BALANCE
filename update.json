@@ -1,0 +1,9 @@
+{
+ "base": 3,
+ "version": 1,
+ "url": "https://raw.githubusercontent.com/TienNguyen0301/IRON-BALANCE/release/patch_3_1.pck",
+ "sha256": "778be7153cba328cc88d90d23877609a7b313dc66f080ca17512794c3188d672",
+ "size": 237172,
+ "apk": "https://raw.githubusercontent.com/TienNguyen0301/IRON-BALANCE/release/Chainfall.apk",
+ "note": "Chuyển trang mượt hơn, mở trang nhanh hơn, thanh máu và nút Nộ không còn biến mất"
+}
